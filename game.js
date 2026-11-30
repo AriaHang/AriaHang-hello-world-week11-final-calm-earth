@@ -2,6 +2,7 @@
 // Step 1: draw a placeholder scene and two players.
 // Step 2: both players can move with the keyboard.
 // Step 3: when both walk close together, flowers grow between them.
+// Step 4: gentle hints when players are too far apart or only one walks; R to start over.
 
 const canvas = document.getElementById("game");
 const ctx = canvas.getContext("2d");
@@ -19,6 +20,8 @@ const state = {
   ],
   flowers: [], // Step 3: every flower that has grown. They stay forever.
 };
+// Step 4: remember where players start, for "start over".
+const START = state.players.map((p) => ({ x: p.x, y: p.y }));
 
 // PLACEHOLDER art: simple shapes. Hand-drawn art will replace this.
 function drawScene() {
@@ -67,6 +70,7 @@ const GAME_KEYS = ["KeyW", "KeyA", "KeyS", "KeyD",
                    "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"];
 
 window.addEventListener("keydown", (e) => {
+  if (e.code === "KeyR" && !e.repeat) startOver(); // Step 4
   if (GAME_KEYS.includes(e.code)) {
     held.add(e.code);
     e.preventDefault(); // stop arrow keys from scrolling the page
@@ -143,6 +147,59 @@ function update(dt) {
     p.moving = Math.hypot(p.x - ox, p.y - oy) > 0.01; // did this player move this frame?
   });
   growFlowers();
+  updateHint(dt);
+}
+
+// ---------- Step 4: hints and start over ----------
+
+const HINT_DELAY = 2.5; // seconds of "walking but nothing grows" before a hint
+const hint = { text: "", wait: 0, alpha: 0 };
+let flowersBefore = 0;
+
+// If someone is walking but no flowers grow for a while, the players
+// probably don't know the rule yet. Then we explain what is missing.
+function updateHint(dt) {
+  const [a, b] = state.players;
+  const grew = state.flowers.length !== flowersBefore;
+  flowersBefore = state.flowers.length;
+  const someoneWalks = a.moving || b.moving;
+
+  if (grew || !someoneWalks) hint.wait = 0; // it works, or nobody is trying
+  else hint.wait += dt;
+
+  if (hint.wait > HINT_DELAY) {
+    hint.text = isTogether(a, b)
+      ? "Flowers grow when you both walk."        // close, but one stands still
+      : "Walk closer to each other to grow flowers.";
+  }
+  // Fade in when needed; fade out slowly once flowers grow or people stop.
+  const show = hint.wait > HINT_DELAY;
+  hint.alpha += show ? dt * 1.5 : -dt * 0.6;
+  hint.alpha = Math.min(Math.max(hint.alpha, 0), 1);
+}
+
+function drawHint() {
+  if (hint.alpha <= 0) return;
+  ctx.save();
+  ctx.globalAlpha = hint.alpha;
+  ctx.font = "20px Georgia, serif";
+  ctx.textAlign = "center";
+  const w = ctx.measureText(hint.text).width + 40;
+  ctx.fillStyle = "rgba(255, 255, 255, 0.75)";
+  ctx.beginPath();
+  ctx.roundRect(W / 2 - w / 2, H - 86, w, 40, 20);
+  ctx.fill();
+  ctx.fillStyle = "#2f3b39";
+  ctx.fillText(hint.text, W / 2, H - 59);
+  ctx.restore();
+}
+
+// R: clear the flowers and put players back, for the next pair of testers.
+function startOver() {
+  state.flowers = [];
+  state.players.forEach((p, i) => { p.x = START[i].x; p.y = START[i].y; });
+  lastSpawn = null;
+  hint.wait = 0; hint.alpha = 0; flowersBefore = 0;
 }
 
 // A flower: five round petals and a center. It grows from 0 to full size.
@@ -195,6 +252,7 @@ function draw() {
   state.flowers.forEach(drawFlower);
   drawTogetherLine();
   state.players.forEach(drawPlayer);
+  drawHint();
   drawKeyTest();
 }
 
