@@ -68,12 +68,28 @@ kbd {
 }
 .join[hidden] { display: none; }
 .join-status { margin: 0 0 14px; font-size: 16px; }
-.qr-row { display: flex; gap: 24px; justify-content: center; flex-wrap: wrap; }
-.qr-row figure { margin: 0; }
-.qr { background: #ffffff; padding: 8px; border-radius: 10px; width: 176px; height: 176px; }
+.invite { display: flex; gap: 20px; align-items: center; text-align: left; flex-wrap: wrap; justify-content: center; }
+.qr { background: #ffffff; padding: 8px; border-radius: 10px; width: 176px; height: 176px; flex: none; }
 .qr svg { width: 100%; height: 100%; display: block; }
-.qr-row figcaption { margin-top: 6px; font-size: 15px; }
-.join-small { font-size: 13px; color: var(--soft); margin: 14px 0; }
+.invite-text { flex: 1 1 220px; }
+.invite-text p { margin: 0 0 12px; font-size: 15px; line-height: 1.45; color: var(--soft); }
+.link-row { display: flex; gap: 8px; }
+.link-row input {
+  flex: 1; min-width: 0; font: inherit; font-size: 13px; color: var(--text);
+  background: rgba(0,0,0,0.25); border: 1px solid var(--chip-line); border-radius: 8px; padding: 7px 10px;
+}
+#joinClose { margin-top: 16px; }
+.whoami {
+  position: fixed; left: 24px; top: calc(80px + env(safe-area-inset-top, 0px)); margin: 0; z-index: 2;
+  font-size: 14px; color: var(--soft);
+}
+.stick {
+  position: fixed; z-index: 3; left: 24px; bottom: calc(110px + env(safe-area-inset-bottom, 0px));
+  width: 140px; height: 140px; border-radius: 50%; touch-action: none;
+  background: rgba(255,255,255,0.08); border: 2px solid rgba(255,255,255,0.22);
+}
+.stick[hidden] { display: none; }
+#knob { position: absolute; left: 35px; top: 35px; width: 70px; height: 70px; border-radius: 50%; background: rgba(238,243,239,0.75); }
 .toast {
   position: fixed; left: 50%; top: calc(70px + env(safe-area-inset-top, 0px)); transform: translateX(-50%);
   margin: 0; z-index: 4; background: var(--chip); border: 1px solid var(--chip-line);
@@ -81,7 +97,11 @@ kbd {
   opacity: 0; transition: opacity 0.6s; pointer-events: none;
 }
 .toast.show { opacity: 1; }
+@media (pointer: coarse) {
+  .bottom { display: none; } /* keyboard help is not useful on a phone */
+}
 @media (max-width: 700px) {
   .placeholder-note { display: none; }
+  .top-right { flex-wrap: wrap; justify-content: flex-end; max-width: 60%; }
   .bottom { font-size: 12px; }
 }

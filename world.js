@@ -1,4 +1,5 @@
 // Calm Earth — 3D version (v2)
+// Online: a friend can join from their own computer or phone (see online.js).
 // A small earth. Two travelers walk on its surface.
 // When they walk close together, flowers grow between them, and stay.
 // Click or press Space to switch between the whole earth and a close view.
@@ -145,9 +146,21 @@ function buildPlanet() {
 }
 buildPlanet();
 
+// A "seeded" random: it gives the same numbers on every computer,
+// so you and your friend see the same trees and clouds.
+function seededRandom(seed) {
+  return function () {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const worldRandom = seededRandom(2026);
+
 // A random point on the planet, uniformly spread.
-function randomDir() {
-  const u = Math.random() * 2 - 1, t = Math.random() * Math.PI * 2, s = Math.sqrt(1 - u * u);
+function randomDir(rand = Math.random) {
+  const u = rand() * 2 - 1, t = rand() * Math.PI * 2, s = Math.sqrt(1 - u * u);
   return new THREE.Vector3(s * Math.cos(t), u, s * Math.sin(t));
 }
 
@@ -176,10 +189,10 @@ function buildDecorations() {
     let placed = 0, tries = 0;
     while (placed < k.count && tries < 20000) {
       tries++;
-      const n = randomDir();
+      const n = randomDir(worldRandom);
       const info = landAt(n);
       if (!info.land || info.biome !== biome || info.value < 0.1) continue;
-      const s = 0.45 + Math.random() * 0.35, yaw = Math.random() * 6.28;
+      const s = 0.45 + worldRandom() * 0.35, yaw = worldRandom() * 6.28;
       placeOnSurface(m, n, 0, s, yaw);
       const off = new THREE.Matrix4().makeTranslation(0, k.topY, 0);
       trunks.setMatrixAt(placed, m.clone().multiply(new THREE.Matrix4().makeTranslation(0, 0.12, 0)));
@@ -195,12 +208,12 @@ function buildDecorations() {
   for (let i = 0; i < 14; i++) {
     const c = new THREE.Group();
     for (let j = 0; j < 3; j++) {
-      const puff = new THREE.Mesh(new THREE.IcosahedronGeometry(0.35 + Math.random() * 0.25, 0), cloudMat);
-      puff.position.set(j * 0.45 - 0.45, Math.random() * 0.15, Math.random() * 0.2);
+      const puff = new THREE.Mesh(new THREE.IcosahedronGeometry(0.35 + worldRandom() * 0.25, 0), cloudMat);
+      puff.position.set(j * 0.45 - 0.45, worldRandom() * 0.15, worldRandom() * 0.2);
       c.add(puff);
     }
-    const n = randomDir();
-    c.position.copy(n.multiplyScalar(R + 2.6 + Math.random()));
+    const n = randomDir(worldRandom);
+    c.position.copy(n.multiplyScalar(R + 2.6 + worldRandom()));
     c.lookAt(0, 0, 0);
     clouds.add(c);
   }
@@ -274,13 +287,29 @@ window.addEventListener("blur", () => held.clear()); // edge case: no "stuck" ke
 const SPEED = 2.0; // world units per second (slow and calm)
 const camRight = new THREE.Vector3(), camUp = new THREE.Vector3();
 
+// Who controls which traveler:
+//  "local"  = both on this computer (1: WASD, 2: arrows)
+//  "host"   = I am traveler 1, a friend online is traveler 2
+//  "guest"  = I joined a friend online, I am traveler 2
+const net = { mode: "local", me: 0 };
+const BOTH_KEYS = { up: ["KeyW", "ArrowUp"], down: ["KeyS", "ArrowDown"], left: ["KeyA", "ArrowLeft"], right: ["KeyD", "ArrowRight"] };
+
+function isRemote(t) { // a traveler moved by the other computer
+  return net.mode !== "local" && travelers.indexOf(t) !== net.me;
+}
+function keyDown(t, dirName) {
+  if (net.mode === "local") return held.has(t.keys[dirName]);
+  return BOTH_KEYS[dirName].some((k) => held.has(k)); // online: either set of keys
+}
+
 function walk(t, dt) {
+  if (isRemote(t)) { followRemote(t, dt); return; }
   let x = 0, y = 0;
-  if (held.has(t.keys.left)) x -= 1;
-  if (held.has(t.keys.right)) x += 1;
-  if (held.has(t.keys.up)) y += 1;
-  if (held.has(t.keys.down)) y -= 1;
-  if (t.input && performance.now() - t.input.time < 300) { x += t.input.x; y += t.input.y; } // phone (later)
+  if (keyDown(t, "left")) x -= 1;
+  if (keyDown(t, "right")) x += 1;
+  if (keyDown(t, "up")) y += 1;
+  if (keyDown(t, "down")) y -= 1;
+  if (t.input && performance.now() - t.input.time < 300) { x += t.input.x; y += t.input.y; } // touch joystick
   const len = Math.hypot(x, y);
   t.moving = false;
   if (len < 0.1) return;
@@ -299,9 +328,22 @@ function walk(t, dt) {
   t.moving = true;
 }
 
+// The other computer tells us where its traveler is (about 15 times a
+// second). In between, we glide toward that spot so it looks smooth.
+function followRemote(t, dt) {
+  if (!t.target) { t.moving = false; return; }
+  const k = 1 - Math.exp(-dt * 12);
+  const before = t.dir.clone();
+  t.dir.lerp(t.target, k).normalize();
+  if (t.targetFace) t.face.copy(t.targetFace);
+  t.moving = t.remoteMoving && performance.now() - t.lastHeard < 500;
+  if (before.angleTo(t.dir) < 1e-5 && !t.remoteMoving) t.moving = false;
+}
+
 // Two travelers should not stand inside each other: push them apart gently.
 const PERSONAL = 0.55;
 function keepApart() {
+  if (net.mode !== "local") return; // online: each computer moves only its own traveler
   const [a, b] = travelers;
   const d = distOnPlanet(a.dir, b.dir);
   if (d >= PERSONAL || d < 1e-6) return;
@@ -355,6 +397,7 @@ function distOnPlanet(a, b) { return a.angleTo(b) * R; }
 function isTogether() { return distOnPlanet(travelers[0].dir, travelers[1].dir) < TOGETHER; }
 
 function growFlowers() {
+  if (net.mode === "guest") return; // the host decides; we get flowers from it
   const [a, b] = travelers;
   // "Together" = close AND both walking. One person alone grows nothing.
   if (!isTogether() || !a.moving || !b.moving) { lastSpawn = null; return; }
@@ -367,12 +410,24 @@ function growFlowers() {
   const info = landAt(dir);
   if (!info.land) return;
   const list = PETALS[info.biome];
+  const data = {
+    dir: dir.toArray(),
+    size: 0.8 + Math.random() * 0.6,
+    color: list[Math.floor(Math.random() * list.length)],
+    biome: info.biome,
+  };
+  addFlower(data);
+  if (calm.onFlower) calm.onFlower(data); // online: tell the friend
+}
+
+// Add one flower (grown here, or sent by the host).
+function addFlower(data, instant = false) {
   const i = flowers.length < MAX_FLOWERS ? flowers.length : Math.floor(Math.random() * MAX_FLOWERS);
-  flowers[i] = { dir, born: clock, size: 0.8 + Math.random() * 0.6 };
-  flowerMesh.setColorAt(i, new THREE.Color(list[Math.floor(Math.random() * list.length)]));
+  flowers[i] = { dir: new THREE.Vector3().fromArray(data.dir).normalize(), born: instant ? -99 : clock, size: data.size, color: data.color };
+  flowerMesh.setColorAt(i, new THREE.Color(data.color));
   flowerMesh.instanceColor.needsUpdate = true;
   flowerMesh.count = flowers.length;
-  playNote(info.biome);
+  if (!instant) playNote(data.biome);
   everGrew = true;
 }
 
@@ -436,6 +491,8 @@ function updateCamera(dt) {
   const [a, b] = travelers;
   let target = a.dir.clone().add(b.dir);
   if (target.lengthSq() < 0.01) target = a.dir.clone(); // opposite sides: follow 1
+  // Online and far apart: each screen follows its own traveler.
+  if (net.mode !== "local" && distOnPlanet(a.dir, b.dir) > 9) target = travelers[net.me].dir.clone();
   target.normalize();
   cam.focus.lerp(target, 1 - Math.exp(-dt * 3)).normalize();
 
@@ -451,7 +508,7 @@ function updateCamera(dt) {
   const farLook = new THREE.Vector3(0, 0, 0);
   // Near: behind and above the travelers, looking down at an angle.
   // It moves back when the two are far apart, so both stay on screen.
-  const sep = distOnPlanet(a.dir, b.dir);
+  const sep = Math.min(distOnPlanet(a.dir, b.dir), net.mode !== "local" ? 9 : 99);
   const d = 7 + Math.min(sep, 14) * 0.7;
   const ground = cam.focus.clone().multiplyScalar(R + 0.4);
   const nearPos = ground.clone().addScaledVector(cam.focus, d * 0.62).addScaledVector(cam.north, -d * 0.85);
@@ -496,10 +553,12 @@ function updateHint(dt) {
   function hide() { hintEl.classList.remove("show"); hintDone = true; }
 }
 
-function startOver() {
+function startOver(fromNetwork = false) {
+  if (net.mode === "guest" && !fromNetwork) { if (calm.onResetRequest) calm.onResetRequest(); return; }
+  if (net.mode === "host" && !fromNetwork && calm.onReset) calm.onReset();
   flowers.length = 0;
   flowerMesh.count = 0;
-  travelers.forEach((t) => { t.dir.copy(t.start); t.face.set(0, 0, 0); });
+  travelers.forEach((t) => { t.dir.copy(t.start); t.face.set(0, 0, 0); t.target = null; });
   lastSpawn = null;
   everGrew = false; walkNoFlower = 0; hintDone = false; hintTime = 0;
   hintEl.classList.remove("show");
@@ -582,4 +641,4 @@ function loop(now) {
 requestAnimationFrame(loop);
 
 // For testing in the browser console.
-window.calm = { travelers, flowers, cam, sound, toggleView };
+window.calm = { travelers, flowers, cam, sound, toggleView, net, addFlower, startOver, toast: null };
