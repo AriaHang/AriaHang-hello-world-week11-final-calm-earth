@@ -3,6 +3,7 @@
 // Step 2: both players can move with the keyboard.
 // Step 3: when both walk close together, flowers grow between them.
 // Step 4: gentle hints when players are too far apart or only one walks; R to start over.
+// Step 5: a soft note plays when a flower grows; M turns sound on/off.
 
 const canvas = document.getElementById("game");
 const ctx = canvas.getContext("2d");
@@ -71,6 +72,8 @@ const GAME_KEYS = ["KeyW", "KeyA", "KeyS", "KeyD",
 
 window.addEventListener("keydown", (e) => {
   if (e.code === "KeyR" && !e.repeat) startOver(); // Step 4
+  if (e.code === "KeyM" && !e.repeat) sound.on = !sound.on; // Step 5
+  startSound(); // Step 5: browsers only allow sound after a key press
   if (GAME_KEYS.includes(e.code)) {
     held.add(e.code);
     e.preventDefault(); // stop arrow keys from scrolling the page
@@ -110,6 +113,34 @@ const PETALS = ["#f3d36b", "#f2a7b8", "#c9b6e8", "#ffffff", "#f6b07a"];
 let lastSpawn = null; // where the last flower grew (middle point)
 let clock = 0;        // seconds since the page opened
 
+// ---------- Step 5: sound (made in code, no audio files) ----------
+
+const sound = { ctx: null, on: true, lastNote: 0 };
+// A pentatonic scale (C D E G A): any notes together sound gentle.
+const NOTES = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5];
+
+function startSound() {
+  if (!sound.ctx) sound.ctx = new (window.AudioContext || window.webkitAudioContext)();
+}
+
+// One soft "pling": a sine tone that fades out over about 1 second.
+function playNote() {
+  if (!sound.on || !sound.ctx) return;
+  const now = sound.ctx.currentTime;
+  if (now - sound.lastNote < 0.12) return; // not too many notes at once
+  sound.lastNote = now;
+  const osc = sound.ctx.createOscillator();
+  const vol = sound.ctx.createGain();
+  osc.type = "sine";
+  osc.frequency.value = NOTES[Math.floor(Math.random() * NOTES.length)];
+  vol.gain.setValueAtTime(0.0001, now);
+  vol.gain.exponentialRampToValueAtTime(0.08, now + 0.02); // quiet
+  vol.gain.exponentialRampToValueAtTime(0.0001, now + 1.0);
+  osc.connect(vol).connect(sound.ctx.destination);
+  osc.start(now);
+  osc.stop(now + 1.05);
+}
+
 function isTogether(a, b) {
   return Math.hypot(a.x - b.x, a.y - b.y) < TOGETHER_DIST;
 }
@@ -137,6 +168,7 @@ function growFlowers() {
     });
   }
   if (state.flowers.length > MAX_FLOWERS) state.flowers.splice(0, count);
+  playNote(); // Step 5
 }
 
 function update(dt) {
@@ -242,6 +274,7 @@ function drawTogetherLine() {
 function drawKeyTest() {
   ctx.fillStyle = "rgba(47, 59, 57, 0.55)";
   ctx.font = "14px Georgia, serif";
+  ctx.fillText("sound " + (sound.on ? "on" : "off") + " (M)", 20, 28); // Step 5
   ctx.textAlign = "right";
   ctx.fillText("test, keys held: " + ([...held].join(" ") || "none"), W - 20, 28);
   ctx.textAlign = "left";
