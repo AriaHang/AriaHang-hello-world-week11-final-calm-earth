@@ -22,47 +22,139 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 500);
 
-scene.add(new THREE.HemisphereLight(0xd6ecf5, 0x2f3d33, 0.6));
-const sun = new THREE.DirectionalLight(0xfff0d0, 1.0);
+scene.add(new THREE.HemisphereLight(0xe8f4ff, 0x6d6a5a, 0.55));
+const sun = new THREE.DirectionalLight(0xfff1d8, 0.8);
+renderer.shadowMap.enabled = true;               // soft shadows in the close view
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.bias = -0.0008;
+sun.shadow.normalBias = 0.02;
+scene.add(sun.target);
 scene.add(sun);
 
+const extraCameras = []; // other cameras that follow the window size (the room camera)
 function resize() {
   const w = window.innerWidth, h = window.innerHeight;
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
+  extraCameras.forEach((c) => { c.aspect = w / h; c.updateProjectionMatrix(); });
 }
 window.addEventListener("resize", resize);
 resize();
 
 const R = 10; // planet radius in world units
+// People are small compared with houses and trees. Walking, "together",
+// flowers, stones and the close camera all scale with this one number.
+const PEOPLE = 0.55;
 const Y_AXIS = new THREE.Vector3(0, 1, 0);
 
 // ---------------------------------------------------------------------
-// 2. Continents: where is land, and what kind of land?
-// Placeholder: each continent is a few round "blobs" at its real
-// latitude/longitude, with some noise so the coast looks natural.
+// 1b. The painted look: every surface uses a few flat color steps (toon
+// shading), plus a little brush and paper grain, so the world looks painted
+// rather than modeled. Placeholder until hand-painted textures.
+// ---------------------------------------------------------------------
+
+const GRAD = (() => { // 3 steps of light: shadow, middle, light
+  const t = new THREE.DataTexture(new Uint8Array([120, 120, 120, 255, 196, 196, 196, 255, 255, 255, 255, 255]), 3, 1, THREE.RGBAFormat);
+  t.minFilter = t.magFilter = THREE.NearestFilter; t.generateMipmaps = false; t.needsUpdate = true;
+  return t;
+})();
+const BRUSH_GLSL = `
+  float bHash(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+  float bNoise(vec3 x){ vec3 i = floor(x); vec3 f = fract(x); f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(mix(bHash(i), bHash(i + vec3(1,0,0)), f.x), mix(bHash(i + vec3(0,1,0)), bHash(i + vec3(1,1,0)), f.x), f.y),
+               mix(mix(bHash(i + vec3(0,0,1)), bHash(i + vec3(1,0,1)), f.x), mix(bHash(i + vec3(0,1,1)), bHash(i + vec3(1,1,1)), f.x), f.y), f.z); }
+  float brush(vec3 p){ // long soft strokes + fine grain
+    float s = bNoise(p * vec3(9.0, 3.0, 9.0)) * 0.6 + bNoise(p * vec3(3.0, 12.0, 3.0)) * 0.4;
+    return s * 0.75 + bNoise(p * 70.0) * 0.25; }`;
+function addBrush(mat, strength = 0.16) {
+  mat.onBeforeCompile = (sh) => {
+    sh.vertexShader = "varying vec3 vWP;\n" + sh.vertexShader.replace("#include <begin_vertex>",
+      "#include <begin_vertex>\n  vec4 wp4 = vec4(transformed, 1.0);\n  #ifdef USE_INSTANCING\n  wp4 = instanceMatrix * wp4;\n  #endif\n  vWP = (modelMatrix * wp4).xyz;");
+    sh.fragmentShader = "varying vec3 vWP;\n" + BRUSH_GLSL + "\n" + sh.fragmentShader.replace("#include <color_fragment>",
+      `#include <color_fragment>\n  diffuseColor.rgb *= ${(1 - strength * 0.6).toFixed(3)} + ${strength.toFixed(3)} * brush(vWP);`);
+  };
+  mat.customProgramCacheKey = () => "brush" + strength;
+  return mat;
+}
+// paint({ color, ... }): the material used for almost everything.
+function paint(opts = {}) {
+  const o = { ...opts };
+  delete o.flatShading; // smooth shapes, painted shading
+  const strength = o.brush === undefined ? 0.16 : o.brush; delete o.brush;
+  return addBrush(new THREE.MeshToonMaterial({ gradientMap: GRAD, ...o }), strength);
+}
+
+// Put several shapes together into one shape (so one instanced mesh can draw
+// e.g. a whole bush or a whole sheep). Each part: [geometry, matrix].
+function mergeShapes(parts) {
+  const pos = [], nor = [];
+  for (const [g0, m] of parts) {
+    const g = (g0.index ? g0.toNonIndexed() : g0.clone()).applyMatrix4(m);
+    g.computeVertexNormals();
+    pos.push(...g.attributes.position.array); nor.push(...g.attributes.normal.array);
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  out.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
+  return out;
+}
+const M4 = (x = 0, y = 0, z = 0, s = 1, sy, sz) => new THREE.Matrix4().makeTranslation(x, y, z).multiply(new THREE.Matrix4().makeScale(s, sy === undefined ? s : sy, sz === undefined ? s : sz));
+
+// ---------------------------------------------------------------------
+// 2. The real earth: where is land, how high, and what kind of land?
+// The land map comes from Natural Earth (see earth-data.js). Mountains,
+// deserts, forests and snow are placed roughly where they really are.
 // ---------------------------------------------------------------------
 
 function fromLatLon(lat, lon) {
   const a = THREE.MathUtils.degToRad(lat), b = THREE.MathUtils.degToRad(lon);
   return new THREE.Vector3(Math.cos(a) * Math.cos(b), Math.sin(a), -Math.cos(a) * Math.sin(b));
 }
+function toLatLon(n) {
+  return { lat: Math.asin(THREE.MathUtils.clamp(n.y, -1, 1)) * 180 / Math.PI, lon: Math.atan2(-n.z, n.x) * 180 / Math.PI };
+}
 
-// name, lat, lon, size (angle in radians), dry = desert-ish
-const BLOBS = [
-  ["North America", 48, -100, 0.42], ["North America", 62, -115, 0.32], ["North America", 33, -95, 0.22],
-  ["North America", 20, -100, 0.12], ["Greenland", 72, -40, 0.2],
-  ["South America", -8, -60, 0.3], ["South America", -30, -63, 0.22], ["South America", -45, -70, 0.12],
-  ["Europe", 50, 12, 0.2], ["Europe", 60, 25, 0.16], ["Europe", 41, -4, 0.09], ["Europe", 54, -3, 0.06],
-  ["Africa", 20, 12, 0.3, true], ["Africa", 2, 22, 0.28], ["Africa", -20, 25, 0.2, true],
-  ["Asia", 55, 90, 0.48], ["Asia", 38, 95, 0.3, true], ["Asia", 22, 80, 0.17], ["Asia", 15, 103, 0.14],
-  ["Asia", 24, 45, 0.18, true], ["Asia", 36, 138, 0.07], ["Asia", -2, 115, 0.1],
-  ["Oceania", -25, 134, 0.24, true], ["Oceania", -41, 173, 0.06],
-  ["Antarctica", -90, 0, 0.36],
-].map(([name, lat, lon, size, dry]) => ({ name, dir: fromLatLon(lat, lon), size, dry: !!dry }));
+// Decode the land map once: 720 x 360 bytes -> distance to the coast in degrees.
+const LAND = (() => {
+  const L = window.EARTH_LAND, bin = atob(L.data), arr = new Float32Array(bin.length);
+  for (let i = 0; i < bin.length; i++) arr[i] = L.min + (bin.charCodeAt(i) / 255) * (L.max - L.min);
+  return { w: L.w, h: L.h, d: arr };
+})();
+function coastDistance(lat, lon) { // smooth (bilinear) lookup, wraps around the 180° line
+  const x = (lon + 180) * 2 - 0.5, y = (90 - lat) * 2 - 0.5;
+  const x0 = Math.floor(x), y0 = Math.max(0, Math.min(LAND.h - 2, Math.floor(y)));
+  const fx = x - x0, fy = THREE.MathUtils.clamp(y - y0, 0, 1);
+  const at = (xx, yy) => LAND.d[yy * LAND.w + ((xx % LAND.w) + LAND.w) % LAND.w];
+  const top = at(x0, y0) * (1 - fx) + at(x0 + 1, y0) * fx;
+  const bot = at(x0, y0 + 1) * (1 - fx) + at(x0 + 1, y0 + 1) * fx;
+  return top * (1 - fy) + bot * fy;
+}
 
-// Small 3D value noise, so coasts and colors are not perfect circles.
+// Places with a strong look: [lat, lon, radius in degrees, strength].
+const MOUNTAINS = [
+  [32, 86, 11, 1], [36, 76, 5, 0.9], [46, 10, 2.6, 0.75], [42.5, 44, 2.8, 0.6], [31.5, -6, 3, 0.5],
+  [10, 39, 4, 0.55], [61, 60, 3.5, 0.35], [64, 14, 4, 0.45], [-26, 148, 3.5, 0.35], [43, 1, 1.6, 0.45],
+  [48, -116, 6, 0.75], [40, -108, 6, 0.7], [56, -126, 6, 0.6], [62, -145, 5, 0.6], [22, -103, 4, 0.5],
+  [-4, -78, 4, 0.75], [-16, -70, 5, 0.9], [-28, -69, 4, 0.8], [-40, -71, 3.5, 0.6], [-49, -73, 3, 0.5],
+  [-44, 170, 2.5, 0.5], [36, 138, 2, 0.45], [44, 82, 4, 0.55], [38, 70, 4, 0.7],
+];
+const DESERTS = [
+  [23, 10, 13], [21, 28, 9], [23, 47, 8], [-25, 131, 10], [42, 104, 7], [-23, 21, 5],
+  [-23, -69, 3], [33, -112, 5], [27, 71, 4], [39, 83, 5], [31, 57, 5],
+];
+const LAKES = [[42, 51, 3.2], [45, -85, 2.4], [53, 108, 1.8], [-1, 33, 1.6], [46, 61, 1.2]];
+const PLACE_V = (list) => list.map(([lat, lon, r, s]) => ({ dir: fromLatLon(lat, lon), r: THREE.MathUtils.degToRad(r), s: s === undefined ? 1 : s }));
+const MOUNT_V = PLACE_V(MOUNTAINS), DESERT_V = PLACE_V(DESERTS), LAKE_V = PLACE_V(LAKES);
+function strengthAt(n, list) {
+  let best = 0;
+  for (const p of list) { const k = 1 - n.angleTo(p.dir) / p.r; if (k > 0) best = Math.max(best, k * p.s); }
+  return best;
+}
+
+// Small 3D value noise, so coasts, hills and colors are not too perfect.
 function hash(x, y, z) {
   const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453;
   return s - Math.floor(s);
@@ -77,79 +169,178 @@ function noise3(x, y, z) {
     lerp(lerp(c(0, 0, 0), c(1, 0, 0), u), lerp(c(0, 1, 0), c(1, 1, 0), u), v),
     lerp(lerp(c(0, 0, 1), c(1, 0, 1), u), lerp(c(0, 1, 1), c(1, 1, 1), u), v), w);
 }
-function fbm(n) { // two layers of noise, values about 0..1
-  return 0.75 * noise3(n.x * 3, n.y * 3, n.z * 3) + 0.25 * noise3(n.x * 6, n.y * 6, n.z * 6);
+function fbm(n, f = 3) {
+  return 0.6 * noise3(n.x * f, n.y * f, n.z * f) + 0.3 * noise3(n.x * f * 2.3, n.y * f * 2.3, n.z * f * 2.3)
+    + 0.1 * noise3(n.x * f * 5.1, n.y * f * 5.1, n.z * f * 5.1);
 }
 
-// Land info for a direction n (a unit vector from the planet center).
+function continentName(lat, lon) {
+  if (lat < -58) return "Antarctica";
+  if (lat > 58 && lon > -75 && lon < -10) return "Greenland";
+  if (lon >= -170 && lon <= -50 && lat > 8) return "North America";
+  if (lon >= -95 && lon <= -30 && lat <= 13) return "South America";
+  if (lat > 35 && lon > -30 && lon < 45 && !(lat < 42 && lon > 26)) return "Europe";
+  if (lat <= 37.5 && lat > -36 && lon > -20 && lon < 52 && !(lat > 12 && lon > 34)) return "Africa";
+  if (lat < -9 && lon > 110) return "Oceania";
+  if (lat < 0 && lon < -100) return "Oceania";
+  return "Asia";
+}
+
+// Everything about the land at direction n (a unit vector from the center).
+// biome: snow, taiga, forest, meadow, jungle, savanna, desert, mountain
 function landAt(n) {
-  let best = -Infinity, blob = null;
-  for (const b of BLOBS) {
-    const v = 1 - n.angleTo(b.dir) / b.size; // 1 at the center, 0 at the edge
-    if (v > best) { best = v; blob = b; }
-  }
-  const value = best + (fbm(n) - 0.5) * 0.7;
-  const lat = Math.asin(THREE.MathUtils.clamp(n.y, -1, 1)) * 180 / Math.PI;
-  let biome = "green";
-  if (Math.abs(lat) > 64 || blob.name === "Antarctica" || blob.name === "Greenland") biome = "snow";
-  else if (blob.dry && best > 0.15 && fbm(n.clone().multiplyScalar(1.7)) > 0.42) biome = "desert";
-  return { land: value > 0, value, biome, name: blob.name };
+  const { lat, lon } = toLatLon(n);
+  let coast = coastDistance(lat, lon) + (fbm(n, 9) - 0.5) * 0.9; // degrees from the coast
+  const lake = strengthAt(n, LAKE_V);
+  if (lake > 0) coast = Math.min(coast, -lake * 3 + 0.2);         // a few big lakes
+  const land = coast > 0;
+  const value = coast / 6;                                         // 0 at the coast, 1 = far inland
+  const mount = land ? Math.min(1, strengthAt(n, MOUNT_V) * (0.75 + fbm(n, 14) * 0.5)) : 0;
+  const alat = Math.abs(lat);
+  let biome;
+  const dry = strengthAt(n, DESERT_V) + (fbm(n, 5) - 0.5) * 0.5;
+  if (lat < -58 || alat > 70 || (lat > 59 && lon > -75 && lon < -10)) biome = "snow";
+  else if (mount > 0.55) biome = "mountain";
+  else if (dry > 0.25) biome = "desert";
+  else if (alat < 11) biome = "jungle";
+  else if (alat < 22) biome = "savanna";
+  else if (alat > 52) biome = "taiga";
+  else biome = fbm(n, 6) > 0.5 ? "forest" : "meadow";
+  return { land, value, coast, mount, biome, name: continentName(lat, lon) };
 }
 
 function surfaceRadius(n) { // how far the ground is from the center
   const info = landAt(n);
-  if (!info.land) return R - 0.45;
-  return R + 0.3 + Math.min(info.value, 0.6) * 0.3;
+  if (!info.land) return R - 0.04 - Math.min(-info.coast / 4, 1) * 0.5; // shallow near the coast
+  // Land rises slowly from the beach, so coasts are gentle slopes, not cliffs.
+  const rise = THREE.MathUtils.smoothstep(info.coast, 0, 2.2);
+  const hills = Math.max((fbm(n, 11) - 0.4) * 0.12, 0) * rise;
+  return R + 0.03 + rise * 0.15 + Math.min(info.value, 1) * 0.08 + hills + info.mount * 1.25;
 }
 
 // ---------------------------------------------------------------------
-// 3. Build the planet: low-poly land + a water sphere
+// 3. Build the planet: land, water, air glow, stars
 // ---------------------------------------------------------------------
 
+const C = (h) => new THREE.Color(h);
+// Colors chosen from my references (NAIAD, Sandcastle, the Atoll): soft,
+// warm and a little faded, not too bright.
 const COLORS = {
-  green: [new THREE.Color("#8fbf7a"), new THREE.Color("#6fa768")],
-  desert: [new THREE.Color("#e3c48a"), new THREE.Color("#d7ac6c")],
-  snow: [new THREE.Color("#eef3f4"), new THREE.Color("#d5e3e8")],
-  sand: new THREE.Color("#ead9a8"),
-  seabed: new THREE.Color("#4f8ea3"),
+  meadow: [C("#a9cc78"), C("#97c06c")], forest: [C("#73a865"), C("#669a5c")],
+  taiga: [C("#6b9a72"), C("#5f8c69")], jungle: [C("#5d9e5c"), C("#518f52")],
+  savanna: [C("#d3c487"), C("#c6b979")], desert: [C("#ecd3a0"), C("#e3c48c")],
+  snow: [C("#f4f6f4"), C("#e4ecef")], mountain: [C("#b4a7ad"), C("#a598a0")],
+  sand: C("#f0dcae"), rockSnow: C("#f6f7f6"),
+  shallow: C("#9fe0d6"), deep: C("#3d7fa8"),
 };
 
+// Ground color at one point (soft mixes, so it looks painted, not tiled).
+function groundColor(n, info, out) {
+  if (!info.land) return out.copy(COLORS.deep).lerp(COLORS.shallow, Math.max(0, 1 + info.coast / 4));
+  const pair = COLORS[info.biome];
+  out.copy(pair[0]).lerp(pair[1], fbm(n, 14));
+  if (info.mount > 0.3 && info.biome !== "mountain") out.lerp(COLORS.mountain[0], Math.min(1, (info.mount - 0.3) * 1.6));
+  if (info.mount > 0.72) out.lerp(COLORS.rockSnow, Math.min(1, (info.mount - 0.72) * 5));
+  if (info.biome !== "snow" && info.mount < 0.3) out.lerp(COLORS.sand, 1 - THREE.MathUtils.smoothstep(info.coast, 0.25, 0.9)); // beach
+  return out;
+}
+
 function buildPlanet() {
-  const geo = new THREE.IcosahedronGeometry(R, 60); // r128: detail = segments per edge (60 = fine)
+  // One pass per unique point (many triangles share a point), so it is fast,
+  // and normals are averaged so the ground is smooth.
+  const geo = new THREE.IcosahedronGeometry(R, 72); // r128: detail = segments per edge
   const pos = geo.attributes.position;
   const colors = new Float32Array(pos.count * 3);
-  const v = new THREE.Vector3();
-  // Move each vertex to the ground height.
+  const cache = new Map(), keys = new Array(pos.count);
+  const v = new THREE.Vector3(), col = new THREE.Color();
   for (let i = 0; i < pos.count; i++) {
     v.fromBufferAttribute(pos, i).normalize();
-    v.multiplyScalar(surfaceRadius(v));
-    pos.setXYZ(i, v.x, v.y, v.z);
-  }
-  // One color per face, so it looks low-poly.
-  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
-  for (let i = 0; i < pos.count; i += 3) {
-    a.fromBufferAttribute(pos, i); b.fromBufferAttribute(pos, i + 1); c.fromBufferAttribute(pos, i + 2);
-    const center = a.add(b).add(c).normalize();
-    const info = landAt(center);
-    let col;
-    if (!info.land) col = COLORS.seabed;
-    else if (info.value < 0.08 && info.biome !== "snow") col = COLORS.sand; // beach
-    else col = fbm(center.clone().multiplyScalar(4)) > 0.5 ? COLORS[info.biome][0] : COLORS[info.biome][1];
-    for (let k = 0; k < 3; k++) colors.set([col.r, col.g, col.b], (i + k) * 3);
+    const key = Math.round(v.x * 1e5) + "," + Math.round(v.y * 1e5) + "," + Math.round(v.z * 1e5);
+    keys[i] = key;
+    let c = cache.get(key);
+    if (!c) {
+      const info = landAt(v);
+      groundColor(v, info, col);
+      c = { r: surfaceRadius(v), col: [col.r, col.g, col.b], n: new THREE.Vector3() };
+      cache.set(key, c);
+    }
+    pos.setXYZ(i, v.x * c.r, v.y * c.r, v.z * c.r);
+    colors.set(c.col, i * 3);
   }
   geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
-  geo.computeVertexNormals();
-  scene.add(new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true })));
+  geo.computeVertexNormals();           // face normals...
+  const nor = geo.attributes.normal, t = new THREE.Vector3();
+  for (let i = 0; i < pos.count; i++) cache.get(keys[i]).n.add(t.fromBufferAttribute(nor, i));
+  for (let i = 0; i < pos.count; i++) { const n = cache.get(keys[i]).n; t.copy(n).normalize(); nor.setXYZ(i, t.x, t.y, t.z); } // ...averaged
+  const ground = new THREE.Mesh(geo, paint({ vertexColors: true, brush: 0.2 }));
+  ground.receiveShadow = true;
+  scene.add(ground);
 
-  const water = new THREE.Mesh(
-    new THREE.IcosahedronGeometry(R, 24),
-    new THREE.MeshLambertMaterial({ color: "#4f9bb5", transparent: true, opacity: 0.9, flatShading: true }));
-  scene.add(water);
+  // Water: color by depth, white foam along the coast, gentle movement.
+  const wgeo = new THREE.IcosahedronGeometry(R, 40);
+  const wpos = wgeo.attributes.position, coastAttr = new Float32Array(wpos.count);
+  const wc = new Map();
+  for (let i = 0; i < wpos.count; i++) {
+    v.fromBufferAttribute(wpos, i).normalize();
+    const key = Math.round(v.x * 1e5) + "," + Math.round(v.y * 1e5) + "," + Math.round(v.z * 1e5);
+    let c = wc.get(key);
+    if (c === undefined) { const ll = toLatLon(v); c = coastDistance(ll.lat, ll.lon); wc.set(key, c); }
+    coastAttr[i] = c;
+  }
+  wgeo.setAttribute("coast", new THREE.BufferAttribute(coastAttr, 1));
+  const waterMat = new THREE.MeshToonMaterial({ gradientMap: GRAD, color: "#ffffff", transparent: true, opacity: 0.9 });
+  waterMat.onBeforeCompile = (shader) => {
+    shader.uniforms.time = waterTime;
+    shader.vertexShader = "uniform float time;\nattribute float coast;\nvarying float vCoast;\nvarying vec3 vWP;\n" + shader.vertexShader.replace("#include <begin_vertex>",
+      "#include <begin_vertex>\n  vCoast = coast;\n  float wv = sin(position.x * 2.1 + time * 0.9) * sin(position.z * 1.7 + time * 0.7) + sin(position.y * 2.6 - time * 0.6);\n  transformed += normalize(position) * wv * 0.012;\n  vWP = (modelMatrix * vec4(transformed, 1.0)).xyz;");
+    shader.fragmentShader = "uniform float time;\nvarying float vCoast;\nvarying vec3 vWP;\n" + BRUSH_GLSL + "\n" + shader.fragmentShader.replace("#include <color_fragment>",
+      `#include <color_fragment>
+  float depth = clamp(-vCoast / 6.0, 0.0, 1.0);
+  vec3 shallow = vec3(0.62, 0.88, 0.84), mid = vec3(0.30, 0.66, 0.76), deep = vec3(0.20, 0.42, 0.64);
+  vec3 wc = depth < 0.35 ? mix(shallow, mid, depth / 0.35) : mix(mid, deep, (depth - 0.35) / 0.65);
+  // painted ripples: soft lighter streaks
+  float rip = bNoise(vWP * vec3(6.0, 2.0, 6.0) + vec3(time * 0.15, 0.0, time * 0.1));
+  wc += smoothstep(0.72, 0.82, rip) * 0.07;
+  // foam along the coast: two soft white lines that move in and out
+  float near = 1.0 - smoothstep(0.0, 1.1, -vCoast);
+  float wave = 0.5 + 0.5 * sin(-vCoast * 9.0 + time * 1.4);
+  float foam = near * smoothstep(0.78, 0.95, wave) + (1.0 - smoothstep(0.0, 0.25, -vCoast));
+  wc = mix(wc, vec3(0.98, 0.99, 0.97), clamp(foam, 0.0, 1.0) * 0.85);
+  diffuseColor.rgb = wc * (0.93 + 0.1 * brush(vWP));
+  diffuseColor.a = mix(0.72, 0.95, depth);`);
+  };
+  waterMat.customProgramCacheKey = () => "water";
+  scene.add(new THREE.Mesh(wgeo, waterMat));
+
+  // A soft glow of air around the planet: brighter at the edge, clear in the middle.
+  glow = new THREE.Mesh(new THREE.SphereGeometry(R * 1.09, 64, 48), new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    uniforms: { glowColor: { value: new THREE.Color("#8fd8ff") }, strength: { value: 1 } },
+    vertexShader: "varying vec3 vN; varying vec3 vV; void main(){ vN = normalize(normalMatrix * normal); vec4 mv = modelViewMatrix * vec4(position,1.0); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }",
+    fragmentShader: "uniform vec3 glowColor; uniform float strength; varying vec3 vN; varying vec3 vV; void main(){ float rim = 1.0 - max(dot(vN, vV), 0.0); gl_FragColor = vec4(glowColor, pow(rim, 3.5) * 0.85 * strength); }",
+  }));
+  scene.add(glow);
 }
+const waterTime = { value: 0 };
+let glow = null;
 buildPlanet();
 
-// A "seeded" random: it gives the same numbers on every computer,
-// so you and your friend see the same trees and clouds.
+// Stars far away (seen in the whole-earth view).
+const stars = (() => {
+  const rand = seededRandom(7), pts = [];
+  for (let i = 0; i < 900; i++) { const d = randomDir(rand); pts.push(d.x * 160, d.y * 160, d.z * 160); }
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pts, 3));
+  const s = new THREE.Points(g, new THREE.PointsMaterial({ color: "#dfefff", size: 0.6, transparent: true, opacity: 0.7, depthWrite: false }));
+  scene.add(s); return s;
+})();
+
+// ---------------------------------------------------------------------
+// 3b. Things on the earth: trees, rocks, villages, lighthouses, clouds,
+// and small animals. Placed with a "seeded" random, so every computer
+// gets the same world. Generic shapes only: no country symbols.
+// ---------------------------------------------------------------------
+
+// A "seeded" random: the same numbers on every computer.
 function seededRandom(seed) {
   return function () {
     seed = (seed + 0x6d2b79f5) | 0;
@@ -173,41 +364,205 @@ function placeOnSurface(matrix, n, lift, scale, yaw) {
   tmpQ.setFromAxisAngle(Y_AXIS, yaw);
   q.multiply(tmpQ);
   const p = n.clone().multiplyScalar(surfaceRadius(n) + lift);
-  matrix.compose(p, q, new THREE.Vector3(scale, scale, scale));
+  const sc = typeof scale === "number" ? new THREE.Vector3(scale, scale, scale) : scale;
+  matrix.compose(p, q, sc);
 }
 
-// Trees, snowy pines, cacti and rocks, drawn with "instancing" (fast).
-function buildDecorations() {
-  const kinds = {
-    green: { count: 520, top: new THREE.ConeGeometry(0.28, 0.75, 6), topColor: "#4f8f5a", topY: 0.6 },
-    snow: { count: 140, top: new THREE.ConeGeometry(0.24, 0.7, 5), topColor: "#cfe0e6", topY: 0.55 },
-    desert: { count: 110, top: new THREE.CylinderGeometry(0.08, 0.1, 0.55, 6), topColor: "#7fa65e", topY: 0.3 },
-  };
-  const trunkGeo = new THREE.CylinderGeometry(0.05, 0.06, 0.3, 5);
-  const m = new THREE.Matrix4();
-  for (const [biome, k] of Object.entries(kinds)) {
-    const tops = new THREE.InstancedMesh(k.top, new THREE.MeshLambertMaterial({ color: k.topColor, flatShading: true }), k.count);
-    const trunks = new THREE.InstancedMesh(trunkGeo, new THREE.MeshLambertMaterial({ color: "#8a6a4a" }), k.count);
-    let placed = 0, tries = 0;
-    while (placed < k.count && tries < 20000) {
-      tries++;
-      const n = randomDir(worldRandom);
-      const info = landAt(n);
-      if (!info.land || info.biome !== biome || info.value < 0.1) continue;
-      const s = 0.45 + worldRandom() * 0.35, yaw = worldRandom() * 6.28;
-      placeOnSurface(m, n, 0, s, yaw);
-      const off = new THREE.Matrix4().makeTranslation(0, k.topY, 0);
-      trunks.setMatrixAt(placed, m.clone().multiply(new THREE.Matrix4().makeTranslation(0, 0.12, 0)));
-      tops.setMatrixAt(placed, m.clone().multiply(off));
-      placed++;
-    }
-    tops.count = placed; trunks.count = biome === "desert" ? 0 : placed;
-    scene.add(tops, trunks);
+// Find a random spot that passes a test (seeded).
+function findSpot(test, tries = 400) {
+  for (let i = 0; i < tries; i++) {
+    const n = randomDir(worldRandom);
+    const info = landAt(n);
+    if (test(info, n)) return { n, info };
   }
-  // A few soft clouds that drift around the planet.
+  return null;
+}
+
+// Each "part" is one instanced mesh: geometry, color, how it sits on the item.
+function instanced(geo, color, max, opts = {}) {
+  const mat = paint({ color, ...opts });
+  const mesh = new THREE.InstancedMesh(geo, mat, max);
+  mesh.count = 0;
+  mesh.castShadow = true;
+  mesh.frustumCulled = false; // instances are all over the planet, not near the mesh's own center
+  scene.add(mesh);
+  return mesh;
+}
+function addInstance(mesh, base, offsetMatrix, color) {
+  const i = mesh.count++;
+  mesh.setMatrixAt(i, offsetMatrix ? base.clone().multiply(offsetMatrix) : base);
+  if (color) mesh.setColorAt(i, color);
+}
+const T = (x, y, z) => new THREE.Matrix4().makeTranslation(x, y, z);
+
+function buildThings() {
+  const m = new THREE.Matrix4();
+  // Rounder, softer plants (like the references): bushy trees made of a few
+  // leaf balls, pines made of soft tiers, cacti with arms.
+  const S = (r, d = 1) => new THREE.IcosahedronGeometry(r, d);
+  const bushGeo = mergeShapes([[S(0.24), M4(0, 0.5, 0)], [S(0.18), M4(0.15, 0.42, 0.05)], [S(0.17), M4(-0.13, 0.44, -0.06)], [S(0.15), M4(0.02, 0.66, -0.03)]]);
+  const pineGeo = mergeShapes([[new THREE.ConeGeometry(0.24, 0.36, 9), M4(0, 0.36, 0)], [new THREE.ConeGeometry(0.19, 0.3, 9), M4(0, 0.55, 0)], [new THREE.ConeGeometry(0.13, 0.26, 9), M4(0, 0.72, 0)]]);
+  const acaciaGeo = mergeShapes([[S(0.3, 1), M4(0, 0.4, 0, 1, 0.28, 1)], [S(0.18, 1), M4(0.18, 0.43, 0.05, 1, 0.3, 1)]]);
+  const cactusGeo = mergeShapes([[new THREE.CylinderGeometry(0.06, 0.07, 0.46, 9), M4(0, 0.23, 0)], [S(0.06, 1), M4(0, 0.46, 0)],
+    [new THREE.CylinderGeometry(0.035, 0.035, 0.16, 8), M4(0.1, 0.27, 0)], [new THREE.CylinderGeometry(0.035, 0.035, 0.1, 8), M4(0.06, 0.2, 0, 1, 1, 1).multiply(new THREE.Matrix4().makeRotationZ(Math.PI / 2))],
+    [new THREE.CylinderGeometry(0.03, 0.03, 0.12, 8), M4(-0.09, 0.32, 0)], [new THREE.CylinderGeometry(0.03, 0.03, 0.08, 8), M4(-0.05, 0.27, 0).multiply(new THREE.Matrix4().makeRotationZ(Math.PI / 2))]]);
+  const trunk = instanced(new THREE.CylinderGeometry(0.035, 0.055, 0.34, 7), "#9a7558", 3000);
+  const bush = instanced(bushGeo, "#ffffff", 1600);
+  const cone = instanced(pineGeo, "#ffffff", 1000);
+  const flat = instanced(acaciaGeo, "#a3ad62", 220);
+  const cactus = instanced(cactusGeo, "#86ad6a", 260);
+  const rock = instanced(new THREE.DodecahedronGeometry(0.18, 1), "#ffffff", 700);
+  const ball = bush; // older name
+  // Prepare color buffers while count is full size (needed in r128).
+  [bush, cone, rock].forEach((mesh) => { mesh.count = mesh.instanceMatrix.count; for (let i = 0; i < mesh.count; i++) mesh.setColorAt(i, C("#ffffff")); mesh.count = 0; });
+
+  const plan = [ // biome, how many, what grows there
+    ["taiga", 380, "pine"], ["forest", 360, "round"], ["jungle", 440, "jungle"], ["meadow", 130, "round"],
+    ["savanna", 170, "flat"], ["desert", 220, "cactus"], ["snow", 160, "snowpine"], ["mountain", 140, "pine"],
+  ];
+  const greens = [C("#6aa35e"), C("#7db466"), C("#5d955a"), C("#94bf6e")];
+  const jungleGreens = [C("#4c9156"), C("#3f8250"), C("#58a05c")];
+  const pineGreens = [C("#4f8a68"), C("#5a9672"), C("#467d60")];
+  const snowPines = [C("#cfe0dc"), C("#bcd3cf")];
+  for (const [biome, count, kind] of plan) {
+    for (let k = 0; k < count; k++) {
+      const spot = findSpot((info) => info.land && info.biome === biome && info.coast > 0.6 && info.mount < 0.8, 60);
+      if (!spot) continue;
+      const s = (kind === "jungle" ? 0.5 : 0.36) + worldRandom() * 0.24;
+      placeOnSurface(m, spot.n, -0.02, s, worldRandom() * 6.28);
+      if (kind === "pine" || kind === "snowpine") {
+        addInstance(trunk, m, T(0, 0.12, 0));
+        const list = kind === "snowpine" ? snowPines : pineGreens;
+        addInstance(cone, m, null, list[Math.floor(worldRandom() * list.length)]);
+      } else if (kind === "round" || kind === "jungle") {
+        addInstance(trunk, m, T(0, 0.15, 0));
+        const list = kind === "jungle" ? jungleGreens : greens;
+        addInstance(bush, m, null, list[Math.floor(worldRandom() * list.length)]);
+      } else if (kind === "flat") {
+        addInstance(trunk, m, T(0, 0.17, 0));
+        addInstance(flat, m, null);
+      } else if (kind === "cactus") {
+        addInstance(cactus, m, null);
+      }
+    }
+  }
+
+  // Grass tufts and little flower bushes on green land (small, many).
+  const tuftGeo = mergeShapes([
+    [new THREE.ConeGeometry(0.018, 0.13, 4), M4(0, 0.065, 0).multiply(new THREE.Matrix4().makeRotationZ(0.25))],
+    [new THREE.ConeGeometry(0.018, 0.16, 4), M4(0.02, 0.08, 0.01)],
+    [new THREE.ConeGeometry(0.018, 0.12, 4), M4(0.04, 0.06, -0.01).multiply(new THREE.Matrix4().makeRotationZ(-0.3))]]);
+  const tuft = instanced(tuftGeo, "#ffffff", 2600, { brush: 0.08 });
+  const posy = instanced(mergeShapes([[S(0.045, 1), M4(0, 0.04, 0)], [S(0.035, 1), M4(0.05, 0.03, 0.02)], [S(0.03, 1), M4(-0.04, 0.03, -0.02)]]), "#ffffff", 900, { brush: 0.05 });
+  [tuft, posy].forEach((mesh) => { mesh.count = mesh.instanceMatrix.count; for (let i = 0; i < mesh.count; i++) mesh.setColorAt(i, C("#ffffff")); mesh.count = 0; mesh.castShadow = false; });
+  const grassCols = { meadow: C("#a6cc72"), forest: C("#8dba6a"), savanna: C("#d4c47e"), jungle: C("#7cb46a"), taiga: C("#86ad7c") }; // a bit lighter than the ground
+  const posyCols = [C("#f4c95d"), C("#f3a6b6"), C("#ffffff"), C("#c8b2e6"), C("#f39a7a")];
+  for (let k = 0; k < 2600; k++) {
+    const spot = findSpot((info) => info.land && grassCols[info.biome] && info.coast > 0.4 && info.mount < 0.5, 20);
+    if (!spot) continue;
+    placeOnSurface(m, spot.n, -0.01, 0.55 + worldRandom() * 0.4, worldRandom() * 6.28);
+    addInstance(tuft, m, null, grassCols[spot.info.biome]);
+    if (k % 3 === 0 && (spot.info.biome === "meadow" || spot.info.biome === "forest" || spot.info.biome === "jungle")) {
+      placeOnSurface(m, spot.n.clone().applyAxisAngle(Y_AXIS, 0.004).normalize(), -0.01, 0.9 + worldRandom() * 0.5, worldRandom() * 6.28);
+      addInstance(posy, m, null, posyCols[Math.floor(worldRandom() * posyCols.length)]);
+    }
+  }
+
+  // In shallow water: lily pads (warm and mild places).
+  const pad = instanced(mergeShapes([[new THREE.CylinderGeometry(0.07, 0.07, 0.008, 12, 1, false, 0.4, Math.PI * 2 - 0.4), M4()]]), "#7fb86a", 260, { brush: 0.1 });
+  pad.castShadow = false;
+  for (let k = 0; k < 260; k++) {
+    const spot = findSpot((info) => !info.land && info.coast > -1.2 && info.coast < -0.35 && ["meadow", "forest", "jungle", "savanna"].includes(info.biome), 200);
+    if (!spot) continue;
+    const mm = new THREE.Matrix4(); const q = new THREE.Quaternion().setFromUnitVectors(Y_AXIS, spot.n);
+    mm.compose(spot.n.clone().multiplyScalar(R + 0.015), q.multiply(new THREE.Quaternion().setFromAxisAngle(Y_AXIS, worldRandom() * 6.28)), new THREE.Vector3(1, 1, 1).multiplyScalar(0.7 + worldRandom() * 0.8));
+    addInstance(pad, mm, null);
+  }
+
+  // Snowy pines get a white top (a second cone mesh would cost more; tint the whole pine mesh per biome instead).
+  // Rocks: grey in mountains and deserts, a few everywhere else.
+  const rockCols = [C("#b5a8b3"), C("#c3b7bd"), C("#a69aa6")]; // soft lilac-grey stones, like NAIAD
+  for (let k = 0; k < 480; k++) {
+    const spot = findSpot((info) => info.land && (info.biome === "mountain" || info.biome === "desert" || info.biome === "snow" || worldRandom() < 0.04), 30);
+    if (!spot) continue;
+    const s = 0.25 + worldRandom() * 0.5;
+    placeOnSurface(m, spot.n, -0.04, new THREE.Vector3(s, s * 0.6, s), worldRandom() * 6.28);
+    addInstance(rock, m, null, rockCols[Math.floor(worldRandom() * rockCols.length)]);
+  }
+
+  // Villages: small groups of houses in green places.
+  // A house: walls, a two-sided roof, a door, two lit windows, a chimney.
+  const roofGeo = new THREE.CylinderGeometry(0.21, 0.21, 0.38, 3);
+  roofGeo.rotateZ(Math.PI / 2); roofGeo.rotateX(-Math.PI / 2); roofGeo.scale(1, 0.72, 1.12);
+  const wall = instanced(new THREE.BoxGeometry(0.32, 0.22, 0.28), "#ffffff", 400);
+  const roof = instanced(roofGeo, "#ffffff", 400);
+  const door = instanced(new THREE.BoxGeometry(0.07, 0.13, 0.012), "#6f9e98", 400);
+  const win = new THREE.InstancedMesh(new THREE.BoxGeometry(0.06, 0.055, 0.012), new THREE.MeshBasicMaterial({ color: "#ffe6a6" }), 800);
+  win.count = 0; scene.add(win);
+  const chim = instanced(new THREE.BoxGeometry(0.05, 0.12, 0.05), "#c99a86", 400);
+  [wall, roof].forEach((mesh) => { mesh.count = 400; for (let i = 0; i < 400; i++) mesh.setColorAt(i, C("#ffffff")); mesh.count = 0; });
+  // Colors from my references: cream and sand walls, faded terracotta, sea teal, sage and wood roofs.
+  const wallCols = [C("#f5eee0"), C("#efe4cf"), C("#f3e6d3"), C("#e9e4d8")];
+  const roofCols = [C("#d9937a"), C("#e0a98c"), C("#7fb3ad"), C("#9bb592"), C("#c9a27c"), C("#e8c49a")];
+  const villages = [], houses = [];
+  // Villages per continent (so every continent has some), plus one near the start.
+  const QUOTA = [["Europe", 6], ["Asia", 10], ["Africa", 7], ["North America", 7], ["South America", 6], ["Oceania", 4]];
+  const homeLike = (info) => info.land && (info.biome === "meadow" || info.biome === "forest" || info.biome === "savanna" || info.biome === "taiga" || info.biome === "jungle") && info.coast > 0.8 && info.mount < 0.3;
+  const wanted = [{ near: fromLatLon(49.2, 11.2) }];
+  QUOTA.forEach(([name, k]) => { for (let i = 0; i < k; i++) wanted.push({ name }); });
+  for (const w of wanted) {
+    let spot = null;
+    if (w.near) { // the home village: a spot close to where the travelers start
+      for (let t = 0; t < 400 && !spot; t++) {
+        const n = w.near.clone().applyAxisAngle(randomDir(worldRandom), worldRandom() * 0.06).normalize();
+        const info = landAt(n);
+        if (homeLike(info)) spot = { n, info };
+      }
+    } else {
+      spot = findSpot((info) => homeLike(info) && info.name === w.name, 3000);
+    }
+    if (!spot) continue;
+    villages.push(spot.n);
+    const count = 2 + Math.floor(worldRandom() * 3);
+    for (let h = 0; h < count; h++) {
+      const side = randomDir(worldRandom).cross(spot.n).normalize();
+      const at = spot.n.clone().applyAxisAngle(side, (0.45 + worldRandom() * 0.75) / R).normalize();
+      if (!landAt(at).land) continue;
+      const yaw = worldRandom() * 6.28, sc = 1.25 + worldRandom() * 0.25;
+      placeOnSurface(m, at, -0.02, sc, yaw);
+      addInstance(wall, m, T(0, 0.11, 0), wallCols[Math.floor(worldRandom() * wallCols.length)]);
+      addInstance(roof, m, T(0, 0.3, 0), roofCols[Math.floor(worldRandom() * roofCols.length)]);
+      addInstance(door, m, T(0, 0.065, 0.141));
+      addInstance(win, m, T(-0.095, 0.13, 0.141)); addInstance(win, m, T(0.095, 0.13, 0.141));
+      addInstance(chim, m, T(0.09, 0.38, -0.05));
+      houses.push({ dir: at, yaw, scale: sc, name: landAt(at).name, biome: landAt(at).biome });
+    }
+  }
+
+  // Lighthouses on some coasts, with a light that slowly blinks.
+  const tower = instanced(new THREE.CylinderGeometry(0.07, 0.1, 0.55, 14), "#f6f1e6", 30);
+  const band = instanced(new THREE.CylinderGeometry(0.085, 0.09, 0.1, 14), "#e07a62", 30);
+  const lampMat = new THREE.MeshBasicMaterial({ color: "#ffe9a8", transparent: true, opacity: 1 });
+  const lamp = new THREE.InstancedMesh(new THREE.SphereGeometry(0.075, 8, 6), lampMat, 30);
+  lamp.count = 0; scene.add(lamp);
+  for (let k = 0; k < 24; k++) {
+    const spot = findSpot((info) => info.land && info.coast > 0.15 && info.coast < 0.7 && info.biome !== "snow" && info.mount < 0.2, 300);
+    if (!spot) continue;
+    placeOnSurface(m, spot.n, -0.02, 1, 0);
+    addInstance(tower, m, T(0, 0.27, 0));
+    addInstance(band, m, T(0, 0.33, 0));
+    addInstance(lamp, m, T(0, 0.6, 0));
+  }
+
+  [trunk, cone, bush, flat, cactus, rock, tuft, posy, pad, wall, roof, door, win, chim, tower, band, lamp].forEach((mesh) => {
+    mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+  });
+
+  // Soft clouds drifting around the planet.
   const clouds = new THREE.Group();
-  const cloudMat = new THREE.MeshLambertMaterial({ color: "#ffffff", flatShading: true, transparent: true });
-  for (let i = 0; i < 14; i++) {
+  const cloudMat = paint({ color: "#ffffff", flatShading: true, transparent: true });
+  for (let i = 0; i < 18; i++) {
     const c = new THREE.Group();
     for (let j = 0; j < 3; j++) {
       const puff = new THREE.Mesh(new THREE.IcosahedronGeometry(0.35 + worldRandom() * 0.25, 0), cloudMat);
@@ -215,14 +570,120 @@ function buildDecorations() {
       c.add(puff);
     }
     const n = randomDir(worldRandom);
-    c.position.copy(n.multiplyScalar(R + 2.6 + worldRandom()));
+    c.position.copy(n.multiplyScalar(R + 3.2 + worldRandom()));
     c.lookAt(0, 0, 0);
     clouds.add(c);
   }
   scene.add(clouds);
-  return { clouds, cloudMat };
+  return { clouds, cloudMat, lampMat, villages, houses };
 }
-const { clouds, cloudMat } = buildDecorations();
+const { clouds, cloudMat, lampMat, villages, houses } = buildThings();
+
+// Small animals that wander (sheep in meadows, deer in forests) and birds
+// that circle in the sky. They are only for the feel of the world, so each
+// computer moves its own (they may differ a little online).
+const animals = (() => {
+  const list = [];
+  const S = (r, d = 1) => new THREE.IcosahedronGeometry(r, d);
+  const leg = (x, z, h) => [new THREE.CylinderGeometry(0.012, 0.012, h, 6), M4(x, h / 2, z)];
+  // A fluffy sheep: a cloud of wool balls, a dark face and legs.
+  const wool = instanced(mergeShapes([[S(0.06), M4(0, 0.09, 0)], [S(0.05), M4(0.03, 0.1, 0.04)], [S(0.05), M4(-0.03, 0.1, -0.04)],
+    [S(0.045), M4(0.03, 0.08, -0.04)], [S(0.045), M4(-0.03, 0.08, 0.04)], [S(0.04), M4(0, 0.13, 0.0)]]), "#f7f3ea", 90, { brush: 0.06 });
+  const sheepDark = instanced(mergeShapes([[S(0.032), M4(0, 0.1, 0.085, 0.9, 1, 1.2)], leg(0.03, 0.035, 0.06), leg(-0.03, 0.035, 0.06), leg(0.03, -0.035, 0.06), leg(-0.03, -0.035, 0.06),
+    [S(0.012), M4(0.03, 0.12, 0.08)], [S(0.012), M4(-0.03, 0.12, 0.08)]]), "#4a4246", 90);
+  // A deer: body, neck, head, legs, a white tail and small antlers.
+  const deerBody = instanced(mergeShapes([[S(0.05), M4(0, 0.11, 0, 0.9, 0.85, 1.6)], [new THREE.CylinderGeometry(0.016, 0.022, 0.08, 7), M4(0, 0.16, 0.06).multiply(new THREE.Matrix4().makeRotationX(0.5))],
+    [S(0.025), M4(0, 0.2, 0.085, 0.9, 0.9, 1.3)], leg(0.025, 0.05, 0.08), leg(-0.025, 0.05, 0.08), leg(0.025, -0.05, 0.08), leg(-0.025, -0.05, 0.08)]), "#b07a4a", 50);
+  const deerLight = instanced(mergeShapes([[S(0.015), M4(0, 0.13, -0.08)], [new THREE.CylinderGeometry(0.004, 0.004, 0.05, 4), M4(0.012, 0.24, 0.08).multiply(new THREE.Matrix4().makeRotationZ(-0.4))],
+    [new THREE.CylinderGeometry(0.004, 0.004, 0.05, 4), M4(-0.012, 0.24, 0.08).multiply(new THREE.Matrix4().makeRotationZ(0.4))]]), "#f1e6d4", 50);
+  // Ducks floating near the shore.
+  const duckBody = instanced(mergeShapes([[S(0.035), M4(0, 0.02, 0, 1, 0.7, 1.35)], [S(0.02), M4(0, 0.055, 0.035)]]), "#f4efe4", 40);
+  const duckHead = instanced(mergeShapes([[S(0.021), M4(0, 0.06, 0.037)]]), "#3f8a6a", 40);
+  const duckBeak = instanced(mergeShapes([[new THREE.ConeGeometry(0.008, 0.02, 6), M4(0, 0.055, 0.062).multiply(new THREE.Matrix4().makeRotationX(Math.PI / 2))]]), "#f0a040", 40);
+  // Little koi fish under the water.
+  const fishGeo = mergeShapes([[S(0.018), M4(0, 0, 0, 0.7, 0.5, 1.6)], [new THREE.ConeGeometry(0.014, 0.025, 5), M4(0, 0, -0.035).multiply(new THREE.Matrix4().makeRotationX(-Math.PI / 2))]]);
+  const fish = instanced(fishGeo, "#ffffff", 120, { brush: 0.04 });
+  fish.count = 120; for (let i = 0; i < 120; i++) fish.setColorAt(i, C("#ffffff")); fish.count = 0;
+  [duckBody, duckHead, duckBeak, fish].forEach((mm) => { mm.castShadow = false; });
+
+  const add = (kind, test, count, parts, speed, lift = 0) => {
+    for (let k = 0; k < count; k++) {
+      const spot = findSpot(test, 300);
+      if (!spot) continue;
+      const i = parts[0].count;
+      parts.forEach((mm) => mm.count++);
+      list.push({ kind, dir: spot.n.clone(), home: spot.n.clone(), head: worldRandom() * 6.28, test, parts, i, pause: 0, speed, lift });
+    }
+  };
+  add("sheep", (info) => info.land && (info.biome === "meadow" || info.biome === "savanna") && info.coast > 0.8 && info.mount < 0.4, 80, [wool, sheepDark], 0.1);
+  add("deer", (info) => info.land && (info.biome === "forest" || info.biome === "taiga") && info.coast > 0.8 && info.mount < 0.4, 45, [deerBody, deerLight], 0.22);
+  add("duck", (info) => !info.land && info.coast > -1.0 && info.coast < -0.3 && info.biome !== "snow", 40, [duckBody, duckHead, duckBeak], 0.06, 0.01);
+  const fishCols = [C("#f08a4b"), C("#f4f0e6"), C("#e85d4a"), C("#f6c05a")];
+  add("fish", (info) => !info.land && info.coast > -1.6 && info.coast < -0.4 && info.biome !== "snow" && info.biome !== "taiga", 120, [fish], 0.14, -0.06);
+  list.filter((a) => a.kind === "fish").forEach((a) => fish.setColorAt(a.i, fishCols[a.i % fishCols.length]));
+  fish.instanceColor.needsUpdate = true;
+
+  const birdMat = new THREE.MeshBasicMaterial({ color: "#f4f1ea", side: THREE.DoubleSide });
+  const wingGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0.06), new THREE.Vector3(-0.22, 0.04, -0.04), new THREE.Vector3(0, 0, -0.02),
+    new THREE.Vector3(0, 0, 0.06), new THREE.Vector3(0, 0, -0.02), new THREE.Vector3(0.22, 0.04, -0.04)]);
+  wingGeo.computeVertexNormals();
+  const flocks = [];
+  for (let f = 0; f < 8; f++) {
+    const center = randomDir(worldRandom), birds = [];
+    for (let b = 0; b < 5; b++) { const bird = new THREE.Mesh(wingGeo, birdMat); scene.add(bird); birds.push(bird); }
+    flocks.push({ center, axis: randomDir(worldRandom).cross(center).normalize(), speed: 0.05 + worldRandom() * 0.05, birds, phase: worldRandom() * 6 });
+  }
+  return { list, meshes: [wool, sheepDark, deerBody, deerLight, duckBody, duckHead, duckBeak, fish], flocks };
+})();
+
+const am = new THREE.Matrix4();
+function updateAnimals(dt) {
+  for (const a of animals.list) {
+    if (a.pause > 0) { a.pause -= dt; }
+    else {
+      a.head += (Math.random() - 0.5) * dt * (a.kind === "fish" ? 3 : 2.2);
+      const n = a.dir;
+      const east = new THREE.Vector3().crossVectors(Y_AXIS, n).normalize();
+      if (east.lengthSq() < 0.1) east.set(1, 0, 0);
+      const north = new THREE.Vector3().crossVectors(n, east);
+      const fwd = east.clone().multiplyScalar(Math.cos(a.head)).addScaledVector(north, Math.sin(a.head));
+      const axis = new THREE.Vector3().crossVectors(n, fwd).normalize();
+      const next = n.clone().applyAxisAngle(axis, a.speed * dt / R).normalize();
+      // stay in the right kind of place, and not too far from home
+      if (a.test(landAt(next)) && distOnPlanet(next, a.home) < 1.5) a.dir.copy(next);
+      else a.head += Math.PI * (0.5 + Math.random() * 0.5);
+      if (a.kind !== "fish" && Math.random() < dt * 0.15) a.pause = 1 + Math.random() * 3; // stop to eat or rest
+      a.fwd = fwd;
+    }
+    const n = a.dir, fwd = (a.fwd || new THREE.Vector3(1, 0, 0)).clone().addScaledVector(n, -(a.fwd ? a.fwd.dot(n) : 0)).normalize();
+    const side = new THREE.Vector3().crossVectors(n, fwd).normalize();
+    const onWater = a.kind === "duck" || a.kind === "fish";
+    const p = n.clone().multiplyScalar(onWater ? R + a.lift : surfaceRadius(n));
+    const basis = new THREE.Matrix4().makeBasis(side, n, fwd).setPosition(p);
+    const bob = a.kind === "duck" ? Math.sin(clock * 2 + a.i) * 0.006 : (a.pause > 0 || onWater ? 0 : Math.abs(Math.sin(clock * 10 + a.i)) * 0.01);
+    const swim = a.kind === "fish" ? new THREE.Matrix4().makeRotationY(Math.sin(clock * 8 + a.i) * 0.25) : new THREE.Matrix4();
+    const mtx = basis.multiply(T(0, bob, 0)).multiply(swim);
+    a.parts.forEach((mesh) => mesh.setMatrixAt(a.i, mtx));
+  }
+  animals.meshes.forEach((mesh) => { mesh.instanceMatrix.needsUpdate = true; });
+
+  // Birds: fly in a small loop high above, flapping.
+  for (const f of animals.flocks) {
+    f.phase += dt * f.speed;
+    f.birds.forEach((bird, k) => {
+      const ang = f.phase - k * 0.012;
+      const dir = f.center.clone().applyAxisAngle(f.axis, ang * 3).normalize();
+      const off = (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.008;
+      const side = new THREE.Vector3().crossVectors(dir, f.axis).normalize();
+      dir.addScaledVector(f.axis, off).normalize();
+      bird.position.copy(dir).multiplyScalar(R + 2.1 + Math.sin(clock + k) * 0.05);
+      const fwd = side.clone().negate();
+      bird.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(dir, fwd), dir, fwd));
+      bird.scale.set(1, 1 + Math.sin(clock * 12 + k) * 0.8, 1);
+    });
+  }
+  lampMat.opacity = 0.55 + 0.45 * Math.sin(clock * 2.2); // lighthouses blink slowly
+}
 
 // ---------------------------------------------------------------------
 // 4. The two travelers
@@ -242,19 +703,52 @@ function makeLabel(text, color) { // a number that always faces the camera
 
 function makeTraveler(name, color, startDir, keys) {
   const body = new THREE.Group();
-  const mat = new THREE.MeshLambertMaterial({ color, flatShading: true });
-  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 0.45, 8), mat);
-  torso.position.y = 0.25;
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.17, 10, 8), new THREE.MeshLambertMaterial({ color: "#f2d7bf" }));
-  head.position.y = 0.6;
-  const hat = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.22, 8), mat);
-  hat.position.y = 0.8;
-  body.add(torso, head, hat);
+  const cloth = paint({ color, brush: 0.1 });
+  const dark = paint({ color: "#4a4650" });
+  const skin = paint({ color: "#f3dcc7", brush: 0.04 });
+  const bag = paint({ color: "#b88a5e" });
+  const scarfCol = paint({ color: name === "1" ? "#f2c25c" : "#f6efe2" });
+  const limb = (geo, mat, x, y, pivotY) => { // a limb that swings around its top
+    const pivot = new THREE.Group(); pivot.position.set(x, pivotY, 0);
+    const m = new THREE.Mesh(geo, mat); m.position.y = y - pivotY; m.castShadow = true; pivot.add(m); body.add(pivot); return pivot;
+  };
+  const add = (mesh, x, y, z) => { mesh.position.set(x, y, z); mesh.castShadow = true; body.add(mesh); return mesh; };
+  const legL = limb(new THREE.CylinderGeometry(0.055, 0.05, 0.2, 10), dark, -0.07, 0.1, 0.2);
+  const legR = limb(new THREE.CylinderGeometry(0.055, 0.05, 0.2, 10), dark, 0.07, 0.1, 0.2);
+  // a soft round coat (a squashed ball) instead of a cylinder
+  const coat = add(new THREE.Mesh(new THREE.SphereGeometry(0.2, 18, 14), cloth), 0, 0.36, 0);
+  coat.scale.set(0.95, 1.05, 0.85);
+  const armL = limb(new THREE.CylinderGeometry(0.045, 0.04, 0.24, 10), cloth, -0.19, 0.38, 0.5);
+  const armR = limb(new THREE.CylinderGeometry(0.045, 0.04, 0.24, 10), cloth, 0.19, 0.38, 0.5);
+  armL.rotation.z = -0.18; armR.rotation.z = 0.18;
+  add(new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.035, 8, 18), scarfCol), 0, 0.53, 0).rotation.x = Math.PI / 2; // scarf
+  add(new THREE.Mesh(new THREE.SphereGeometry(0.165, 18, 14), skin), 0, 0.7, 0);                                   // a bigger, rounder head
+  const eye = new THREE.MeshBasicMaterial({ color: "#2b2730" });
+  add(new THREE.Mesh(new THREE.SphereGeometry(0.018, 8, 6), eye), -0.055, 0.71, 0.15);
+  add(new THREE.Mesh(new THREE.SphereGeometry(0.018, 8, 6), eye), 0.055, 0.71, 0.15);
+  const blush = new THREE.MeshBasicMaterial({ color: "#f2a3a0", transparent: true, opacity: 0.6 });
+  add(new THREE.Mesh(new THREE.SphereGeometry(0.02, 8, 6), blush), -0.09, 0.66, 0.135).scale.set(1.3, 0.7, 0.4);
+  add(new THREE.Mesh(new THREE.SphereGeometry(0.02, 8, 6), blush), 0.09, 0.66, 0.135).scale.set(1.3, 0.7, 0.4);
+  add(new THREE.Mesh(new THREE.SphereGeometry(0.172, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.48), cloth), 0, 0.72, -0.005); // hat
+  add(new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8), paint({ color: "#f6efe2" })), 0, 0.9, -0.01);               // pom-pom
+  const pack = add(new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 10), bag), 0, 0.4, -0.18);
+  pack.scale.set(1, 1.1, 0.6);
+  body.userData.limbs = { legL, legR, armL, armR };
+  body.scale.setScalar(PEOPLE);
   const label = makeLabel(name, color);
-  label.position.y = 1.25;
-  body.add(label);
-  scene.add(body);
-  return { name, color, body, dir: startDir.clone().normalize(), face: new THREE.Vector3(), keys, moving: false, start: startDir.clone().normalize() };
+  label.position.y = 1.0 * PEOPLE + 0.22;
+  const holder = new THREE.Group(); // the label is outside the scaled body, so it keeps its size
+  // A soft circle on the ground in the traveler's color, drawn on top of
+  // everything, so you can find yourself even under trees.
+  const spot = new THREE.Mesh(new THREE.RingGeometry(0.16, 0.23, 28),
+    new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.75, depthTest: false, side: THREE.DoubleSide }));
+  spot.rotation.x = -Math.PI / 2;
+  spot.position.y = 0.02;
+  spot.renderOrder = 9;
+  holder.add(body, label, spot);
+  holder.userData = { label, spot };
+  scene.add(holder);
+  return { name, color, body: holder, limbs: body.userData.limbs, dir: startDir.clone().normalize(), face: new THREE.Vector3(), keys, moving: false, start: startDir.clone().normalize() };
 }
 
 const travelers = [
@@ -288,7 +782,7 @@ window.addEventListener("blur", () => held.clear()); // edge case: no "stuck" ke
 // from me on the screen", in both the far and the close view.
 // ---------------------------------------------------------------------
 
-const SPEED = 1.6; // world units per second (slow and calm; was 2.0, felt too fast)
+const SPEED = 0.9; // world units per second (slow and calm; small people, so a continent takes longer)
 const camRight = new THREE.Vector3(), camUp = new THREE.Vector3();
 
 // Who controls which traveler:
@@ -346,7 +840,7 @@ function followRemote(t, dt) {
 }
 
 // Two travelers should not stand inside each other: push them apart gently.
-const PERSONAL = 0.55;
+const PERSONAL = 0.55 * PEOPLE;
 function keepApart() {
   if (net.mode !== "local") return; // online: each computer moves only its own traveler
   const [a, b] = travelers;
@@ -367,7 +861,13 @@ function placeTraveler(t) {
   const side = new THREE.Vector3().crossVectors(n, fwd).normalize();
   t.body.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(side, n, fwd));
   // a tiny bounce while walking
-  const bob = (t.moving ? Math.abs(Math.sin(clock * 9)) * 0.05 : 0) + (t.lift || 0);
+  const bob = (t.moving ? Math.abs(Math.sin(clock * 9)) * 0.05 * PEOPLE : 0) + (t.lift || 0);
+  // Swing arms and legs while walking; rest when standing.
+  const L = t.limbs, swing = t.moving ? Math.sin(clock * 9) * 0.6 : 0;
+  L.legL.rotation.x += (swing - L.legL.rotation.x) * 0.3;
+  L.legR.rotation.x += (-swing - L.legR.rotation.x) * 0.3;
+  L.armL.rotation.x += (-swing * 0.8 - L.armL.rotation.x) * 0.3;
+  L.armR.rotation.x += (swing * 0.8 - L.armR.rotation.x) * 0.3;
   t.body.position.addScaledVector(n, bob);
 }
 
@@ -375,19 +875,20 @@ function placeTraveler(t) {
 // 7. Walk together, grow flowers  (the core interaction)
 // ---------------------------------------------------------------------
 
-const TOGETHER = 2.2;   // closer than this (world units) = together
-const STEP = 0.7;       // one flower every 0.7 units walked together (not too many)
+const TOGETHER = 2.2 * PEOPLE;  // closer than this (world units) = together
+const STEP = 0.75 * PEOPLE;     // one flower every this many units walked together (not too many)
 const GROW_TIME = 1.2;  // seconds for a flower to open
 const MAX_FLOWERS = 700;
-const PETALS = {
-  green: ["#f3d36b", "#f2a7b8", "#c9b6e8", "#ffffff"],
-  desert: ["#f6b07a", "#e8735a", "#f3d36b"],
-  snow: ["#bfe0f2", "#ffffff", "#d8c8f0"],
+const PETALS = { // flower colors that fit each kind of land
+  meadow: ["#f3d36b", "#f2a7b8", "#c9b6e8", "#ffffff"], forest: ["#f2a7b8", "#ffffff", "#f6c2cf"],
+  taiga: ["#c9b6e8", "#ffffff", "#bfe0f2"], jungle: ["#ff8fa3", "#ffb347", "#f9e04b"],
+  savanna: ["#f6b07a", "#f3d36b", "#ffffff"], desert: ["#f6b07a", "#e8735a", "#f3d36b"],
+  snow: ["#bfe0f2", "#ffffff", "#d8c8f0"], mountain: ["#d8c8f0", "#ffffff", "#f2a7b8"],
 };
 
-const flowerGeo = new THREE.IcosahedronGeometry(0.14, 0);
+const flowerGeo = new THREE.IcosahedronGeometry(0.045, 0); // small, so flowers stay smaller than trees
 flowerGeo.scale(1, 0.55, 1);
-const flowerMesh = new THREE.InstancedMesh(flowerGeo, new THREE.MeshLambertMaterial({ flatShading: true }), MAX_FLOWERS);
+const flowerMesh = new THREE.InstancedMesh(flowerGeo, paint({ flatShading: true }), MAX_FLOWERS);
 // (r128 needs the color buffer made while count is full size)
 for (let i = 0; i < MAX_FLOWERS; i++) flowerMesh.setColorAt(i, new THREE.Color("#ffffff"));
 flowerMesh.count = 0;
@@ -411,7 +912,7 @@ function growFlowers() {
   lastSpawn = mid;
   // A small random offset on the ground around the middle point.
   const off = randomDir().addScaledVector(mid, -randomDir().dot(mid)).normalize();
-  const dir = mid.clone().applyAxisAngle(new THREE.Vector3().crossVectors(mid, off).normalize(), (Math.random() * 0.5) / R).normalize();
+  const dir = mid.clone().applyAxisAngle(new THREE.Vector3().crossVectors(mid, off).normalize(), (Math.random() * 0.5 * PEOPLE) / R).normalize();
   const info = landAt(dir);
   if (!info.land) return;
   const list = PETALS[info.biome];
@@ -443,7 +944,7 @@ function updateFlowers() {
     const t = Math.min((clock - f.born) / GROW_TIME, 1);
     if (f.done) return;
     const grow = 1 - Math.pow(1 - t, 3); // ease out: quick start, gentle end
-    placeOnSurface(fm, f.dir, 0.06, Math.max(grow * f.size, 0.001), i);
+    placeOnSurface(fm, f.dir, 0.015, Math.max(grow * f.size, 0.001), i);
     flowerMesh.setMatrixAt(i, fm);
     if (t >= 1) f.done = true;
     changed = true;
@@ -460,8 +961,8 @@ function updateLine() {
   if (!line.visible) return;
   const [a, b] = travelers;
   lineGeo.setFromPoints([
-    a.body.position.clone().addScaledVector(a.dir, 0.35),
-    b.body.position.clone().addScaledVector(b.dir, 0.35)]);
+    a.body.position.clone().addScaledVector(a.dir, 0.35 * PEOPLE),
+    b.body.position.clone().addScaledVector(b.dir, 0.35 * PEOPLE)]);
   line.computeLineDistances();
 }
 
@@ -471,9 +972,9 @@ function updateLine() {
 // do it. (More wonders on other continents are planned.)
 // ---------------------------------------------------------------------
 
-const STONES = [fromLatLon(54, 4), fromLatLon(54, 18)];
-const TREE_AT = fromLatLon(56.5, 11);
-const STONE_REACH = 0.5;  // how close counts as "standing on it"
+const STONES = [fromLatLon(51, 9), fromLatLon(51, 15)];
+const TREE_AT = fromLatLon(52.6, 12);
+const STONE_REACH = 0.5 * PEOPLE;  // how close counts as "standing on it"
 const WONDER_HOLD = 1.2;  // both must stand there this long (seconds)
 
 const wonder = { done: false, hold: 0, grownAt: -1, stoneMeshes: [], tree: null };
@@ -481,8 +982,8 @@ const wonder = { done: false, hold: 0, grownAt: -1, stoneMeshes: [], tree: null 
 function buildWonder() {
   STONES.forEach((dir) => {
     const g = new THREE.Group();
-    const stone = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.38, 0.12, 7),
-      new THREE.MeshLambertMaterial({ color: "#d9e6e3", emissive: "#6fd3c0", emissiveIntensity: 0.15, flatShading: true }));
+    const stone = new THREE.Mesh(new THREE.CylinderGeometry(0.32 * PEOPLE, 0.38 * PEOPLE, 0.12 * PEOPLE, 7),
+      paint({ color: "#d9e6e3", emissive: "#6fd3c0", emissiveIntensity: 0.15, flatShading: true }));
     stone.position.y = 0.04;
     g.add(stone);
     const m = new THREE.Matrix4(); placeOnSurface(m, dir, 0, 1, 0);
@@ -492,18 +993,18 @@ function buildWonder() {
   });
   // The tree (hidden until it grows).
   const tree = new THREE.Group();
-  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.2, 1.3, 7), new THREE.MeshLambertMaterial({ color: "#8a6a4a", flatShading: true }));
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.2, 1.3, 7), paint({ color: "#8a6a4a", flatShading: true }));
   trunk.position.y = 0.65;
   tree.add(trunk);
   [["#f2a7b8", 0, 1.6, 0, 0.75], ["#f3d36b", 0.45, 1.35, 0.2, 0.5], ["#f6c2cf", -0.4, 1.4, -0.15, 0.55], ["#ffe3a3", 0.05, 2.05, -0.1, 0.45]]
     .forEach(([c, x, y, z, r]) => {
-      const leaf = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 0), new THREE.MeshLambertMaterial({ color: c, flatShading: true }));
+      const leaf = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 0), paint({ color: c, flatShading: true }));
       leaf.position.set(x, y, z);
       tree.add(leaf);
     });
   const holder = new THREE.Group();
   holder.add(tree);
-  const m = new THREE.Matrix4(); placeOnSurface(m, TREE_AT, -0.05, 1, 0.6);
+  const m = new THREE.Matrix4(); placeOnSurface(m, TREE_AT, -0.05, 0.55, 0.6); // about 4x a traveler: big, but still a tree
   holder.applyMatrix4(m);
   tree.scale.setScalar(0.001);
   tree.visible = false;
@@ -558,14 +1059,14 @@ function triggerWonder(instant) {
 // get 10 seconds to answer the call and fly to you. 45 s rest after a flight.
 // ---------------------------------------------------------------------
 
-const FAR_FOR_FLIGHT = 10;   // only when this far apart (world units; the planet is ~31 around half)
+const FAR_FOR_FLIGHT = 8;    // only when this far apart (world units; the planet is ~31 around half)
 const ANSWER_TIME = 10;      // seconds to answer a call
 const FLIGHT_TIME = 1.6;     // seconds in the air
 const FLIGHT_REST = 45;      // seconds before you can fly again
 const offer = { to: -1, until: 0 }; // who may fly now, and until when
 
 const rings = [];
-const ringGeo = new THREE.RingGeometry(0.85, 1, 40);
+const ringGeo = new THREE.RingGeometry(0.85 * PEOPLE, 1 * PEOPLE, 40);
 function addRing(t) {
   const mesh = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({
     color: t.color, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false }));
@@ -587,6 +1088,8 @@ function updateRings() {
 // The call key: answer a call if one is waiting for you, otherwise call out.
 function callKey(i) {
   const t = travelers[i];
+  if (doorKey(i)) return;            // at a door: go in / go out
+  if (room.active) return;           // no calling or flying inside a house
   if (offer.to === i && clock < offer.until) { startFlight(i); return; }
   callOut(i, false);
   if (calm.onCall) calm.onCall();
@@ -619,7 +1122,7 @@ function startFlight(i) {
   let land = to.dir.clone();
   for (let k = 0; k < 12; k++) {
     const side = randomDir().addScaledVector(to.dir, -randomDir().dot(to.dir)).normalize();
-    const cand = to.dir.clone().applyAxisAngle(new THREE.Vector3().crossVectors(to.dir, side).normalize(), 0.9 / R).normalize();
+    const cand = to.dir.clone().applyAxisAngle(new THREE.Vector3().crossVectors(to.dir, side).normalize(), 0.9 * PEOPLE / R).normalize();
     if (landAt(cand).value >= 0.06) { land = cand; break; }
   }
   t.flight = { from: t.dir.clone(), to: land, start: clock };
@@ -658,13 +1161,16 @@ function updateArrows() {
   const w = window.innerWidth, h = window.innerHeight, pad = 46;
   travelers.forEach((t, i) => {
     const el = arrows[i];
-    // Online, only show the friend's arrow (you always know where you are).
-    if (net.mode !== "local" && i === net.me) { el.hidden = true; return; }
     const p = t.body.position.clone().addScaledVector(t.dir, 0.5);
     // Hidden by the planet? Check if the line from the camera hits the ground first.
     const o = camera.position, d = p.clone().sub(o), L = d.length(); d.divideScalar(L);
     const bb = o.dot(d), cc = o.lengthSq() - (R * 0.97) ** 2, disc = bb * bb - cc;
     const hidden = disc > 0 && -bb - Math.sqrt(disc) > 0 && -bb - Math.sqrt(disc) < L - 0.3;
+    // The number and the ground circle are drawn on top, so hide them behind the planet.
+    t.body.userData.label.visible = !hidden;
+    t.body.userData.spot.visible = !hidden;
+    // Online, only show the friend's arrow (you always know where you are).
+    if (net.mode !== "local" && i === net.me) { el.hidden = true; return; }
     projV.copy(p).project(camera);
     let x = (projV.x + 1) / 2 * w, y = (1 - projV.y) / 2 * h;
     const onScreen = !hidden && projV.z < 1 && x > 0 && x < w && y > 0 && y < h;
@@ -691,6 +1197,294 @@ function showPrompt(text, seconds) {
 function hidePrompt() { promptEl.classList.remove("show"); }
 
 // ---------------------------------------------------------------------
+// 7d. Houses you can enter (2–3 on each continent)
+// The door opens only when BOTH travelers stand at it: one more thing you
+// can only do together. Inside, the view changes to a third-person view at
+// eye level. Sit on the sofa together to rest; the house remembers you
+// (a picture inside, a flower pot by the door outside).
+// ---------------------------------------------------------------------
+
+const DOOR_REACH = 0.42;          // how close to the door counts as "at the door"
+const ENTER_COUNT = { "Europe": 3, "Asia": 3, "Africa": 3, "North America": 3, "South America": 2, "Oceania": 2 };
+
+const doors = (() => {
+  const list = [], used = {};
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), sc = new THREE.Vector3();
+  // houses are in placement order; the home village comes first, so Europe's first house is near the start
+  for (const h of houses) {
+    if ((used[h.name] || 0) >= (ENTER_COUNT[h.name] || 0)) continue;
+    // not two doors in the same village: keep doors at least 2 units apart
+    if (list.some((d) => d.name === h.name && distOnPlanet(d.house.dir, h.dir) < 2)) continue;
+    placeOnSurface(m, h.dir, -0.02, h.scale, h.yaw);
+    m.decompose(p, q, sc);
+    const front = new THREE.Vector3(0, 0, 0.32 * h.scale).applyQuaternion(q).add(p).normalize(); // just outside the door
+    list.push({ house: h, dir: front, name: h.name, biome: h.biome, visited: false, rested: false, q: q.clone(), p: p.clone() });
+    used[h.name] = (used[h.name] || 0) + 1;
+  }
+  return list;
+})();
+
+// A warm lantern on a post by each door you can enter, so you can spot them.
+const lanternMat = new THREE.MeshBasicMaterial({ color: "#ffd27a" });
+const potMeshes = [];
+doors.forEach((d) => {
+  const g = new THREE.Group();
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.015, 0.32, 5), paint({ color: "#5b4636" }));
+  post.position.set(0.2, 0.16, 0.18);
+  const lantern = new THREE.Mesh(new THREE.OctahedronGeometry(0.04, 0), lanternMat);
+  lantern.position.set(0.2, 0.34, 0.18);
+  const pot = new THREE.Group(); // appears after you visited together
+  const potBase = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.03, 0.05, 7), paint({ color: "#b8684e" }));
+  potBase.position.y = 0.025;
+  const bloom = new THREE.Mesh(new THREE.IcosahedronGeometry(0.035, 0), paint({ color: "#f2a7b8", flatShading: true }));
+  bloom.position.y = 0.075;
+  pot.add(potBase, bloom); pot.position.set(-0.12, 0, 0.2); pot.visible = false;
+  g.add(post, lantern, pot);
+  g.position.copy(d.p); g.quaternion.copy(d.q); g.scale.setScalar(d.house.scale);
+  scene.add(g);
+  d.pot = pot;
+});
+
+// ---- the room (one scene, rebuilt for each house in its local style)
+const roomScene = new THREE.Scene();
+const roomCam = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.05, 50);
+extraCameras.push(roomCam);
+const ROOM = { w: 3.2, d: 2.6, h: 1.0 };      // inside size (a traveler is about 0.52 tall)
+const room = {
+  active: false, door: null, group: null, sofa: new THREE.Vector2(0.3, -0.85),
+  exit: new THREE.Vector2(-ROOM.w / 2 + 0.25, 0.4), restHold: 0, obstacles: [],
+  pos: [new THREE.Vector2(-1.1, 0.55), new THREE.Vector2(-0.8, 0.85)], face: [0, 0],
+  lookX: 0, picture: null,
+};
+const STYLES = {
+  meadow: { wall: "#f4ecdd", floor: "#c69a72", rug: "#a9c98f", extra: "books" },
+  forest: { wall: "#eaf0e2", floor: "#b8916b", rug: "#e0a98c", extra: "plants" },
+  taiga: { wall: "#efe8dc", floor: "#a98262", rug: "#9cb6c8", extra: "fire" },
+  snow: { wall: "#eaeef0", floor: "#a07c5e", rug: "#d98a7c", extra: "fire" },
+  jungle: { wall: "#f4ecd8", floor: "#b98f66", rug: "#e8c49a", extra: "plants" },
+  savanna: { wall: "#f5e6cc", floor: "#c4966c", rug: "#d9937a", extra: "pots" },
+  desert: { wall: "#f5e2c2", floor: "#cfa77c", rug: "#c97a64", extra: "pots" },
+  mountain: { wall: "#eee8e0", floor: "#a58266", rug: "#9bb592", extra: "fire" },
+};
+
+function lam(color) { return paint({ color }); }
+function box(w, h, d, color, x, y, z) { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), lam(color)); b.position.set(x, y, z); return b; }
+
+function buildRoom(door) {
+  if (room.group) roomScene.remove(room.group);
+  const st = STYLES[door.biome] || STYLES.meadow;
+  const g = new THREE.Group();
+  const W = ROOM.w, D = ROOM.d, H = ROOM.h;
+  room.obstacles = [];
+  // floor, back wall, side walls (the front is open, like a doll's house, so the camera can see in)
+  g.add(box(W, 0.04, D, st.floor, 0, -0.02, 0));
+  g.add(box(W, H, 0.05, st.wall, 0, H / 2, -D / 2));
+  g.add(box(0.05, H, D, st.wall, -W / 2, H / 2, 0));
+  g.add(box(0.05, H, D, st.wall, W / 2, H / 2, 0));
+  g.add(box(W, 0.04, D, "#f6f1e8", 0, H + 0.02, 0));                     // ceiling
+  g.add(box(0.08, 0.06, D, "#9a7a5a", 0, H - 0.03, 0));                   // a wooden beam
+  // a window on the back wall, showing the sky outside
+  g.add(box(0.7, 0.42, 0.02, "#bfe3f2", -0.3, 0.6, -D / 2 + 0.035));
+  g.add(box(0.74, 0.04, 0.04, "#8a6a4a", -0.3, 0.39, -D / 2 + 0.05));
+  g.add(box(0.03, 0.42, 0.03, "#8a6a4a", -0.3, 0.6, -D / 2 + 0.05));
+  // the door you came in by (left wall), with a mat
+  g.add(box(0.03, 0.62, 0.36, "#6b4a34", -W / 2 + 0.03, 0.31, 0.4));
+  g.add(box(0.34, 0.01, 0.42, "#c9b48a", -W / 2 + 0.22, 0.005, 0.4));
+  // a rug, a table with a lamp, two chairs, a bed, a sofa
+  g.add(box(1.2, 0.01, 0.9, st.rug, 0.1, 0.006, 0.1));
+  g.add(box(0.5, 0.04, 0.4, "#8a6a4a", 0.1, 0.27, 0.1));
+  [[-0.12, -0.08], [0.32, -0.08], [-0.12, 0.28], [0.32, 0.28]].forEach(([x, z]) => g.add(box(0.03, 0.27, 0.03, "#7a5a3e", x, 0.135, z)));
+  const lampLight = new THREE.PointLight("#ffd9a0", 0.3, 3);
+  lampLight.position.set(0.1, 0.5, 0.1);
+  g.add(lampLight);
+  const shade = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.08, 10, 1, true), new THREE.MeshBasicMaterial({ color: "#ffe7b8", side: THREE.DoubleSide }));
+  shade.position.set(0.1, 0.38, 0.1); g.add(shade);
+  room.obstacles.push({ x: 0.1, z: 0.1, r: 0.33 });
+  g.add(box(0.7, 0.16, 1.0, "#f4efe6", W / 2 - 0.45, 0.08, -D / 2 + 0.6));      // bed
+  g.add(box(0.7, 0.06, 0.3, "#d9c7e0", W / 2 - 0.45, 0.19, -D / 2 + 0.25));     // pillow end
+  room.obstacles.push({ x: W / 2 - 0.45, z: -D / 2 + 0.6, r: 0.5 });
+  // the sofa (sit here together)
+  g.add(box(0.8, 0.14, 0.32, "#7fb3ad", room.sofa.x, 0.12, room.sofa.y - 0.18 - 0.2));
+  g.add(box(0.8, 0.28, 0.08, "#6fa39d", room.sofa.x, 0.2, room.sofa.y - 0.18 - 0.36));
+  // something that fits the place
+  if (st.extra === "fire") {
+    g.add(box(0.5, 0.5, 0.2, "#8d8a86", -W / 2 + 0.5, 0.25, -D / 2 + 0.12));
+    const fire = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.16, 6), new THREE.MeshBasicMaterial({ color: "#ff9a4a" }));
+    fire.position.set(-W / 2 + 0.5, 0.12, -D / 2 + 0.2); g.add(fire); room.fire = fire;
+    const fl = new THREE.PointLight("#ff9a4a", 0.3, 1.8); fl.position.copy(fire.position).setY(0.3); g.add(fl);
+  } else if (st.extra === "plants") {
+    [[-W / 2 + 0.25, -D / 2 + 0.25], [W / 2 - 0.25, D / 2 - 0.3], [-0.9, -D / 2 + 0.25]].forEach(([x, z]) => {
+      g.add(box(0.12, 0.12, 0.12, "#b8684e", x, 0.06, z));
+      const leaf = new THREE.Mesh(new THREE.IcosahedronGeometry(0.16, 0), lam("#4f9a55")); leaf.position.set(x, 0.26, z); g.add(leaf);
+    });
+  } else if (st.extra === "pots") {
+    [[-W / 2 + 0.3, -D / 2 + 0.25, 0.16], [-W / 2 + 0.55, -D / 2 + 0.22, 0.11], [-0.95, -D / 2 + 0.25, 0.13]].forEach(([x, z, r]) => {
+      const pot = new THREE.Mesh(new THREE.SphereGeometry(r * 0.7, 8, 6), lam("#c47a4a")); pot.position.set(x, r * 0.6, z); g.add(pot);
+    });
+  } else {
+    g.add(box(0.6, 0.7, 0.2, "#8a6a4a", -W / 2 + 0.5, 0.35, -D / 2 + 0.12));    // bookshelf
+    ["#c86f5a", "#5e7f9a", "#d9b35a", "#7d8a5a"].forEach((c, k) => g.add(box(0.08, 0.16, 0.14, c, -W / 2 + 0.3 + k * 0.1, 0.5, -D / 2 + 0.14)));
+  }
+  room.obstacles.push({ x: room.sofa.x, z: room.sofa.y - 0.4, r: 0.32 });
+  // the picture: only after you rested here together
+  const pic = new THREE.Group();
+  pic.add(box(0.36, 0.28, 0.02, "#6b4a34", 0, 0, 0));
+  pic.add(box(0.3, 0.22, 0.01, "#f7f1e3", 0, 0, 0.012));
+  const dot1 = new THREE.Mesh(new THREE.CircleGeometry(0.045, 16), new THREE.MeshBasicMaterial({ color: travelers[0].color }));
+  const dot2 = new THREE.Mesh(new THREE.CircleGeometry(0.045, 16), new THREE.MeshBasicMaterial({ color: travelers[1].color }));
+  dot1.position.set(-0.05, 0, 0.02); dot2.position.set(0.05, 0, 0.02); pic.add(dot1, dot2);
+  pic.position.set(0.3, 0.66, -D / 2 + 0.04);
+  pic.visible = door.rested;
+  g.add(pic);
+  room.picture = pic;
+  roomScene.add(g);
+  room.group = g;
+}
+roomScene.background = new THREE.Color("#3a312b");
+roomScene.add(new THREE.HemisphereLight(0xfff4e6, 0x6a5a4a, 0.42));
+const roomSun = new THREE.DirectionalLight(0xfff0d6, 0.4); roomSun.position.set(-1, 2, 2); roomScene.add(roomSun);
+
+function nearestDoor(t) {
+  let best = null, bd = Infinity;
+  for (const d of doors) { const k = distOnPlanet(t.dir, d.dir); if (k < bd) { bd = k; best = d; } }
+  return bd < DOOR_REACH ? best : null;
+}
+
+// The call key does door things first: go in, go out. Returns true if it did.
+function doorKey(i) {
+  if (room.active) {
+    const p = room.pos[i];
+    if (p.distanceTo(room.exit) < 0.35) { leaveRoom(false); return true; }
+    return false;
+  }
+  const t = travelers[i];
+  const door = nearestDoor(t);
+  if (!door) return false;
+  const other = travelers[1 - i];
+  if (distOnPlanet(other.dir, door.dir) > DOOR_REACH * 1.3 || t.flight || other.flight) {
+    showPrompt("The door opens when you are both here.", 3);
+    return true;
+  }
+  enterRoom(doors.indexOf(door), false);
+  return true;
+}
+
+function enterRoom(index, fromNetwork) {
+  const door = doors[index];
+  if (!door || room.active) return;
+  room.active = true; room.door = door; room.restHold = 0;
+  buildRoom(door);
+  room.pos[0].set(-0.75, 0.15); room.pos[1].set(-0.7, 0.6); // a few steps in from the door
+  travelers.forEach((t) => { roomScene.add(t.body); t.body.quaternion.identity(); t.target = null; });
+  room.lookX = -0.9;
+  if (!door.visited) { door.visited = true; door.pot.visible = true; }
+  hidePrompt();
+  showPrompt(`A house in ${door.name}. Sit on the sofa together.`, 5);
+  playFlight();
+  if (!fromNetwork && calm.onEnter) calm.onEnter(index);
+}
+
+function leaveRoom(fromNetwork) {
+  if (!room.active) return;
+  room.active = false;
+  travelers.forEach((t, i) => {
+    scene.add(t.body);
+    // stand just outside the door, side by side
+    const d = room.door.dir.clone();
+    const side = new THREE.Vector3().crossVectors(d, Y_AXIS).normalize();
+    t.dir.copy(d.applyAxisAngle(side.lengthSq() > 0.1 ? side : new THREE.Vector3(1, 0, 0), (i ? 0.25 : -0.25) * PEOPLE / R)).normalize();
+    t.target = null;
+  });
+  hidePrompt();
+  if (!fromNetwork && calm.onExit) calm.onExit();
+}
+
+// Walking inside: the same keys, moving on the floor (left/right, toward the back wall/front).
+function walkInRoom(i, dt) {
+  const t = travelers[i], p = room.pos[i];
+  if (isRemote(t)) {
+    if (t.roomTarget) p.lerp(t.roomTarget, 1 - Math.exp(-dt * 12));
+    t.moving = !!t.remoteMoving && performance.now() - (t.lastHeard || 0) < 500;
+    return;
+  }
+  let x = 0, y = 0;
+  if (keyDown(t, "left")) x -= 1;
+  if (keyDown(t, "right")) x += 1;
+  if (keyDown(t, "up")) y += 1;
+  if (keyDown(t, "down")) y -= 1;
+  if (t.input && performance.now() - t.input.time < 300) { x += t.input.x; y += t.input.y; }
+  const len = Math.hypot(x, y);
+  t.moving = len > 0.1;
+  if (!t.moving) return;
+  x /= Math.max(len, 1); y /= Math.max(len, 1);
+  p.x += x * 0.55 * dt; p.y -= y * 0.55 * dt;           // "up" walks toward the back wall
+  room.face[i] = Math.atan2(x, -y);
+  // stay inside, and walk around furniture
+  p.x = THREE.MathUtils.clamp(p.x, -ROOM.w / 2 + 0.15, ROOM.w / 2 - 0.15);
+  p.y = THREE.MathUtils.clamp(p.y, -ROOM.d / 2 + 0.15, ROOM.d / 2 - 0.1);
+  for (const o of room.obstacles) {
+    const dx = p.x - o.x, dz = p.y - o.z, dd = Math.hypot(dx, dz);
+    if (dd < o.r && dd > 1e-4) { p.x = o.x + dx / dd * o.r; p.y = o.z + dz / dd * o.r; }
+  }
+}
+
+function updateRoom(dt) {
+  [0, 1].forEach((i) => walkInRoom(i, dt));
+  // keep the two from standing inside each other
+  const [a, b] = room.pos, gap = a.distanceTo(b);
+  if (gap < 0.22 && gap > 1e-4 && net.mode === "local") { const push = b.clone().sub(a).multiplyScalar((0.22 - gap) / gap / 2); a.sub(push); b.add(push); }
+  travelers.forEach((t, i) => {
+    const p = room.pos[i];
+    t.body.position.set(p.x, Math.abs(Math.sin(clock * 9 + i)) * (t.moving ? 0.02 : 0), p.y);
+    t.body.rotation.set(0, room.face[i], 0);
+    const L = t.limbs, swing = t.moving ? Math.sin(clock * 9) * 0.6 : 0;
+    L.legL.rotation.x += (swing - L.legL.rotation.x) * 0.3; L.legR.rotation.x += (-swing - L.legR.rotation.x) * 0.3;
+    L.armL.rotation.x += (-swing * 0.8 - L.armL.rotation.x) * 0.3; L.armR.rotation.x += (swing * 0.8 - L.armR.rotation.x) * 0.3;
+    t.body.userData.spot.visible = false; t.body.userData.label.visible = true; // no ground circle needed inside
+  });
+  // Third-person view at eye level: behind the travelers, looking into the room.
+  const focus = net.mode === "local" ? a.clone().add(b).multiplyScalar(0.5) : room.pos[net.me].clone();
+  room.lookX += (focus.x - room.lookX) * Math.min(dt * 3, 1);
+  const camZ = Math.min(focus.y + 1.9, ROOM.d / 2 + 0.9);
+  roomCam.position.set(room.lookX * 0.8, 0.6, camZ);
+  roomCam.lookAt(room.lookX, 0.36, focus.y - 0.8);
+  // Sit on the sofa together: rest, a soft chord, and the house remembers you.
+  const onSofa = (p) => p.distanceTo(new THREE.Vector2(room.sofa.x, room.sofa.y - 0.05)) < 0.38;
+  const both = onSofa(a) && onSofa(b);
+  room.restHold = both ? room.restHold + dt : 0;
+  if (room.restHold > 1.5 && !room.door.rested && net.mode !== "guest") { restTogether(false); }
+  // Near the door: say how to go out.
+  const mine = net.mode === "local" ? [0, 1] : [net.me];
+  const atExit = mine.some((i) => room.pos[i].distanceTo(room.exit) < 0.35);
+  if (atExit && !room.toldExit) { showPrompt(net.mode === "local" ? "Press E or Enter to go out." : "Press E to go out.", 3); room.toldExit = true; }
+  if (!atExit) room.toldExit = false;
+  if (room.fire) room.fire.scale.y = 1 + Math.sin(clock * 12) * 0.12;
+}
+
+function restTogether(fromNetwork) {
+  if (!room.active || room.door.rested) return;
+  room.door.rested = true;
+  room.picture.visible = true;
+  playChord();
+  showPrompt("You rested here together. The house will remember you.", 5);
+  if (!fromNetwork && calm.onRest) calm.onRest();
+}
+
+// Outside: tell people at a door what to do (once per door visit).
+let toldDoor = null;
+function updateDoorHint() {
+  if (room.active) return;
+  const mine = net.mode === "local" ? travelers : [travelers[net.me]];
+  const d = mine.map(nearestDoor).find(Boolean) || null;
+  if (d && d !== toldDoor) {
+    const key = net.mode === "local" ? "E or Enter" : (window.matchMedia("(pointer: coarse)").matches ? "Call" : "E");
+    showPrompt(`A house you can visit. Stand at the door together, then press ${key}.`, 4);
+  }
+  toldDoor = d;
+  lanternMat.color.setHSL(0.11, 1, 0.68 + Math.sin(clock * 2) * 0.06);
+}
+
+// ---------------------------------------------------------------------
 // 8. Camera: whole earth (far) <-> close view (near)
 // ---------------------------------------------------------------------
 
@@ -701,6 +1495,7 @@ const cam = {
   blend: 0,                       // 0 = far, 1 = near (animated)
   focus: travelers[0].dir.clone(),// where the camera looks
   north: new THREE.Vector3(0, 1, 0), // a stable "up" on the ground
+  groundR: R + 0.4,               // ground height under the camera (smoothed)
 };
 
 function toggleView() {
@@ -722,7 +1517,7 @@ function updateCamera(dt) {
   let target = a.dir.clone().add(b.dir);
   if (target.lengthSq() < 0.01) target = a.dir.clone(); // opposite sides: follow 1
   // Online and far apart: each screen follows its own traveler.
-  if (net.mode !== "local" && distOnPlanet(a.dir, b.dir) > 9) target = travelers[net.me].dir.clone();
+  if (net.mode !== "local" && distOnPlanet(a.dir, b.dir) > 4) target = travelers[net.me].dir.clone();
   target.normalize();
   cam.focus.lerp(target, 1 - Math.exp(-dt * 3)).normalize();
 
@@ -738,11 +1533,13 @@ function updateCamera(dt) {
   const farLook = new THREE.Vector3(0, 0, 0);
   // Near: behind and above the travelers, looking down at an angle.
   // It moves back when the two are far apart, so both stay on screen.
-  const sep = Math.min(distOnPlanet(a.dir, b.dir), net.mode !== "local" ? 9 : 99);
-  const d = 7 + Math.min(sep, 14) * 0.7;
-  const ground = cam.focus.clone().multiplyScalar(R + 0.4);
-  const nearPos = ground.clone().addScaledVector(cam.focus, d * 0.62).addScaledVector(cam.north, -d * 0.85);
-  const nearLook = ground.clone().addScaledVector(cam.north, 1.6);
+  const sep = Math.min(distOnPlanet(a.dir, b.dir), net.mode !== "local" ? 4 : 99);
+  const d = 4.4 + Math.min(sep, 14) * 0.7;
+  cam.groundR += (surfaceRadius(cam.focus) - cam.groundR) * Math.min(dt * 2, 1); // follow hills smoothly
+  const ground = cam.focus.clone().multiplyScalar(cam.groundR + 0.1);
+  // Looking down at about 50°: you see the horizon, and trees rarely hide the travelers.
+  const nearPos = ground.clone().addScaledVector(cam.focus, d * 0.78).addScaledVector(cam.north, -d * 0.66);
+  const nearLook = ground.clone().addScaledVector(cam.north, 0.6);
 
   camera.position.lerpVectors(farPos, nearPos, s);
   camera.up.copy(cam.north).lerp(cam.focus, s).normalize();
@@ -752,9 +1549,21 @@ function updateCamera(dt) {
   camUp.setFromMatrixColumn(camera.matrixWorld, 1);
 
   cloudMat.opacity = 1 - s; // clouds fade away in the close view
+  glow.material.uniforms.strength.value = 1 - s; // the air glow is for the whole-earth view only
+  glow.visible = s < 0.98;
+  stars.material.opacity = 0.7 * (1 - s);
+  // Shadows only matter in the close view: only redraw them there (saves a lot of work).
+  renderer.shadowMap.autoUpdate = s > 0.5;
+  if (s > 0.5) {
+    const g = cam.focus.clone().multiplyScalar(cam.groundR);
+    sun.target.position.copy(g);
+    sun.position.copy(g).addScaledVector(cam.focus, 7).addScaledVector(cam.north, 3).addScaledVector(camRight, -4);
+    const sc = sun.shadow.camera, half = 3.5 + Math.min(sep, 8) * 0.5;
+    if (sc.right !== half) { sc.left = -half; sc.right = half; sc.top = half; sc.bottom = -half; sc.near = 1; sc.far = 20; sc.updateProjectionMatrix(); }
+  }
   clouds.visible = s < 0.98;
 
-  sun.position.copy(camera.position).add(cam.north.clone().multiplyScalar(20)).add(camRight.clone().multiplyScalar(15));
+  if (s <= 0.5) { sun.position.copy(camera.position).add(cam.north.clone().multiplyScalar(20)).add(camRight.clone().multiplyScalar(15)); sun.target.position.set(0, 0, 0); }
 }
 
 // ---------------------------------------------------------------------
@@ -786,6 +1595,8 @@ function updateHint(dt) {
 function startOver(fromNetwork = false) {
   if (net.mode === "guest" && !fromNetwork) { if (calm.onResetRequest) calm.onResetRequest(); return; }
   if (net.mode === "host" && !fromNetwork && calm.onReset) calm.onReset();
+  if (room.active) leaveRoom(true);
+  doors.forEach((d) => { d.visited = false; d.rested = false; d.pot.visible = false; });
   flowers.length = 0;
   flowerMesh.count = 0;
   travelers.forEach((t) => { t.dir.copy(t.start); t.face.set(0, 0, 0); t.target = null; t.flight = null; t.lift = 0; t.lastFlight = -999; });
@@ -808,6 +1619,7 @@ const SCALES = { // pentatonic notes: any of them sound gentle together
   desert: [440.0, 523.25, 587.33, 659.25, 783.99],
   snow: [880.0, 987.77, 1174.66, 1318.51, 1567.98],
 };
+const SCALE_OF = { meadow: "green", forest: "green", jungle: "green", savanna: "desert", desert: "desert", taiga: "snow", snow: "snow", mountain: "snow" };
 
 function startSound() {
   if (sound.ctx) return;
@@ -830,7 +1642,7 @@ function playNote(biome) {
   const now = sound.ctx.currentTime;
   if (now - sound.last < 0.15) return;
   sound.last = now;
-  const notes = SCALES[biome] || SCALES.green;
+  const notes = SCALES[SCALE_OF[biome]] || SCALES.green;
   const osc = sound.ctx.createOscillator(), vol = sound.ctx.createGain();
   osc.type = "sine";
   osc.frequency.value = notes[Math.floor(Math.random() * notes.length)];
@@ -883,6 +1695,15 @@ function loop(now) {
   const dt = Math.min((now - last) / 1000, 0.05);
   last = now;
   clock += dt;
+  if (room.active) {             // inside a house: a different scene and camera
+    updateRoom(dt);
+    updateRings();
+    regionEl.textContent = "";
+    arrows.forEach((el) => { el.hidden = true; });
+    renderer.render(roomScene, roomCam);
+    requestAnimationFrame(loop);
+    return;
+  }
   travelers.forEach((t) => walk(t, dt));
   keepApart();
   updateCamera(dt);
@@ -895,12 +1716,16 @@ function loop(now) {
   updateWonder(dt);
   updateRings();
   updateArrows();
+  updateDoorHint();
   clouds.rotation.y += dt * 0.01;
+  updateAnimals(dt);
+  waterTime.value = clock;
   renderer.render(scene, camera);
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
+document.getElementById("loading").classList.add("done"); // the earth is ready
 
 // For testing in the browser console.
 window.calm = { travelers, flowers, cam, sound, toggleView, net, addFlower, startOver, toast: null,
-  wonder, triggerWonder, callOut, callKey, offer };
+  wonder, triggerWonder, callOut, callKey, offer, doors, room, enterRoom, leaveRoom, restTogether };

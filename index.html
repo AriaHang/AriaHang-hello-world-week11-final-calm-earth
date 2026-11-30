@@ -7,6 +7,8 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <p id="loading" class="loading">Building the earth…</p>
+  <div class="paper" aria-hidden="true"></div>
   <canvas id="world" aria-label="A small earth. Two travelers walk on it. Flowers grow where they walk together."></canvas>
 
   <header class="corner top-left">
@@ -55,9 +57,10 @@
     <span><kbd>M</kbd> sound</span>
   </footer>
 
-  <p class="corner placeholder-note">Placeholder world: shapes and colors made in code with AI help, not final art.</p>
+  <p class="corner placeholder-note">Coastlines: Natural Earth. Trees, houses and animals are simple shapes made in code with AI help (placeholder art).</p>
 
   <script src="lib/three.min.js"></script>
+  <script src="earth-data.js"></script>
   <script src="world.js"></script>
   <script src="lib/peerjs.min.js"></script>
   <script src="lib/qrcode.js"></script>
