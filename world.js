@@ -36,33 +36,63 @@ window.addEventListener("resize", resize);
 resize();
 
 const R = 10; // planet radius in world units
+// People are small compared with houses and trees. Walking, "together",
+// flowers, stones and the close camera all scale with this one number.
+const PEOPLE = 0.35;
 const Y_AXIS = new THREE.Vector3(0, 1, 0);
 
 // ---------------------------------------------------------------------
-// 2. Continents: where is land, and what kind of land?
-// Placeholder: each continent is a few round "blobs" at its real
-// latitude/longitude, with some noise so the coast looks natural.
+// 2. The real earth: where is land, how high, and what kind of land?
+// The land map comes from Natural Earth (see earth-data.js). Mountains,
+// deserts, forests and snow are placed roughly where they really are.
 // ---------------------------------------------------------------------
 
 function fromLatLon(lat, lon) {
   const a = THREE.MathUtils.degToRad(lat), b = THREE.MathUtils.degToRad(lon);
   return new THREE.Vector3(Math.cos(a) * Math.cos(b), Math.sin(a), -Math.cos(a) * Math.sin(b));
 }
+function toLatLon(n) {
+  return { lat: Math.asin(THREE.MathUtils.clamp(n.y, -1, 1)) * 180 / Math.PI, lon: Math.atan2(-n.z, n.x) * 180 / Math.PI };
+}
 
-// name, lat, lon, size (angle in radians), dry = desert-ish
-const BLOBS = [
-  ["North America", 48, -100, 0.42], ["North America", 62, -115, 0.32], ["North America", 33, -95, 0.22],
-  ["North America", 20, -100, 0.12], ["Greenland", 72, -40, 0.2],
-  ["South America", -8, -60, 0.3], ["South America", -30, -63, 0.22], ["South America", -45, -70, 0.12],
-  ["Europe", 50, 12, 0.2], ["Europe", 60, 25, 0.16], ["Europe", 41, -4, 0.09], ["Europe", 54, -3, 0.06],
-  ["Africa", 20, 12, 0.3, true], ["Africa", 2, 22, 0.28], ["Africa", -20, 25, 0.2, true],
-  ["Asia", 55, 90, 0.48], ["Asia", 38, 95, 0.3, true], ["Asia", 22, 80, 0.17], ["Asia", 15, 103, 0.14],
-  ["Asia", 24, 45, 0.18, true], ["Asia", 36, 138, 0.07], ["Asia", -2, 115, 0.1],
-  ["Oceania", -25, 134, 0.24, true], ["Oceania", -41, 173, 0.06],
-  ["Antarctica", -90, 0, 0.36],
-].map(([name, lat, lon, size, dry]) => ({ name, dir: fromLatLon(lat, lon), size, dry: !!dry }));
+// Decode the land map once: 720 x 360 bytes -> distance to the coast in degrees.
+const LAND = (() => {
+  const L = window.EARTH_LAND, bin = atob(L.data), arr = new Float32Array(bin.length);
+  for (let i = 0; i < bin.length; i++) arr[i] = L.min + (bin.charCodeAt(i) / 255) * (L.max - L.min);
+  return { w: L.w, h: L.h, d: arr };
+})();
+function coastDistance(lat, lon) { // smooth (bilinear) lookup, wraps around the 180° line
+  const x = (lon + 180) * 2 - 0.5, y = (90 - lat) * 2 - 0.5;
+  const x0 = Math.floor(x), y0 = Math.max(0, Math.min(LAND.h - 2, Math.floor(y)));
+  const fx = x - x0, fy = THREE.MathUtils.clamp(y - y0, 0, 1);
+  const at = (xx, yy) => LAND.d[yy * LAND.w + ((xx % LAND.w) + LAND.w) % LAND.w];
+  const top = at(x0, y0) * (1 - fx) + at(x0 + 1, y0) * fx;
+  const bot = at(x0, y0 + 1) * (1 - fx) + at(x0 + 1, y0 + 1) * fx;
+  return top * (1 - fy) + bot * fy;
+}
 
-// Small 3D value noise, so coasts and colors are not perfect circles.
+// Places with a strong look: [lat, lon, radius in degrees, strength].
+const MOUNTAINS = [
+  [32, 86, 11, 1], [36, 76, 5, 0.9], [46, 10, 2.6, 0.75], [42.5, 44, 2.8, 0.6], [31.5, -6, 3, 0.5],
+  [10, 39, 4, 0.55], [61, 60, 3.5, 0.35], [64, 14, 4, 0.45], [-26, 148, 3.5, 0.35], [43, 1, 1.6, 0.45],
+  [48, -116, 6, 0.75], [40, -108, 6, 0.7], [56, -126, 6, 0.6], [62, -145, 5, 0.6], [22, -103, 4, 0.5],
+  [-4, -78, 4, 0.75], [-16, -70, 5, 0.9], [-28, -69, 4, 0.8], [-40, -71, 3.5, 0.6], [-49, -73, 3, 0.5],
+  [-44, 170, 2.5, 0.5], [36, 138, 2, 0.45], [44, 82, 4, 0.55], [38, 70, 4, 0.7],
+];
+const DESERTS = [
+  [23, 10, 13], [21, 28, 9], [23, 47, 8], [-25, 131, 10], [42, 104, 7], [-23, 21, 5],
+  [-23, -69, 3], [33, -112, 5], [27, 71, 4], [39, 83, 5], [31, 57, 5],
+];
+const LAKES = [[42, 51, 3.2], [45, -85, 2.4], [53, 108, 1.8], [-1, 33, 1.6], [46, 61, 1.2]];
+const PLACE_V = (list) => list.map(([lat, lon, r, s]) => ({ dir: fromLatLon(lat, lon), r: THREE.MathUtils.degToRad(r), s: s === undefined ? 1 : s }));
+const MOUNT_V = PLACE_V(MOUNTAINS), DESERT_V = PLACE_V(DESERTS), LAKE_V = PLACE_V(LAKES);
+function strengthAt(n, list) {
+  let best = 0;
+  for (const p of list) { const k = 1 - n.angleTo(p.dir) / p.r; if (k > 0) best = Math.max(best, k * p.s); }
+  return best;
+}
+
+// Small 3D value noise, so coasts, hills and colors are not too perfect.
 function hash(x, y, z) {
   const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453;
   return s - Math.floor(s);
@@ -77,79 +107,139 @@ function noise3(x, y, z) {
     lerp(lerp(c(0, 0, 0), c(1, 0, 0), u), lerp(c(0, 1, 0), c(1, 1, 0), u), v),
     lerp(lerp(c(0, 0, 1), c(1, 0, 1), u), lerp(c(0, 1, 1), c(1, 1, 1), u), v), w);
 }
-function fbm(n) { // two layers of noise, values about 0..1
-  return 0.75 * noise3(n.x * 3, n.y * 3, n.z * 3) + 0.25 * noise3(n.x * 6, n.y * 6, n.z * 6);
+function fbm(n, f = 3) {
+  return 0.6 * noise3(n.x * f, n.y * f, n.z * f) + 0.3 * noise3(n.x * f * 2.3, n.y * f * 2.3, n.z * f * 2.3)
+    + 0.1 * noise3(n.x * f * 5.1, n.y * f * 5.1, n.z * f * 5.1);
 }
 
-// Land info for a direction n (a unit vector from the planet center).
+function continentName(lat, lon) {
+  if (lat < -58) return "Antarctica";
+  if (lat > 58 && lon > -75 && lon < -10) return "Greenland";
+  if (lon >= -170 && lon <= -50 && lat > 8) return "North America";
+  if (lon >= -95 && lon <= -30 && lat <= 13) return "South America";
+  if (lat > 35 && lon > -30 && lon < 45 && !(lat < 42 && lon > 26)) return "Europe";
+  if (lat <= 37.5 && lat > -36 && lon > -20 && lon < 52 && !(lat > 12 && lon > 34)) return "Africa";
+  if (lat < -9 && lon > 110) return "Oceania";
+  if (lat < 0 && lon < -100) return "Oceania";
+  return "Asia";
+}
+
+// Everything about the land at direction n (a unit vector from the center).
+// biome: snow, taiga, forest, meadow, jungle, savanna, desert, mountain
 function landAt(n) {
-  let best = -Infinity, blob = null;
-  for (const b of BLOBS) {
-    const v = 1 - n.angleTo(b.dir) / b.size; // 1 at the center, 0 at the edge
-    if (v > best) { best = v; blob = b; }
-  }
-  const value = best + (fbm(n) - 0.5) * 0.7;
-  const lat = Math.asin(THREE.MathUtils.clamp(n.y, -1, 1)) * 180 / Math.PI;
-  let biome = "green";
-  if (Math.abs(lat) > 64 || blob.name === "Antarctica" || blob.name === "Greenland") biome = "snow";
-  else if (blob.dry && best > 0.15 && fbm(n.clone().multiplyScalar(1.7)) > 0.42) biome = "desert";
-  return { land: value > 0, value, biome, name: blob.name };
+  const { lat, lon } = toLatLon(n);
+  let coast = coastDistance(lat, lon) + (fbm(n, 9) - 0.5) * 0.9; // degrees from the coast
+  const lake = strengthAt(n, LAKE_V);
+  if (lake > 0) coast = Math.min(coast, -lake * 3 + 0.2);         // a few big lakes
+  const land = coast > 0;
+  const value = coast / 6;                                         // 0 at the coast, 1 = far inland
+  const mount = land ? Math.min(1, strengthAt(n, MOUNT_V) * (0.75 + fbm(n, 14) * 0.5)) : 0;
+  const alat = Math.abs(lat);
+  let biome;
+  const dry = strengthAt(n, DESERT_V) + (fbm(n, 5) - 0.5) * 0.5;
+  if (lat < -58 || alat > 70 || (lat > 59 && lon > -75 && lon < -10)) biome = "snow";
+  else if (mount > 0.55) biome = "mountain";
+  else if (dry > 0.25) biome = "desert";
+  else if (alat < 11) biome = "jungle";
+  else if (alat < 22) biome = "savanna";
+  else if (alat > 52) biome = "taiga";
+  else biome = fbm(n, 6) > 0.5 ? "forest" : "meadow";
+  return { land, value, coast, mount, biome, name: continentName(lat, lon) };
 }
 
 function surfaceRadius(n) { // how far the ground is from the center
   const info = landAt(n);
-  if (!info.land) return R - 0.45;
-  return R + 0.3 + Math.min(info.value, 0.6) * 0.3;
+  if (!info.land) return R - 0.12 - Math.min(-info.coast / 5, 1) * 0.55; // shallow near the coast
+  const hills = (fbm(n, 11) - 0.4) * 0.12;
+  return R + 0.22 + Math.min(info.value, 1) * 0.12 + Math.max(hills, 0) + info.mount * 1.25;
 }
 
 // ---------------------------------------------------------------------
-// 3. Build the planet: low-poly land + a water sphere
+// 3. Build the planet: land, water, air glow, stars
 // ---------------------------------------------------------------------
 
+const C = (h) => new THREE.Color(h);
 const COLORS = {
-  green: [new THREE.Color("#8fbf7a"), new THREE.Color("#6fa768")],
-  desert: [new THREE.Color("#e3c48a"), new THREE.Color("#d7ac6c")],
-  snow: [new THREE.Color("#eef3f4"), new THREE.Color("#d5e3e8")],
-  sand: new THREE.Color("#ead9a8"),
-  seabed: new THREE.Color("#4f8ea3"),
+  meadow: [C("#a6cf7d"), C("#93c26f")], forest: [C("#6ea865"), C("#5f9a5b")],
+  taiga: [C("#5f8f6a"), C("#527f5e")], jungle: [C("#4f9a55"), C("#438a4b")],
+  savanna: [C("#c9c27a"), C("#b9b56c")], desert: [C("#e8c98d"), C("#dcb877")],
+  snow: [C("#f2f6f7"), C("#e0eaee")], mountain: [C("#9a9184"), C("#8a8276")],
+  sand: C("#efdcaa"), rockSnow: C("#f4f7f8"),
+  shallow: C("#7fd0d6"), deep: C("#2f6f95"),
 };
 
 function buildPlanet() {
-  const geo = new THREE.IcosahedronGeometry(R, 60); // r128: detail = segments per edge (60 = fine)
+  const geo = new THREE.IcosahedronGeometry(R, 72); // r128: detail = segments per edge
   const pos = geo.attributes.position;
   const colors = new Float32Array(pos.count * 3);
   const v = new THREE.Vector3();
-  // Move each vertex to the ground height.
   for (let i = 0; i < pos.count; i++) {
     v.fromBufferAttribute(pos, i).normalize();
     v.multiplyScalar(surfaceRadius(v));
     pos.setXYZ(i, v.x, v.y, v.z);
   }
-  // One color per face, so it looks low-poly.
-  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), col = new THREE.Color();
   for (let i = 0; i < pos.count; i += 3) {
     a.fromBufferAttribute(pos, i); b.fromBufferAttribute(pos, i + 1); c.fromBufferAttribute(pos, i + 2);
-    const center = a.add(b).add(c).normalize();
+    const center = a.clone().add(b).add(c).normalize();
     const info = landAt(center);
-    let col;
-    if (!info.land) col = COLORS.seabed;
-    else if (info.value < 0.08 && info.biome !== "snow") col = COLORS.sand; // beach
-    else col = fbm(center.clone().multiplyScalar(4)) > 0.5 ? COLORS[info.biome][0] : COLORS[info.biome][1];
+    if (!info.land) {
+      col.copy(COLORS.deep).lerp(COLORS.shallow, Math.max(0, 1 + info.coast / 5));
+    } else if (info.coast < 0.55 && info.biome !== "snow" && info.mount < 0.3) {
+      col.copy(COLORS.sand);                                              // beach
+    } else if (info.mount > 0.78) {
+      col.copy(COLORS.rockSnow);                                          // snowy peak
+    } else {
+      const pair = COLORS[info.biome];
+      col.copy(fbm(center, 18) > 0.5 ? pair[0] : pair[1]);
+      if (info.mount > 0.3 && info.biome !== "mountain") col.lerp(COLORS.mountain[0], (info.mount - 0.3) * 1.6);
+    }
     for (let k = 0; k < 3; k++) colors.set([col.r, col.g, col.b], (i + k) * 3);
   }
   geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
   geo.computeVertexNormals();
   scene.add(new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true })));
 
-  const water = new THREE.Mesh(
-    new THREE.IcosahedronGeometry(R, 24),
-    new THREE.MeshLambertMaterial({ color: "#4f9bb5", transparent: true, opacity: 0.9, flatShading: true }));
-  scene.add(water);
+  // Water: see-through, so shallow water near coasts looks lighter. It moves a little.
+  const waterMat = new THREE.MeshPhongMaterial({
+    color: "#3f93b8", transparent: true, opacity: 0.72, shininess: 80, specular: "#cfefff", flatShading: true,
+  });
+  waterMat.onBeforeCompile = (shader) => {
+    shader.uniforms.time = waterTime;
+    shader.vertexShader = "uniform float time;\n" + shader.vertexShader.replace("#include <begin_vertex>",
+      "#include <begin_vertex>\n  float wv = sin(position.x * 2.1 + time * 0.9) * sin(position.z * 1.7 + time * 0.7) + sin(position.y * 2.6 - time * 0.6);\n  transformed += normalize(position) * wv * 0.025;");
+  };
+  scene.add(new THREE.Mesh(new THREE.IcosahedronGeometry(R, 40), waterMat));
+
+  // A soft glow of air around the planet: brighter at the edge, clear in the middle.
+  glow = new THREE.Mesh(new THREE.SphereGeometry(R * 1.09, 64, 48), new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    uniforms: { glowColor: { value: new THREE.Color("#7ccfff") }, strength: { value: 1 } },
+    vertexShader: "varying vec3 vN; varying vec3 vV; void main(){ vN = normalize(normalMatrix * normal); vec4 mv = modelViewMatrix * vec4(position,1.0); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }",
+    fragmentShader: "uniform vec3 glowColor; uniform float strength; varying vec3 vN; varying vec3 vV; void main(){ float rim = 1.0 - max(dot(vN, vV), 0.0); gl_FragColor = vec4(glowColor, pow(rim, 3.5) * 0.85 * strength); }",
+  }));
+  scene.add(glow);
 }
+const waterTime = { value: 0 };
+let glow = null;
 buildPlanet();
 
-// A "seeded" random: it gives the same numbers on every computer,
-// so you and your friend see the same trees and clouds.
+// Stars far away (seen in the whole-earth view).
+const stars = (() => {
+  const rand = seededRandom(7), pts = [];
+  for (let i = 0; i < 900; i++) { const d = randomDir(rand); pts.push(d.x * 160, d.y * 160, d.z * 160); }
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pts, 3));
+  const s = new THREE.Points(g, new THREE.PointsMaterial({ color: "#dfefff", size: 0.6, transparent: true, opacity: 0.7, depthWrite: false }));
+  scene.add(s); return s;
+})();
+
+// ---------------------------------------------------------------------
+// 3b. Things on the earth: trees, rocks, villages, lighthouses, clouds,
+// and small animals. Placed with a "seeded" random, so every computer
+// gets the same world. Generic shapes only: no country symbols.
+// ---------------------------------------------------------------------
+
+// A "seeded" random: the same numbers on every computer.
 function seededRandom(seed) {
   return function () {
     seed = (seed + 0x6d2b79f5) | 0;
@@ -173,41 +263,130 @@ function placeOnSurface(matrix, n, lift, scale, yaw) {
   tmpQ.setFromAxisAngle(Y_AXIS, yaw);
   q.multiply(tmpQ);
   const p = n.clone().multiplyScalar(surfaceRadius(n) + lift);
-  matrix.compose(p, q, new THREE.Vector3(scale, scale, scale));
+  const sc = typeof scale === "number" ? new THREE.Vector3(scale, scale, scale) : scale;
+  matrix.compose(p, q, sc);
 }
 
-// Trees, snowy pines, cacti and rocks, drawn with "instancing" (fast).
-function buildDecorations() {
-  const kinds = {
-    green: { count: 520, top: new THREE.ConeGeometry(0.28, 0.75, 6), topColor: "#4f8f5a", topY: 0.6 },
-    snow: { count: 140, top: new THREE.ConeGeometry(0.24, 0.7, 5), topColor: "#cfe0e6", topY: 0.55 },
-    desert: { count: 110, top: new THREE.CylinderGeometry(0.08, 0.1, 0.55, 6), topColor: "#7fa65e", topY: 0.3 },
-  };
-  const trunkGeo = new THREE.CylinderGeometry(0.05, 0.06, 0.3, 5);
-  const m = new THREE.Matrix4();
-  for (const [biome, k] of Object.entries(kinds)) {
-    const tops = new THREE.InstancedMesh(k.top, new THREE.MeshLambertMaterial({ color: k.topColor, flatShading: true }), k.count);
-    const trunks = new THREE.InstancedMesh(trunkGeo, new THREE.MeshLambertMaterial({ color: "#8a6a4a" }), k.count);
-    let placed = 0, tries = 0;
-    while (placed < k.count && tries < 20000) {
-      tries++;
-      const n = randomDir(worldRandom);
-      const info = landAt(n);
-      if (!info.land || info.biome !== biome || info.value < 0.1) continue;
-      const s = 0.45 + worldRandom() * 0.35, yaw = worldRandom() * 6.28;
-      placeOnSurface(m, n, 0, s, yaw);
-      const off = new THREE.Matrix4().makeTranslation(0, k.topY, 0);
-      trunks.setMatrixAt(placed, m.clone().multiply(new THREE.Matrix4().makeTranslation(0, 0.12, 0)));
-      tops.setMatrixAt(placed, m.clone().multiply(off));
-      placed++;
-    }
-    tops.count = placed; trunks.count = biome === "desert" ? 0 : placed;
-    scene.add(tops, trunks);
+// Find a random spot that passes a test (seeded).
+function findSpot(test, tries = 400) {
+  for (let i = 0; i < tries; i++) {
+    const n = randomDir(worldRandom);
+    const info = landAt(n);
+    if (test(info, n)) return { n, info };
   }
-  // A few soft clouds that drift around the planet.
+  return null;
+}
+
+// Each "part" is one instanced mesh: geometry, color, how it sits on the item.
+function instanced(geo, color, max, opts = {}) {
+  const mat = new THREE.MeshLambertMaterial({ color, flatShading: true, ...opts });
+  const mesh = new THREE.InstancedMesh(geo, mat, max);
+  mesh.count = 0;
+  scene.add(mesh);
+  return mesh;
+}
+function addInstance(mesh, base, offsetMatrix, color) {
+  const i = mesh.count++;
+  mesh.setMatrixAt(i, offsetMatrix ? base.clone().multiply(offsetMatrix) : base);
+  if (color) mesh.setColorAt(i, color);
+}
+const T = (x, y, z) => new THREE.Matrix4().makeTranslation(x, y, z);
+
+function buildThings() {
+  const m = new THREE.Matrix4();
+  const trunk = instanced(new THREE.CylinderGeometry(0.045, 0.06, 0.32, 5), "#8a6a4a", 2600);
+  const cone = instanced(new THREE.ConeGeometry(0.24, 0.7, 6), "#4f8f5a", 1400);           // pines
+  const ball = instanced(new THREE.IcosahedronGeometry(0.27, 0), "#ffffff", 1400);         // round trees (colored)
+  const flat = instanced(new THREE.CylinderGeometry(0.34, 0.26, 0.12, 7), "#7f9a4e", 200); // savanna trees
+  const cactus = instanced(new THREE.CylinderGeometry(0.07, 0.085, 0.5, 6), "#7fa65e", 260);
+  const rock = instanced(new THREE.DodecahedronGeometry(0.18, 0), "#ffffff", 700);
+  // Prepare color buffers while count is full size (needed in r128).
+  [ball, rock].forEach((mesh) => { mesh.count = mesh.instanceMatrix.count; for (let i = 0; i < mesh.count; i++) mesh.setColorAt(i, C("#ffffff")); mesh.count = 0; });
+
+  const plan = [ // biome, how many, what grows there
+    ["taiga", 380, "pine"], ["forest", 340, "round"], ["jungle", 420, "jungle"], ["meadow", 110, "round"],
+    ["savanna", 170, "flat"], ["desert", 230, "cactus"], ["snow", 160, "snowpine"], ["mountain", 140, "pine"],
+  ];
+  const greens = [C("#5e9e58"), C("#6fae5f"), C("#4f8f4f"), C("#88b860")];
+  const jungleGreens = [C("#3f8a4a"), C("#357a40"), C("#4a9a50")];
+  for (const [biome, count, kind] of plan) {
+    for (let k = 0; k < count; k++) {
+      const spot = findSpot((info) => info.land && info.biome === biome && info.coast > 0.6 && info.mount < 0.8, 60);
+      if (!spot) continue;
+      const s = (kind === "jungle" ? 0.48 : 0.34) + worldRandom() * 0.24;
+      placeOnSurface(m, spot.n, -0.02, s, worldRandom() * 6.28);
+      if (kind === "pine" || kind === "snowpine") {
+        addInstance(trunk, m, T(0, 0.14, 0));
+        addInstance(cone, m, T(0, 0.58, 0));
+      } else if (kind === "round" || kind === "jungle") {
+        addInstance(trunk, m, T(0, 0.14, 0));
+        const list = kind === "jungle" ? jungleGreens : greens;
+        addInstance(ball, m, T(0, 0.5, 0), list[Math.floor(worldRandom() * list.length)]);
+      } else if (kind === "flat") {
+        addInstance(trunk, m, T(0, 0.16, 0));
+        addInstance(flat, m, T(0, 0.36, 0));
+      } else if (kind === "cactus") {
+        addInstance(cactus, m, T(0, 0.22, 0));
+      }
+    }
+  }
+  // Snowy pines get a white top (a second cone mesh would cost more; tint the whole pine mesh per biome instead).
+  // Rocks: grey in mountains and deserts, a few everywhere else.
+  const rockCols = [C("#9a948a"), C("#b3aca0"), C("#8a8579")];
+  for (let k = 0; k < 480; k++) {
+    const spot = findSpot((info) => info.land && (info.biome === "mountain" || info.biome === "desert" || info.biome === "snow" || worldRandom() < 0.04), 30);
+    if (!spot) continue;
+    const s = 0.25 + worldRandom() * 0.5;
+    placeOnSurface(m, spot.n, -0.04, new THREE.Vector3(s, s * 0.6, s), worldRandom() * 6.28);
+    addInstance(rock, m, null, rockCols[Math.floor(worldRandom() * rockCols.length)]);
+  }
+
+  // Villages: small groups of houses in green places.
+  const wall = instanced(new THREE.BoxGeometry(0.28, 0.24, 0.26), "#ffffff", 400);
+  const roof = instanced(new THREE.ConeGeometry(0.25, 0.2, 4), "#ffffff", 400);
+  [wall, roof].forEach((mesh) => { mesh.count = 400; for (let i = 0; i < 400; i++) mesh.setColorAt(i, C("#ffffff")); mesh.count = 0; });
+  const wallCols = [C("#f3ede1"), C("#efe2c8"), C("#e9d6c4"), C("#f6f1ea")];
+  const roofCols = [C("#c86f5a"), C("#8a5a48"), C("#5e7f9a"), C("#7d8a5a"), C("#b88a4e")];
+  const villages = [];
+  for (let v = 0; v < 46; v++) {
+    const spot = findSpot((info) => info.land && (info.biome === "meadow" || info.biome === "forest" || info.biome === "savanna" || info.biome === "taiga") && info.coast > 0.8 && info.mount < 0.3, 200);
+    if (!spot) continue;
+    villages.push(spot.n);
+    const houses = 3 + Math.floor(worldRandom() * 4);
+    for (let h = 0; h < houses; h++) {
+      const side = randomDir(worldRandom).addScaledVector(spot.n, -0.0).cross(spot.n).normalize();
+      const at = spot.n.clone().applyAxisAngle(side, (0.15 + worldRandom() * 0.45) / R).normalize();
+      if (!landAt(at).land) continue;
+      placeOnSurface(m, at, -0.02, 0.9 + worldRandom() * 0.3, worldRandom() * 6.28);
+      addInstance(wall, m, T(0, 0.11, 0), wallCols[Math.floor(worldRandom() * wallCols.length)]);
+      addInstance(roof, m, new THREE.Matrix4().makeTranslation(0, 0.33, 0).multiply(new THREE.Matrix4().makeRotationY(Math.PI / 4)), roofCols[Math.floor(worldRandom() * roofCols.length)]);
+    }
+  }
+
+  // Lighthouses on some coasts, with a light that slowly blinks.
+  const tower = instanced(new THREE.CylinderGeometry(0.07, 0.1, 0.55, 8), "#f4f1ea", 30);
+  const band = instanced(new THREE.CylinderGeometry(0.085, 0.09, 0.1, 8), "#c8524a", 30);
+  const lampMat = new THREE.MeshBasicMaterial({ color: "#ffe9a8", transparent: true, opacity: 1 });
+  const lamp = new THREE.InstancedMesh(new THREE.SphereGeometry(0.075, 8, 6), lampMat, 30);
+  lamp.count = 0; scene.add(lamp);
+  for (let k = 0; k < 24; k++) {
+    const spot = findSpot((info) => info.land && info.coast > 0.15 && info.coast < 0.7 && info.biome !== "snow" && info.mount < 0.2, 300);
+    if (!spot) continue;
+    placeOnSurface(m, spot.n, -0.02, 1, 0);
+    addInstance(tower, m, T(0, 0.27, 0));
+    addInstance(band, m, T(0, 0.33, 0));
+    addInstance(lamp, m, T(0, 0.6, 0));
+  }
+
+  [trunk, cone, ball, flat, cactus, rock, wall, roof, tower, band, lamp].forEach((mesh) => {
+    mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+  });
+
+  // Soft clouds drifting around the planet.
   const clouds = new THREE.Group();
   const cloudMat = new THREE.MeshLambertMaterial({ color: "#ffffff", flatShading: true, transparent: true });
-  for (let i = 0; i < 14; i++) {
+  for (let i = 0; i < 18; i++) {
     const c = new THREE.Group();
     for (let j = 0; j < 3; j++) {
       const puff = new THREE.Mesh(new THREE.IcosahedronGeometry(0.35 + worldRandom() * 0.25, 0), cloudMat);
@@ -215,14 +394,99 @@ function buildDecorations() {
       c.add(puff);
     }
     const n = randomDir(worldRandom);
-    c.position.copy(n.multiplyScalar(R + 2.6 + worldRandom()));
+    c.position.copy(n.multiplyScalar(R + 3.2 + worldRandom()));
     c.lookAt(0, 0, 0);
     clouds.add(c);
   }
   scene.add(clouds);
-  return { clouds, cloudMat };
+  return { clouds, cloudMat, lampMat, villages };
 }
-const { clouds, cloudMat } = buildDecorations();
+const { clouds, cloudMat, lampMat, villages } = buildThings();
+
+// Small animals that wander (sheep in meadows, deer in forests) and birds
+// that circle in the sky. They are only for the feel of the world, so each
+// computer moves its own (they may differ a little online).
+const animals = (() => {
+  const list = [];
+  const sheepBody = instanced(new THREE.IcosahedronGeometry(0.07, 0), "#f5f3ee", 90);
+  const sheepHead = instanced(new THREE.IcosahedronGeometry(0.035, 0), "#4a4440", 90);
+  const deerBody = instanced(new THREE.BoxGeometry(0.06, 0.065, 0.15), "#a0703f", 50);
+  const deerHead = instanced(new THREE.BoxGeometry(0.045, 0.075, 0.05), "#8c5f34", 50);
+  const add = (kind, biomes, count, body, head) => {
+    for (let k = 0; k < count; k++) {
+      const spot = findSpot((info) => info.land && biomes.includes(info.biome) && info.coast > 0.8 && info.mount < 0.4, 200);
+      if (!spot) continue;
+      list.push({ kind, dir: spot.n.clone(), head: worldRandom() * 6.28, biomes, body, headMesh: head, i: body.count++ , pause: 0 });
+      head.count++;
+    }
+  };
+  add("sheep", ["meadow", "savanna"], 80, sheepBody, sheepHead);
+  add("deer", ["forest", "taiga"], 45, deerBody, deerHead);
+
+  const birdMat = new THREE.MeshBasicMaterial({ color: "#f4f1ea", side: THREE.DoubleSide });
+  const wingGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0.06), new THREE.Vector3(-0.22, 0.04, -0.04), new THREE.Vector3(0, 0, -0.02),
+    new THREE.Vector3(0, 0, 0.06), new THREE.Vector3(0, 0, -0.02), new THREE.Vector3(0.22, 0.04, -0.04)]);
+  wingGeo.computeVertexNormals();
+  const flocks = [];
+  for (let f = 0; f < 8; f++) {
+    const center = randomDir(worldRandom), birds = [];
+    for (let b = 0; b < 5; b++) { const bird = new THREE.Mesh(wingGeo, birdMat); scene.add(bird); birds.push(bird); }
+    flocks.push({ center, axis: randomDir(worldRandom).cross(center).normalize(), speed: 0.05 + worldRandom() * 0.05, birds, phase: worldRandom() * 6 });
+  }
+  return { list, meshes: [sheepBody, sheepHead, deerBody, deerHead], flocks };
+})();
+
+const am = new THREE.Matrix4();
+function updateAnimals(dt) {
+  for (const a of animals.list) {
+    if (a.pause > 0) { a.pause -= dt; }
+    else {
+      a.head += (Math.random() - 0.5) * dt * 2.2;
+      const n = a.dir;
+      const east = new THREE.Vector3().crossVectors(Y_AXIS, n).normalize();
+      if (east.lengthSq() < 0.1) east.set(1, 0, 0);
+      const north = new THREE.Vector3().crossVectors(n, east);
+      const fwd = east.clone().multiplyScalar(Math.cos(a.head)).addScaledVector(north, Math.sin(a.head));
+      const axis = new THREE.Vector3().crossVectors(n, fwd).normalize();
+      const next = n.clone().applyAxisAngle(axis, (a.kind === "deer" ? 0.22 : 0.1) * dt / R).normalize();
+      const info = landAt(next);
+      if (info.land && a.biomes.includes(info.biome) && info.coast > 0.5) a.dir.copy(next);
+      else a.head += Math.PI * (0.5 + Math.random() * 0.5);
+      if (Math.random() < dt * 0.15) a.pause = 1 + Math.random() * 3; // stop to eat grass
+      a.fwd = fwd;
+    }
+    const n = a.dir, fwd = (a.fwd || new THREE.Vector3(1, 0, 0)).clone().addScaledVector(n, -(a.fwd ? a.fwd.dot(n) : 0)).normalize();
+    const side = new THREE.Vector3().crossVectors(n, fwd).normalize();
+    const p = n.clone().multiplyScalar(surfaceRadius(n));
+    const basis = new THREE.Matrix4().makeBasis(side, n, fwd).setPosition(p);
+    const bob = a.pause > 0 ? 0 : Math.abs(Math.sin(clock * 10 + a.i)) * 0.015;
+    if (a.kind === "sheep") {
+      a.body.setMatrixAt(a.i, basis.clone().multiply(T(0, 0.07 + bob, 0)).multiply(new THREE.Matrix4().makeScale(1, 0.85, 1.25)));
+      a.headMesh.setMatrixAt(a.i, basis.clone().multiply(T(0, 0.08 + bob - (a.pause > 0 ? 0.03 : 0), 0.09)));
+    } else {
+      a.body.setMatrixAt(a.i, basis.clone().multiply(T(0, 0.12 + bob, 0)));
+      a.headMesh.setMatrixAt(a.i, basis.clone().multiply(T(0, 0.18 + bob - (a.pause > 0 ? 0.05 : 0), 0.085)));
+    }
+  }
+  animals.meshes.forEach((mesh) => { mesh.instanceMatrix.needsUpdate = true; });
+
+  // Birds: fly in a small loop high above, flapping.
+  for (const f of animals.flocks) {
+    f.phase += dt * f.speed;
+    f.birds.forEach((bird, k) => {
+      const ang = f.phase - k * 0.012;
+      const dir = f.center.clone().applyAxisAngle(f.axis, ang * 3).normalize();
+      const off = (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.008;
+      const side = new THREE.Vector3().crossVectors(dir, f.axis).normalize();
+      dir.addScaledVector(f.axis, off).normalize();
+      bird.position.copy(dir).multiplyScalar(R + 2.1 + Math.sin(clock + k) * 0.05);
+      const fwd = side.clone().negate();
+      bird.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(dir, fwd), dir, fwd));
+      bird.scale.set(1, 1 + Math.sin(clock * 12 + k) * 0.8, 1);
+    });
+  }
+  lampMat.opacity = 0.55 + 0.45 * Math.sin(clock * 2.2); // lighthouses blink slowly
+}
 
 // ---------------------------------------------------------------------
 // 4. The two travelers
@@ -250,11 +514,21 @@ function makeTraveler(name, color, startDir, keys) {
   const hat = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.22, 8), mat);
   hat.position.y = 0.8;
   body.add(torso, head, hat);
+  body.scale.setScalar(PEOPLE);
   const label = makeLabel(name, color);
-  label.position.y = 1.25;
-  body.add(label);
-  scene.add(body);
-  return { name, color, body, dir: startDir.clone().normalize(), face: new THREE.Vector3(), keys, moving: false, start: startDir.clone().normalize() };
+  label.position.y = 1.25 * PEOPLE + 0.25;
+  const holder = new THREE.Group(); // the label is outside the scaled body, so it keeps its size
+  // A soft circle on the ground in the traveler's color, drawn on top of
+  // everything, so you can find yourself even under trees.
+  const spot = new THREE.Mesh(new THREE.RingGeometry(0.11, 0.17, 28),
+    new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.75, depthTest: false, side: THREE.DoubleSide }));
+  spot.rotation.x = -Math.PI / 2;
+  spot.position.y = 0.02;
+  spot.renderOrder = 9;
+  holder.add(body, label, spot);
+  holder.userData = { label, spot };
+  scene.add(holder);
+  return { name, color, body: holder, dir: startDir.clone().normalize(), face: new THREE.Vector3(), keys, moving: false, start: startDir.clone().normalize() };
 }
 
 const travelers = [
@@ -288,7 +562,7 @@ window.addEventListener("blur", () => held.clear()); // edge case: no "stuck" ke
 // from me on the screen", in both the far and the close view.
 // ---------------------------------------------------------------------
 
-const SPEED = 1.6; // world units per second (slow and calm; was 2.0, felt too fast)
+const SPEED = 0.7; // world units per second (slow and calm; small people, so a continent takes longer)
 const camRight = new THREE.Vector3(), camUp = new THREE.Vector3();
 
 // Who controls which traveler:
@@ -346,7 +620,7 @@ function followRemote(t, dt) {
 }
 
 // Two travelers should not stand inside each other: push them apart gently.
-const PERSONAL = 0.55;
+const PERSONAL = 0.55 * PEOPLE;
 function keepApart() {
   if (net.mode !== "local") return; // online: each computer moves only its own traveler
   const [a, b] = travelers;
@@ -367,7 +641,7 @@ function placeTraveler(t) {
   const side = new THREE.Vector3().crossVectors(n, fwd).normalize();
   t.body.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(side, n, fwd));
   // a tiny bounce while walking
-  const bob = (t.moving ? Math.abs(Math.sin(clock * 9)) * 0.05 : 0) + (t.lift || 0);
+  const bob = (t.moving ? Math.abs(Math.sin(clock * 9)) * 0.05 * PEOPLE : 0) + (t.lift || 0);
   t.body.position.addScaledVector(n, bob);
 }
 
@@ -375,17 +649,18 @@ function placeTraveler(t) {
 // 7. Walk together, grow flowers  (the core interaction)
 // ---------------------------------------------------------------------
 
-const TOGETHER = 2.2;   // closer than this (world units) = together
-const STEP = 0.7;       // one flower every 0.7 units walked together (not too many)
+const TOGETHER = 2.2 * PEOPLE;  // closer than this (world units) = together
+const STEP = 0.75 * PEOPLE;     // one flower every this many units walked together (not too many)
 const GROW_TIME = 1.2;  // seconds for a flower to open
 const MAX_FLOWERS = 700;
-const PETALS = {
-  green: ["#f3d36b", "#f2a7b8", "#c9b6e8", "#ffffff"],
-  desert: ["#f6b07a", "#e8735a", "#f3d36b"],
-  snow: ["#bfe0f2", "#ffffff", "#d8c8f0"],
+const PETALS = { // flower colors that fit each kind of land
+  meadow: ["#f3d36b", "#f2a7b8", "#c9b6e8", "#ffffff"], forest: ["#f2a7b8", "#ffffff", "#f6c2cf"],
+  taiga: ["#c9b6e8", "#ffffff", "#bfe0f2"], jungle: ["#ff8fa3", "#ffb347", "#f9e04b"],
+  savanna: ["#f6b07a", "#f3d36b", "#ffffff"], desert: ["#f6b07a", "#e8735a", "#f3d36b"],
+  snow: ["#bfe0f2", "#ffffff", "#d8c8f0"], mountain: ["#d8c8f0", "#ffffff", "#f2a7b8"],
 };
 
-const flowerGeo = new THREE.IcosahedronGeometry(0.14, 0);
+const flowerGeo = new THREE.IcosahedronGeometry(0.045, 0); // small, so flowers stay smaller than trees
 flowerGeo.scale(1, 0.55, 1);
 const flowerMesh = new THREE.InstancedMesh(flowerGeo, new THREE.MeshLambertMaterial({ flatShading: true }), MAX_FLOWERS);
 // (r128 needs the color buffer made while count is full size)
@@ -411,7 +686,7 @@ function growFlowers() {
   lastSpawn = mid;
   // A small random offset on the ground around the middle point.
   const off = randomDir().addScaledVector(mid, -randomDir().dot(mid)).normalize();
-  const dir = mid.clone().applyAxisAngle(new THREE.Vector3().crossVectors(mid, off).normalize(), (Math.random() * 0.5) / R).normalize();
+  const dir = mid.clone().applyAxisAngle(new THREE.Vector3().crossVectors(mid, off).normalize(), (Math.random() * 0.5 * PEOPLE) / R).normalize();
   const info = landAt(dir);
   if (!info.land) return;
   const list = PETALS[info.biome];
@@ -443,7 +718,7 @@ function updateFlowers() {
     const t = Math.min((clock - f.born) / GROW_TIME, 1);
     if (f.done) return;
     const grow = 1 - Math.pow(1 - t, 3); // ease out: quick start, gentle end
-    placeOnSurface(fm, f.dir, 0.06, Math.max(grow * f.size, 0.001), i);
+    placeOnSurface(fm, f.dir, 0.015, Math.max(grow * f.size, 0.001), i);
     flowerMesh.setMatrixAt(i, fm);
     if (t >= 1) f.done = true;
     changed = true;
@@ -460,8 +735,8 @@ function updateLine() {
   if (!line.visible) return;
   const [a, b] = travelers;
   lineGeo.setFromPoints([
-    a.body.position.clone().addScaledVector(a.dir, 0.35),
-    b.body.position.clone().addScaledVector(b.dir, 0.35)]);
+    a.body.position.clone().addScaledVector(a.dir, 0.35 * PEOPLE),
+    b.body.position.clone().addScaledVector(b.dir, 0.35 * PEOPLE)]);
   line.computeLineDistances();
 }
 
@@ -471,9 +746,9 @@ function updateLine() {
 // do it. (More wonders on other continents are planned.)
 // ---------------------------------------------------------------------
 
-const STONES = [fromLatLon(54, 4), fromLatLon(54, 18)];
-const TREE_AT = fromLatLon(56.5, 11);
-const STONE_REACH = 0.5;  // how close counts as "standing on it"
+const STONES = [fromLatLon(51, 9), fromLatLon(51, 15)];
+const TREE_AT = fromLatLon(52.6, 12);
+const STONE_REACH = 0.5 * PEOPLE;  // how close counts as "standing on it"
 const WONDER_HOLD = 1.2;  // both must stand there this long (seconds)
 
 const wonder = { done: false, hold: 0, grownAt: -1, stoneMeshes: [], tree: null };
@@ -481,7 +756,7 @@ const wonder = { done: false, hold: 0, grownAt: -1, stoneMeshes: [], tree: null 
 function buildWonder() {
   STONES.forEach((dir) => {
     const g = new THREE.Group();
-    const stone = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.38, 0.12, 7),
+    const stone = new THREE.Mesh(new THREE.CylinderGeometry(0.32 * PEOPLE, 0.38 * PEOPLE, 0.12 * PEOPLE, 7),
       new THREE.MeshLambertMaterial({ color: "#d9e6e3", emissive: "#6fd3c0", emissiveIntensity: 0.15, flatShading: true }));
     stone.position.y = 0.04;
     g.add(stone);
@@ -503,7 +778,7 @@ function buildWonder() {
     });
   const holder = new THREE.Group();
   holder.add(tree);
-  const m = new THREE.Matrix4(); placeOnSurface(m, TREE_AT, -0.05, 1, 0.6);
+  const m = new THREE.Matrix4(); placeOnSurface(m, TREE_AT, -0.05, 0.55, 0.6); // about 4x a traveler: big, but still a tree
   holder.applyMatrix4(m);
   tree.scale.setScalar(0.001);
   tree.visible = false;
@@ -558,14 +833,14 @@ function triggerWonder(instant) {
 // get 10 seconds to answer the call and fly to you. 45 s rest after a flight.
 // ---------------------------------------------------------------------
 
-const FAR_FOR_FLIGHT = 10;   // only when this far apart (world units; the planet is ~31 around half)
+const FAR_FOR_FLIGHT = 8;    // only when this far apart (world units; the planet is ~31 around half)
 const ANSWER_TIME = 10;      // seconds to answer a call
 const FLIGHT_TIME = 1.6;     // seconds in the air
 const FLIGHT_REST = 45;      // seconds before you can fly again
 const offer = { to: -1, until: 0 }; // who may fly now, and until when
 
 const rings = [];
-const ringGeo = new THREE.RingGeometry(0.85, 1, 40);
+const ringGeo = new THREE.RingGeometry(0.85 * PEOPLE, 1 * PEOPLE, 40);
 function addRing(t) {
   const mesh = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({
     color: t.color, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false }));
@@ -619,7 +894,7 @@ function startFlight(i) {
   let land = to.dir.clone();
   for (let k = 0; k < 12; k++) {
     const side = randomDir().addScaledVector(to.dir, -randomDir().dot(to.dir)).normalize();
-    const cand = to.dir.clone().applyAxisAngle(new THREE.Vector3().crossVectors(to.dir, side).normalize(), 0.9 / R).normalize();
+    const cand = to.dir.clone().applyAxisAngle(new THREE.Vector3().crossVectors(to.dir, side).normalize(), 0.9 * PEOPLE / R).normalize();
     if (landAt(cand).value >= 0.06) { land = cand; break; }
   }
   t.flight = { from: t.dir.clone(), to: land, start: clock };
@@ -658,13 +933,16 @@ function updateArrows() {
   const w = window.innerWidth, h = window.innerHeight, pad = 46;
   travelers.forEach((t, i) => {
     const el = arrows[i];
-    // Online, only show the friend's arrow (you always know where you are).
-    if (net.mode !== "local" && i === net.me) { el.hidden = true; return; }
     const p = t.body.position.clone().addScaledVector(t.dir, 0.5);
     // Hidden by the planet? Check if the line from the camera hits the ground first.
     const o = camera.position, d = p.clone().sub(o), L = d.length(); d.divideScalar(L);
     const bb = o.dot(d), cc = o.lengthSq() - (R * 0.97) ** 2, disc = bb * bb - cc;
     const hidden = disc > 0 && -bb - Math.sqrt(disc) > 0 && -bb - Math.sqrt(disc) < L - 0.3;
+    // The number and the ground circle are drawn on top, so hide them behind the planet.
+    t.body.userData.label.visible = !hidden;
+    t.body.userData.spot.visible = !hidden;
+    // Online, only show the friend's arrow (you always know where you are).
+    if (net.mode !== "local" && i === net.me) { el.hidden = true; return; }
     projV.copy(p).project(camera);
     let x = (projV.x + 1) / 2 * w, y = (1 - projV.y) / 2 * h;
     const onScreen = !hidden && projV.z < 1 && x > 0 && x < w && y > 0 && y < h;
@@ -701,6 +979,7 @@ const cam = {
   blend: 0,                       // 0 = far, 1 = near (animated)
   focus: travelers[0].dir.clone(),// where the camera looks
   north: new THREE.Vector3(0, 1, 0), // a stable "up" on the ground
+  groundR: R + 0.4,               // ground height under the camera (smoothed)
 };
 
 function toggleView() {
@@ -722,7 +1001,7 @@ function updateCamera(dt) {
   let target = a.dir.clone().add(b.dir);
   if (target.lengthSq() < 0.01) target = a.dir.clone(); // opposite sides: follow 1
   // Online and far apart: each screen follows its own traveler.
-  if (net.mode !== "local" && distOnPlanet(a.dir, b.dir) > 9) target = travelers[net.me].dir.clone();
+  if (net.mode !== "local" && distOnPlanet(a.dir, b.dir) > 4) target = travelers[net.me].dir.clone();
   target.normalize();
   cam.focus.lerp(target, 1 - Math.exp(-dt * 3)).normalize();
 
@@ -738,11 +1017,13 @@ function updateCamera(dt) {
   const farLook = new THREE.Vector3(0, 0, 0);
   // Near: behind and above the travelers, looking down at an angle.
   // It moves back when the two are far apart, so both stay on screen.
-  const sep = Math.min(distOnPlanet(a.dir, b.dir), net.mode !== "local" ? 9 : 99);
-  const d = 7 + Math.min(sep, 14) * 0.7;
-  const ground = cam.focus.clone().multiplyScalar(R + 0.4);
-  const nearPos = ground.clone().addScaledVector(cam.focus, d * 0.62).addScaledVector(cam.north, -d * 0.85);
-  const nearLook = ground.clone().addScaledVector(cam.north, 1.6);
+  const sep = Math.min(distOnPlanet(a.dir, b.dir), net.mode !== "local" ? 4 : 99);
+  const d = 4.6 + Math.min(sep, 14) * 0.75;
+  cam.groundR += (surfaceRadius(cam.focus) - cam.groundR) * Math.min(dt * 2, 1); // follow hills smoothly
+  const ground = cam.focus.clone().multiplyScalar(cam.groundR + 0.1);
+  // Looking down steeply (about 65°), so trees and houses don't hide the travelers.
+  const nearPos = ground.clone().addScaledVector(cam.focus, d * 0.95).addScaledVector(cam.north, -d * 0.42);
+  const nearLook = ground.clone().addScaledVector(cam.north, 0.35);
 
   camera.position.lerpVectors(farPos, nearPos, s);
   camera.up.copy(cam.north).lerp(cam.focus, s).normalize();
@@ -752,6 +1033,9 @@ function updateCamera(dt) {
   camUp.setFromMatrixColumn(camera.matrixWorld, 1);
 
   cloudMat.opacity = 1 - s; // clouds fade away in the close view
+  glow.material.uniforms.strength.value = 1 - s; // the air glow is for the whole-earth view only
+  glow.visible = s < 0.98;
+  stars.material.opacity = 0.7 * (1 - s);
   clouds.visible = s < 0.98;
 
   sun.position.copy(camera.position).add(cam.north.clone().multiplyScalar(20)).add(camRight.clone().multiplyScalar(15));
@@ -808,6 +1092,7 @@ const SCALES = { // pentatonic notes: any of them sound gentle together
   desert: [440.0, 523.25, 587.33, 659.25, 783.99],
   snow: [880.0, 987.77, 1174.66, 1318.51, 1567.98],
 };
+const SCALE_OF = { meadow: "green", forest: "green", jungle: "green", savanna: "desert", desert: "desert", taiga: "snow", snow: "snow", mountain: "snow" };
 
 function startSound() {
   if (sound.ctx) return;
@@ -830,7 +1115,7 @@ function playNote(biome) {
   const now = sound.ctx.currentTime;
   if (now - sound.last < 0.15) return;
   sound.last = now;
-  const notes = SCALES[biome] || SCALES.green;
+  const notes = SCALES[SCALE_OF[biome]] || SCALES.green;
   const osc = sound.ctx.createOscillator(), vol = sound.ctx.createGain();
   osc.type = "sine";
   osc.frequency.value = notes[Math.floor(Math.random() * notes.length)];
@@ -896,10 +1181,13 @@ function loop(now) {
   updateRings();
   updateArrows();
   clouds.rotation.y += dt * 0.01;
+  updateAnimals(dt);
+  waterTime.value = clock;
   renderer.render(scene, camera);
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
+document.getElementById("loading").classList.add("done"); // the earth is ready
 
 // For testing in the browser console.
 window.calm = { travelers, flowers, cam, sound, toggleView, net, addFlower, startOver, toast: null,

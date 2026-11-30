@@ -16,6 +16,8 @@ body {
 }
 #world { position: fixed; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
 
+.loading { position: fixed; inset: 0; display: grid; place-items: center; margin: 0; font-size: 18px; color: var(--soft); z-index: 1; }
+.loading.done { display: none; }
 .corner { position: fixed; margin: 0; z-index: 2; }
 .top-left { top: calc(20px + env(safe-area-inset-top, 0px)); left: 24px; }
 .top-left h1 { font-size: 22px; font-weight: 600; margin: 0; letter-spacing: 0.01em; }
