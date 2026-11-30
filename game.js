@@ -1,6 +1,7 @@
 // Calm Earth — prototype
 // Step 1: draw a placeholder scene and two players.
 // Step 2: both players can move with the keyboard.
+// Step 3: when both walk close together, flowers grow between them.
 
 const canvas = document.getElementById("game");
 const ctx = canvas.getContext("2d");
@@ -16,6 +17,7 @@ const state = {
     { name: "2", x: 580, y: 330, color: "#b0556a",   // player 2: rose
       keys: { up: "ArrowUp", down: "ArrowDown", left: "ArrowLeft", right: "ArrowRight" } },
   ],
+  flowers: [], // Step 3: every flower that has grown. They stay forever.
 };
 
 // PLACEHOLDER art: simple shapes. Hand-drawn art will replace this.
@@ -93,8 +95,89 @@ function movePlayer(p, dt) {
   p.y = Math.min(Math.max(p.y, H * 0.45 + MARGIN), H - MARGIN - 30);
 }
 
+// ---------- Step 3: walk together, grow flowers ----------
+
+const TOGETHER_DIST = 140; // closer than this = "together" (about 4 bodies)
+const STEP_DIST = 16;      // a new flower every 16 px you walk together
+const GROW_TIME = 1.0;     // seconds for a flower to fully open
+const MAX_FLOWERS = 2000;  // edge case: walking forever won't slow the page
+const PETALS = ["#f3d36b", "#f2a7b8", "#c9b6e8", "#ffffff", "#f6b07a"];
+
+let lastSpawn = null; // where the last flower grew (middle point)
+let clock = 0;        // seconds since the page opened
+
+function isTogether(a, b) {
+  return Math.hypot(a.x - b.x, a.y - b.y) < TOGETHER_DIST;
+}
+
+function growFlowers() {
+  const [a, b] = state.players;
+  // "Together" means close AND both walking. If one stands still,
+  // nothing grows: it has to be something you do together.
+  if (!isTogether(a, b) || !a.moving || !b.moving) {
+    lastSpawn = null;
+    return;
+  }
+  const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+  if (lastSpawn && Math.hypot(mid.x - lastSpawn.x, mid.y - lastSpawn.y) < STEP_DIST) return;
+  lastSpawn = mid;
+  // One or two flowers near the middle point, a little random so it looks natural.
+  const count = 1 + (Math.random() < 0.5 ? 1 : 0);
+  for (let i = 0; i < count; i++) {
+    state.flowers.push({
+      x: mid.x + (Math.random() - 0.5) * 40,
+      y: mid.y + (Math.random() - 0.5) * 24 + 10,
+      size: 4 + Math.random() * 3,
+      color: PETALS[Math.floor(Math.random() * PETALS.length)],
+      born: clock,
+    });
+  }
+  if (state.flowers.length > MAX_FLOWERS) state.flowers.splice(0, count);
+}
+
 function update(dt) {
-  state.players.forEach((p) => movePlayer(p, dt));
+  clock += dt;
+  state.players.forEach((p) => {
+    const ox = p.x, oy = p.y;
+    movePlayer(p, dt);
+    p.moving = Math.hypot(p.x - ox, p.y - oy) > 0.01; // did this player move this frame?
+  });
+  growFlowers();
+}
+
+// A flower: five round petals and a center. It grows from 0 to full size.
+function drawFlower(f) {
+  const t = Math.min((clock - f.born) / GROW_TIME, 1);
+  const grow = 1 - Math.pow(1 - t, 3); // ease out: fast at first, then gentle
+  const r = f.size * grow;
+  if (r <= 0) return;
+  ctx.fillStyle = f.color;
+  for (let i = 0; i < 5; i++) {
+    const ang = (i / 5) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.arc(f.x + Math.cos(ang) * r, f.y + Math.sin(ang) * r, r * 0.75, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.fillStyle = "#e0a63a";
+  ctx.beginPath();
+  ctx.arc(f.x, f.y, r * 0.55, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+// When the two are close enough, show a soft dotted line between them,
+// so players can see the rule: "we are together now".
+function drawTogetherLine() {
+  const [a, b] = state.players;
+  if (!isTogether(a, b)) return;
+  ctx.save();
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.7)";
+  ctx.lineWidth = 2;
+  ctx.setLineDash([4, 8]);
+  ctx.beginPath();
+  ctx.moveTo(a.x, a.y);
+  ctx.lineTo(b.x, b.y);
+  ctx.stroke();
+  ctx.restore();
 }
 
 // TEST ONLY: show which keys the computer thinks are held.
@@ -109,6 +192,8 @@ function drawKeyTest() {
 
 function draw() {
   drawScene();
+  state.flowers.forEach(drawFlower);
+  drawTogetherLine();
   state.players.forEach(drawPlayer);
   drawKeyTest();
 }
