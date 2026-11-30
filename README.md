@@ -27,6 +27,7 @@ It is for **me and my friends** (my "community", as Bruno suggested), especially
 | Walk | W A S D | Arrow keys | Either set of keys / joystick on screen |
 | Look closer / whole earth | Space or click | Space or click | Space, click or tap |
 | Call your friend (and answer a call) | E | Enter | E or Enter / Call button |
+| Go in / go out of a house (at the door) | E | Enter | E or Enter / Call button |
 | Start over | R | R | R |
 | Sound on / off | M | M | M |
 
@@ -35,8 +36,12 @@ It is for **me and my friends** (my "community", as Bruno suggested), especially
 The key interaction works from start to end: **two travelers walk close together → flowers grow between them → the flowers stay.**
 
 Also working:
-- A small 3D earth with continents at their real places, and a close view that follows the travelers (click or Space).
-- **Together stones** (north of the start, in Europe): if each traveler stands on one stone at the same time, a big tree grows. One person alone can't do it.
+- A small 3D earth with **real coastlines** (Natural Earth data), mountains, deserts, rainforest, northern forest and snow roughly where they really are, and a close view that follows the travelers (click or Space).
+- A **painted look** (between NAIAD and soft 3D games like *Sandcastle*): every surface uses three flat color steps, with a little brush and paper grain, soft shadows in the close view, and colors taken from my references.
+- Things to look at: bushy trees, soft pines, cacti, grass and little flower bushes, lilac stones, villages with cream walls and faded roofs, lighthouses that blink, fluffy sheep and deer that wander, ducks and koi fish near the shore, lily pads, birds, clouds and stars.
+- Water that changes color with depth, with white foam that moves along every coast.
+- **Together stones** (just north of the start, in Germany): if each traveler stands on one stone at the same time, a big tree grows. One person alone can't do it.
+- **Houses you can enter:** 2–3 on each continent, with a warm lantern by the door. **The door opens only when you both stand at it.** Inside, the view changes to a third-person view at eye level. Each room fits its place (a fireplace in cold places, plants in forests, pots and rugs in dry places). **Sit on the sofa together** to rest: a picture with both your colors appears on the wall, and a flower pot appears by the door outside.
 - **Calling:** a ring of light and a sound. An arrow at the edge of the screen shows where your friend is when you can't see them.
 - **Flying to a friend (limited):** if you are far apart, your friend can answer your call within 10 seconds and fly to you. Then they must wait 45 seconds.
 - **Online play** on two computers or a phone, plus same-screen play on one keyboard.
@@ -49,14 +54,16 @@ Also working:
 | More small wonders on other continents (some for one person, some only for two) | Dec 7 |
 | More detailed landscape and landmarks for each continent; a bigger-feeling world | Dec 7 |
 | A travel journal that records what you found together | Dec 7 – 14 |
-| Small NPC encounters (a few lines of talk) in places important to me | Dec 14 or later |
+| Small NPC encounters (a few lines of talk) inside houses, in places important to me | Dec 14 or later |
 | A tree of our own (plant a tree together at a place that matters) | Later |
 | Saving the earth between visits (now it resets when you reload) | Later |
 | Single-player "small sprouts" mode | Later |
 
 ### Placeholders (not final)
 
-- **The whole world is a placeholder.** Continent shapes, trees, stones, the big tree and the travelers are simple shapes made in code with AI help. Continents are round "blobs" at real latitude and longitude, not real coastlines.
+- **Coastlines are real** (Natural Earth, 1:50m, turned into a 0.5° land map in `earth-data.js`). Mountains, deserts and forests are rough areas I chose by hand, not real height data.
+- **Trees, houses, lighthouses, animals, stones, the big tree and the travelers are placeholders**: simple shapes made in code with AI help. Houses and lighthouses are generic, not from any one country.
+- **The painted look is made in code** (color steps, noise for brush and paper grain). It only gets part of the way to my references; next I want to paint my own textures for ground, leaves and water.
 - Sounds are simple tones made in code.
 - The test-only "keys held" line from the 2D version is only in `v1-2d/`.
 
@@ -108,7 +115,7 @@ flowchart LR
 | Part | What it does | Where it runs | Status |
 |---|---|---|---|
 | Input | Keys, click, touch joystick, Call button | Device (keyboard, touch screen) → browser | Built |
-| Processing | Walking on the sphere, camera, "together" rule, flowers, stones, calling, flying | Browser (`world.js`) | Built |
+| Processing | Walking on the sphere, camera, "together" rule, flowers, stones, calling, flying, houses and rooms | Browser (`world.js`) | Built |
 | Change | Positions, flowers, tree, who may fly | Browser memory (lost when you reload) | Built; saving is planned |
 | Output | 3D picture, sound, hints, friend arrows | Browser → screen and speakers | Built |
 | Online sync | Sends positions (15 times a second), new flowers, calls, start over | Browser ↔ browser (WebRTC). PeerJS server only to connect | Built |
@@ -129,6 +136,11 @@ flowchart LR
 | Nov 29 | 2D → 3D small planet | I like the small-planet style, and I worried 2D would be less fun. Risk I know: this style is common now, so my difference must come from playing with friends on a real earth. |
 | Nov 29 | Phone as a joystick → friend joins with the full picture | My friend lives far away. A joystick without the picture does not work for us. |
 | Nov 30 | Together stones, calling, arrow, limited flying; speed 2.0 → 1.6 | From my friend's feedback (below). Flying needs a call and an answer, and has a rest time, so it does not replace walking together. |
+| Nov 30 | Visual pass on a branch (`visual-pass`): real coastlines, more kinds of land, villages, animals, lighthouses, water, air glow | I wasn't happy with the look, and the world felt empty (my friend said the same). Done on a branch so `main` stayed safe for the demo. Real map data instead of round blobs, so the earth looks like the earth. |
+| Nov 30 | Houses you can enter (2–3 per continent); third-person eye-level view inside; the door needs both of you; rest on the sofa together | I wanted more to do and more places that feel like somewhere. The door rule keeps it a "together" action, and a shared screen can't show one person inside and one outside. The picture and the flower pot are "places remember you". |
+| Nov 30 | Painted style "between" NAIAD and soft 3D: color steps, brush and paper grain, soft shadows, smooth ground, coast foam, new colors from my references; rounder travelers with eyes and scarves; fluffy sheep, deer, ducks, koi, lily pads, grass | I liked the painted feel of my references, not a "3D model" look, and the house colors were too strong. A painted look also leads back to my strength: hand-drawn textures next. |
+| Nov 30 | Middle scale: travelers at 55%, camera at about 50°; people now have arms, legs and a backpack; houses have a two-sided roof, door, windows and chimney; gentle coasts instead of cliffs | The 35% version was too small and too top-down; the first version too big and too flat. I asked for the middle. |
+| Nov 30 | Travelers made much smaller (35%), with slower walking; flowers much smaller; air glow only in the whole-earth view | After the visual pass, people looked too big next to houses, and flowers were as big as trees. Making people smaller works like a bigger earth, so a continent takes longer to cross (my friend's "too small"), without making the planet heavier to draw. A colored circle under each traveler shows where you are under trees. |
 
 ### Observation (Nov 29, night)
 
@@ -158,7 +170,7 @@ flowchart LR
 ### Edge cases
 
 - **Normal case:** two players walk close together → flowers grow and stay. ✔
-- **Edge cases handled:** only one player walks → nothing grows; players walk into each other → they are gently pushed apart; a window loses focus while a key is down → keys are cleared; someone is on one stone alone → one quiet hint; a friend's Wi-Fi drops → after 6 s, "Your friend left", and traveler 2 goes back to the arrow keys; a third person opens the link → "This game already has two travelers".
+- **Edge cases handled:** only one player at a door → "The door opens when you are both here."; only one player walks → nothing grows; players walk into each other → they are gently pushed apart; a window loses focus while a key is down → keys are cleared; someone is on one stone alone → one quiet hint; a friend's Wi-Fi drops → after 6 s, "Your friend left", and traveler 2 goes back to the arrow keys; a third person opens the link → "This game already has two travelers".
 
 ### Still to check
 
@@ -187,12 +199,19 @@ Some commit titles were left as the default "Add files via upload" by mistake. G
 | `7c2ee47` | world-3d | Online play: a friend joins with the full picture; same world on both | My friend is far away; a joystick alone did not work |
 | `7d1ac1e` `565dbec` `984e54b` | world-3d | Removed `phones.js`, `controller.html`, `controller.js` | Replaced by online play |
 | `370ad80` | world-3d | Together stones, calling, friend arrow, limited flying, speed 1.6 | My friend's feedback |
+| `254b946` | world-3d | This README, system diagram, process record, version log; old proposal moved | Documentation for Nov 30 |
+| `b9979f7` | main | Merged `world-3d` into `main` (pull request #1) | The prototype becomes the main version |
+| `1a86bca` | main | Moved the proposal into `docs/` | README links to it there |
+| (next) | visual-pass | Visual pass: real coastlines, biomes, villages, animals, lighthouses, water, glow; new traveler and house models; middle scale; stones moved onto land in Germany | See decisions table |
+| (next) | visual-pass | Houses you can enter, rooms, resting together, online sync for rooms | See decisions table |
+| (next) | visual-pass | Painted style, new colors, new plants, people and animals | See decisions table |
 
 (Earlier commits on `main` are the November 23 proposal.)
 
 ## Sources and credits
 
-- **Made by:** Aria (Xinyu Hang): idea, design decisions, testing. Code and placeholder 3D shapes written with Claude (Anthropic).
+- **Made by:** Aria (Xinyu Hang): idea, design decisions, testing. Code, the land map script and placeholder 3D shapes written with Claude (Anthropic).
+- **Map data:** coastlines from [Natural Earth](https://www.naturalearthdata.com/) (public domain), 1:50m land, through [world-atlas](https://github.com/topojson/world-atlas) 2.0.2 (ISC license). I turned it into `earth-data.js` with a small script.
 - **Libraries (in `lib/`, MIT license):** [three.js](https://threejs.org/) r128 (3D), [PeerJS](https://peerjs.com/) 1.5.4 (online connection), [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) 1.4.4 by Kazuhiko Arase (QR codes). License files are in `lib/`.
 - **Service:** the free PeerJS cloud server (0.peerjs.com) helps two devices find each other. Google's public STUN server is used by WebRTC for the same reason.
 - **Inspiration (nothing copied):** *NAIAD* (calm exploration), *Sky: Children of the Light* (suggested by my friend), *Journey*, *Pikmin Bloom*, and several "little planet" web demos I saw on Xiaohongshu (their authors' work; used only as a style reference).
@@ -211,12 +230,14 @@ Some commit titles were left as the default "Add files via upload" by mistake. G
 - Travelers have numbers, not only colors. The friend arrow has the number too.
 - Everything important is shown as text (hints, prompts), not only sound; sound can be turned off.
 - With "reduce motion" on, the camera changes view without a long animation, and arrows don't pulse.
+- Shadows are only drawn in the close view, to keep it smooth on slower computers. Still to check on an older laptop and phones.
 - To do: test with real color-blind players, screen readers (the 3D world is not described yet), and phone touch sizes.
 
 ## Files
 
 ```
 index.html     the page
+earth-data.js  the land map (from Natural Earth)
 style.css      the look of the page
 world.js       the 3D world and all game rules
 online.js      play with a friend online, touch joystick
