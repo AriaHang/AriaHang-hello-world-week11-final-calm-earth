@@ -2,19 +2,38 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Calm Earth — prototype</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Calm Earth</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <main>
-    <canvas id="game" width="960" height="600"
-      aria-label="A placeholder meadow with two travelers, player 1 and player 2."></canvas>
-    <p class="note">
-      Placeholder scene. Hand-drawn art will replace it.
-      Player 1 walks with W A S D. Player 2 walks with the arrow keys. Walk close together, and flowers grow between you. Press R to start over. Press M to turn sound on or off.
-    </p>
-  </main>
-  <script src="game.js"></script>
+  <canvas id="world" aria-label="A small earth. Two travelers walk on it. Flowers grow where they walk together."></canvas>
+
+  <header class="corner top-left">
+    <h1>Calm Earth</h1>
+    <p>A small earth to travel with a friend.</p>
+  </header>
+
+  <div class="corner top-right">
+    <button id="viewBtn" type="button">Look closer</button>
+    <button id="soundBtn" type="button" aria-pressed="true">Sound on</button>
+  </div>
+
+  <p id="region" class="corner bottom-left" aria-live="polite"></p>
+
+  <p id="hint" class="hint" role="status" aria-live="polite"></p>
+
+  <footer class="corner bottom">
+    <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> traveler 1</span>
+    <span><kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd> traveler 2</span>
+    <span><kbd>Space</kbd> or click: look closer / whole earth</span>
+    <span><kbd>R</kbd> start over</span>
+    <span><kbd>M</kbd> sound</span>
+  </footer>
+
+  <p class="corner placeholder-note">Placeholder world: shapes and colors made in code with AI help, not final art.</p>
+
+  <script src="lib/three.min.js"></script>
+  <script src="world.js"></script>
 </body>
 </html>
