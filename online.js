@@ -57,6 +57,12 @@ function onMessage(msg) {
     other.targetFace = f ? other.dir.clone().fromArray(f) : null;
     other.remoteMoving = !!msg.moving;
     other.lastHeard = performance.now();
+    if (Array.isArray(msg.room) && msg.room.length === 3 && msg.room.every(Number.isFinite)) {
+      const oi = calm.net.me === 0 ? 1 : 0;
+      other.roomTarget = (other.roomTarget || calm.room.pos[oi].clone()).set(
+        Math.max(-2, Math.min(2, msg.room[0])), Math.max(-2, Math.min(2, msg.room[1])));
+      calm.room.face[oi] = msg.room[2];
+    }
   } else if (msg.type === "flower" && calm.net.mode === "guest") {
     addSafeFlower(msg.f, false);
   } else if (msg.type === "sync" && calm.net.mode === "guest") {
@@ -69,6 +75,13 @@ function onMessage(msg) {
   } else if (msg.type === "reset-request" && calm.net.mode === "host") {
     calm.startOver(); // host resets and tells the guest
     toast("Your friend started over.");
+  } else if (msg.type === "enter") {
+    const i = Number(msg.house);
+    if (Number.isInteger(i) && i >= 0 && i < calm.doors.length) calm.enterRoom(i, true);
+  } else if (msg.type === "exit") {
+    calm.leaveRoom(true);
+  } else if (msg.type === "rest") {
+    calm.restTogether(true);
   } else if (msg.type === "call") {
     calm.callOut(calm.net.me === 0 ? 1 : 0, true); // the friend called
   } else if (msg.type === "wonder" && calm.net.mode === "guest") {
@@ -93,7 +106,9 @@ function send(msg) { if (conn && conn.open) conn.send(msg); }
 setInterval(() => {
   if (calm.net.mode === "local") return;
   const me = calm.travelers[calm.net.me];
-  send({ type: "pos", dir: me.dir.toArray(), face: me.face.toArray(), moving: me.moving });
+  const r = calm.room.active ? calm.room.pos[calm.net.me] : null;
+  send({ type: "pos", dir: me.dir.toArray(), face: me.face.toArray(), moving: me.moving,
+         room: r ? [r.x, r.y, calm.room.face[calm.net.me]] : null });
 }, SEND_EVERY);
 
 // world.js calls these when something happens here.
@@ -101,6 +116,9 @@ calm.onFlower = (f) => send({ type: "flower", f });
 calm.onReset = () => send({ type: "reset" });
 calm.onResetRequest = () => send({ type: "reset-request" });
 calm.onCall = () => send({ type: "call" });
+calm.onEnter = (house) => send({ type: "enter", house });
+calm.onExit = () => send({ type: "exit" });
+calm.onRest = () => send({ type: "rest" });
 calm.onWonder = () => send({ type: "wonder" });
 
 function wire(c) {

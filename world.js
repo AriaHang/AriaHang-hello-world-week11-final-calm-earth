@@ -26,11 +26,13 @@ scene.add(new THREE.HemisphereLight(0xd6ecf5, 0x2f3d33, 0.6));
 const sun = new THREE.DirectionalLight(0xfff0d0, 1.0);
 scene.add(sun);
 
+const extraCameras = []; // other cameras that follow the window size (the room camera)
 function resize() {
   const w = window.innerWidth, h = window.innerHeight;
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
+  extraCameras.forEach((c) => { c.aspect = w / h; c.updateProjectionMatrix(); });
 }
 window.addEventListener("resize", resize);
 resize();
@@ -38,7 +40,7 @@ resize();
 const R = 10; // planet radius in world units
 // People are small compared with houses and trees. Walking, "together",
 // flowers, stones and the close camera all scale with this one number.
-const PEOPLE = 0.35;
+const PEOPLE = 0.55;
 const Y_AXIS = new THREE.Vector3(0, 1, 0);
 
 // ---------------------------------------------------------------------
@@ -149,9 +151,11 @@ function landAt(n) {
 
 function surfaceRadius(n) { // how far the ground is from the center
   const info = landAt(n);
-  if (!info.land) return R - 0.12 - Math.min(-info.coast / 5, 1) * 0.55; // shallow near the coast
-  const hills = (fbm(n, 11) - 0.4) * 0.12;
-  return R + 0.22 + Math.min(info.value, 1) * 0.12 + Math.max(hills, 0) + info.mount * 1.25;
+  if (!info.land) return R - 0.04 - Math.min(-info.coast / 4, 1) * 0.5; // shallow near the coast
+  // Land rises slowly from the beach, so coasts are gentle slopes, not cliffs.
+  const rise = THREE.MathUtils.smoothstep(info.coast, 0, 2.2);
+  const hills = Math.max((fbm(n, 11) - 0.4) * 0.12, 0) * rise;
+  return R + 0.03 + rise * 0.15 + Math.min(info.value, 1) * 0.08 + hills + info.mount * 1.25;
 }
 
 // ---------------------------------------------------------------------
@@ -295,8 +299,8 @@ const T = (x, y, z) => new THREE.Matrix4().makeTranslation(x, y, z);
 function buildThings() {
   const m = new THREE.Matrix4();
   const trunk = instanced(new THREE.CylinderGeometry(0.045, 0.06, 0.32, 5), "#8a6a4a", 2600);
-  const cone = instanced(new THREE.ConeGeometry(0.24, 0.7, 6), "#4f8f5a", 1400);           // pines
-  const ball = instanced(new THREE.IcosahedronGeometry(0.27, 0), "#ffffff", 1400);         // round trees (colored)
+  const cone = instanced(new THREE.ConeGeometry(0.24, 0.62, 6), "#4f8f5a", 2400);           // pines
+  const ball = instanced(new THREE.IcosahedronGeometry(0.27, 0), "#ffffff", 2400);         // round trees (colored)
   const flat = instanced(new THREE.CylinderGeometry(0.34, 0.26, 0.12, 7), "#7f9a4e", 200); // savanna trees
   const cactus = instanced(new THREE.CylinderGeometry(0.07, 0.085, 0.5, 6), "#7fa65e", 260);
   const rock = instanced(new THREE.DodecahedronGeometry(0.18, 0), "#ffffff", 700);
@@ -317,11 +321,14 @@ function buildThings() {
       placeOnSurface(m, spot.n, -0.02, s, worldRandom() * 6.28);
       if (kind === "pine" || kind === "snowpine") {
         addInstance(trunk, m, T(0, 0.14, 0));
-        addInstance(cone, m, T(0, 0.58, 0));
+        addInstance(cone, m, T(0, 0.5, 0));
+        if (worldRandom() < 0.7) addInstance(cone, m, T(0, 0.78, 0).multiply(new THREE.Matrix4().makeScale(0.72, 0.7, 0.72))); // a second tier
       } else if (kind === "round" || kind === "jungle") {
         addInstance(trunk, m, T(0, 0.14, 0));
         const list = kind === "jungle" ? jungleGreens : greens;
-        addInstance(ball, m, T(0, 0.5, 0), list[Math.floor(worldRandom() * list.length)]);
+        const col = list[Math.floor(worldRandom() * list.length)];
+        addInstance(ball, m, T(0, 0.5, 0), col);
+        if (worldRandom() < 0.5) addInstance(ball, m, T(0.12, 0.66, 0.04).multiply(new THREE.Matrix4().makeScale(0.6, 0.6, 0.6)), col); // a smaller top
       } else if (kind === "flat") {
         addInstance(trunk, m, T(0, 0.16, 0));
         addInstance(flat, m, T(0, 0.36, 0));
@@ -342,24 +349,50 @@ function buildThings() {
   }
 
   // Villages: small groups of houses in green places.
-  const wall = instanced(new THREE.BoxGeometry(0.28, 0.24, 0.26), "#ffffff", 400);
-  const roof = instanced(new THREE.ConeGeometry(0.25, 0.2, 4), "#ffffff", 400);
+  // A house: walls, a two-sided roof, a door, two lit windows, a chimney.
+  const roofGeo = new THREE.CylinderGeometry(0.21, 0.21, 0.38, 3);
+  roofGeo.rotateZ(Math.PI / 2); roofGeo.rotateX(-Math.PI / 2); roofGeo.scale(1, 0.72, 1.12);
+  const wall = instanced(new THREE.BoxGeometry(0.32, 0.22, 0.28), "#ffffff", 400);
+  const roof = instanced(roofGeo, "#ffffff", 400);
+  const door = instanced(new THREE.BoxGeometry(0.07, 0.13, 0.012), "#6b4a34", 400);
+  const win = new THREE.InstancedMesh(new THREE.BoxGeometry(0.06, 0.055, 0.012), new THREE.MeshBasicMaterial({ color: "#ffe6a6" }), 800);
+  win.count = 0; scene.add(win);
+  const chim = instanced(new THREE.BoxGeometry(0.05, 0.12, 0.05), "#9b6d5a", 400);
   [wall, roof].forEach((mesh) => { mesh.count = 400; for (let i = 0; i < 400; i++) mesh.setColorAt(i, C("#ffffff")); mesh.count = 0; });
-  const wallCols = [C("#f3ede1"), C("#efe2c8"), C("#e9d6c4"), C("#f6f1ea")];
+  const wallCols = [C("#f3ede1"), C("#efe2c8"), C("#e9d6c4"), C("#f6f1ea"), C("#dfe7e3")];
   const roofCols = [C("#c86f5a"), C("#8a5a48"), C("#5e7f9a"), C("#7d8a5a"), C("#b88a4e")];
-  const villages = [];
-  for (let v = 0; v < 46; v++) {
-    const spot = findSpot((info) => info.land && (info.biome === "meadow" || info.biome === "forest" || info.biome === "savanna" || info.biome === "taiga") && info.coast > 0.8 && info.mount < 0.3, 200);
+  const villages = [], houses = [];
+  // Villages per continent (so every continent has some), plus one near the start.
+  const QUOTA = [["Europe", 6], ["Asia", 10], ["Africa", 7], ["North America", 7], ["South America", 6], ["Oceania", 4]];
+  const homeLike = (info) => info.land && (info.biome === "meadow" || info.biome === "forest" || info.biome === "savanna" || info.biome === "taiga" || info.biome === "jungle") && info.coast > 0.8 && info.mount < 0.3;
+  const wanted = [{ near: fromLatLon(49.2, 11.2) }];
+  QUOTA.forEach(([name, k]) => { for (let i = 0; i < k; i++) wanted.push({ name }); });
+  for (const w of wanted) {
+    let spot = null;
+    if (w.near) { // the home village: a spot close to where the travelers start
+      for (let t = 0; t < 400 && !spot; t++) {
+        const n = w.near.clone().applyAxisAngle(randomDir(worldRandom), worldRandom() * 0.06).normalize();
+        const info = landAt(n);
+        if (homeLike(info)) spot = { n, info };
+      }
+    } else {
+      spot = findSpot((info) => homeLike(info) && info.name === w.name, 3000);
+    }
     if (!spot) continue;
     villages.push(spot.n);
-    const houses = 3 + Math.floor(worldRandom() * 4);
-    for (let h = 0; h < houses; h++) {
-      const side = randomDir(worldRandom).addScaledVector(spot.n, -0.0).cross(spot.n).normalize();
-      const at = spot.n.clone().applyAxisAngle(side, (0.15 + worldRandom() * 0.45) / R).normalize();
+    const count = 2 + Math.floor(worldRandom() * 3);
+    for (let h = 0; h < count; h++) {
+      const side = randomDir(worldRandom).cross(spot.n).normalize();
+      const at = spot.n.clone().applyAxisAngle(side, (0.45 + worldRandom() * 0.75) / R).normalize();
       if (!landAt(at).land) continue;
-      placeOnSurface(m, at, -0.02, 0.9 + worldRandom() * 0.3, worldRandom() * 6.28);
+      const yaw = worldRandom() * 6.28, sc = 1.25 + worldRandom() * 0.25;
+      placeOnSurface(m, at, -0.02, sc, yaw);
       addInstance(wall, m, T(0, 0.11, 0), wallCols[Math.floor(worldRandom() * wallCols.length)]);
-      addInstance(roof, m, new THREE.Matrix4().makeTranslation(0, 0.33, 0).multiply(new THREE.Matrix4().makeRotationY(Math.PI / 4)), roofCols[Math.floor(worldRandom() * roofCols.length)]);
+      addInstance(roof, m, T(0, 0.3, 0), roofCols[Math.floor(worldRandom() * roofCols.length)]);
+      addInstance(door, m, T(0, 0.065, 0.141));
+      addInstance(win, m, T(-0.095, 0.13, 0.141)); addInstance(win, m, T(0.095, 0.13, 0.141));
+      addInstance(chim, m, T(0.09, 0.38, -0.05));
+      houses.push({ dir: at, yaw, scale: sc, name: landAt(at).name, biome: landAt(at).biome });
     }
   }
 
@@ -378,7 +411,7 @@ function buildThings() {
     addInstance(lamp, m, T(0, 0.6, 0));
   }
 
-  [trunk, cone, ball, flat, cactus, rock, wall, roof, tower, band, lamp].forEach((mesh) => {
+  [trunk, cone, ball, flat, cactus, rock, wall, roof, door, win, chim, tower, band, lamp].forEach((mesh) => {
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
   });
@@ -399,9 +432,9 @@ function buildThings() {
     clouds.add(c);
   }
   scene.add(clouds);
-  return { clouds, cloudMat, lampMat, villages };
+  return { clouds, cloudMat, lampMat, villages, houses };
 }
-const { clouds, cloudMat, lampMat, villages } = buildThings();
+const { clouds, cloudMat, lampMat, villages, houses } = buildThings();
 
 // Small animals that wander (sheep in meadows, deer in forests) and birds
 // that circle in the sky. They are only for the feel of the world, so each
@@ -506,21 +539,40 @@ function makeLabel(text, color) { // a number that always faces the camera
 
 function makeTraveler(name, color, startDir, keys) {
   const body = new THREE.Group();
-  const mat = new THREE.MeshLambertMaterial({ color, flatShading: true });
-  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 0.45, 8), mat);
-  torso.position.y = 0.25;
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.17, 10, 8), new THREE.MeshLambertMaterial({ color: "#f2d7bf" }));
-  head.position.y = 0.6;
-  const hat = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.22, 8), mat);
-  hat.position.y = 0.8;
-  body.add(torso, head, hat);
+  const cloth = new THREE.MeshLambertMaterial({ color, flatShading: true });
+  const dark = new THREE.MeshLambertMaterial({ color: "#3b3a3f", flatShading: true });
+  const skin = new THREE.MeshLambertMaterial({ color: "#f2d7bf" });
+  const bag = new THREE.MeshLambertMaterial({ color: "#a07850", flatShading: true });
+  const limb = (geo, mat, x, y, pivotY) => { // a limb that swings around its top
+    const pivot = new THREE.Group(); pivot.position.set(x, pivotY, 0);
+    const m = new THREE.Mesh(geo, mat); m.position.y = y - pivotY; pivot.add(m); body.add(pivot); return pivot;
+  };
+  const legL = limb(new THREE.CylinderGeometry(0.055, 0.05, 0.24, 6), dark, -0.075, 0.12, 0.24);
+  const legR = limb(new THREE.CylinderGeometry(0.055, 0.05, 0.24, 6), dark, 0.075, 0.12, 0.24);
+  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.19, 0.34, 10), cloth);
+  torso.position.y = 0.4;
+  const hips = new THREE.Mesh(new THREE.SphereGeometry(0.19, 10, 6, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), cloth);
+  hips.position.y = 0.24;
+  const armL = limb(new THREE.CylinderGeometry(0.045, 0.04, 0.27, 6), cloth, -0.2, 0.42, 0.54);
+  const armR = limb(new THREE.CylinderGeometry(0.045, 0.04, 0.27, 6), cloth, 0.2, 0.42, 0.54);
+  armL.rotation.z = -0.12; armR.rotation.z = 0.12;
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.15, 12, 10), skin);
+  head.position.y = 0.72;
+  const hat = new THREE.Mesh(new THREE.SphereGeometry(0.158, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), cloth);
+  hat.position.y = 0.74;
+  const pom = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), new THREE.MeshLambertMaterial({ color: "#f4f1ea" }));
+  pom.position.y = 0.9;
+  const pack = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.24, 0.11), bag);
+  pack.position.set(0, 0.42, -0.19);
+  body.add(torso, hips, head, hat, pom, pack);
+  body.userData.limbs = { legL, legR, armL, armR };
   body.scale.setScalar(PEOPLE);
   const label = makeLabel(name, color);
-  label.position.y = 1.25 * PEOPLE + 0.25;
+  label.position.y = 1.0 * PEOPLE + 0.22;
   const holder = new THREE.Group(); // the label is outside the scaled body, so it keeps its size
   // A soft circle on the ground in the traveler's color, drawn on top of
   // everything, so you can find yourself even under trees.
-  const spot = new THREE.Mesh(new THREE.RingGeometry(0.11, 0.17, 28),
+  const spot = new THREE.Mesh(new THREE.RingGeometry(0.16, 0.23, 28),
     new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.75, depthTest: false, side: THREE.DoubleSide }));
   spot.rotation.x = -Math.PI / 2;
   spot.position.y = 0.02;
@@ -528,7 +580,7 @@ function makeTraveler(name, color, startDir, keys) {
   holder.add(body, label, spot);
   holder.userData = { label, spot };
   scene.add(holder);
-  return { name, color, body: holder, dir: startDir.clone().normalize(), face: new THREE.Vector3(), keys, moving: false, start: startDir.clone().normalize() };
+  return { name, color, body: holder, limbs: body.userData.limbs, dir: startDir.clone().normalize(), face: new THREE.Vector3(), keys, moving: false, start: startDir.clone().normalize() };
 }
 
 const travelers = [
@@ -562,7 +614,7 @@ window.addEventListener("blur", () => held.clear()); // edge case: no "stuck" ke
 // from me on the screen", in both the far and the close view.
 // ---------------------------------------------------------------------
 
-const SPEED = 0.7; // world units per second (slow and calm; small people, so a continent takes longer)
+const SPEED = 0.9; // world units per second (slow and calm; small people, so a continent takes longer)
 const camRight = new THREE.Vector3(), camUp = new THREE.Vector3();
 
 // Who controls which traveler:
@@ -642,6 +694,12 @@ function placeTraveler(t) {
   t.body.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(side, n, fwd));
   // a tiny bounce while walking
   const bob = (t.moving ? Math.abs(Math.sin(clock * 9)) * 0.05 * PEOPLE : 0) + (t.lift || 0);
+  // Swing arms and legs while walking; rest when standing.
+  const L = t.limbs, swing = t.moving ? Math.sin(clock * 9) * 0.6 : 0;
+  L.legL.rotation.x += (swing - L.legL.rotation.x) * 0.3;
+  L.legR.rotation.x += (-swing - L.legR.rotation.x) * 0.3;
+  L.armL.rotation.x += (-swing * 0.8 - L.armL.rotation.x) * 0.3;
+  L.armR.rotation.x += (swing * 0.8 - L.armR.rotation.x) * 0.3;
   t.body.position.addScaledVector(n, bob);
 }
 
@@ -862,6 +920,8 @@ function updateRings() {
 // The call key: answer a call if one is waiting for you, otherwise call out.
 function callKey(i) {
   const t = travelers[i];
+  if (doorKey(i)) return;            // at a door: go in / go out
+  if (room.active) return;           // no calling or flying inside a house
   if (offer.to === i && clock < offer.until) { startFlight(i); return; }
   callOut(i, false);
   if (calm.onCall) calm.onCall();
@@ -969,6 +1029,294 @@ function showPrompt(text, seconds) {
 function hidePrompt() { promptEl.classList.remove("show"); }
 
 // ---------------------------------------------------------------------
+// 7d. Houses you can enter (2–3 on each continent)
+// The door opens only when BOTH travelers stand at it: one more thing you
+// can only do together. Inside, the view changes to a third-person view at
+// eye level. Sit on the sofa together to rest; the house remembers you
+// (a picture inside, a flower pot by the door outside).
+// ---------------------------------------------------------------------
+
+const DOOR_REACH = 0.42;          // how close to the door counts as "at the door"
+const ENTER_COUNT = { "Europe": 3, "Asia": 3, "Africa": 3, "North America": 3, "South America": 2, "Oceania": 2 };
+
+const doors = (() => {
+  const list = [], used = {};
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), sc = new THREE.Vector3();
+  // houses are in placement order; the home village comes first, so Europe's first house is near the start
+  for (const h of houses) {
+    if ((used[h.name] || 0) >= (ENTER_COUNT[h.name] || 0)) continue;
+    // not two doors in the same village: keep doors at least 2 units apart
+    if (list.some((d) => d.name === h.name && distOnPlanet(d.house.dir, h.dir) < 2)) continue;
+    placeOnSurface(m, h.dir, -0.02, h.scale, h.yaw);
+    m.decompose(p, q, sc);
+    const front = new THREE.Vector3(0, 0, 0.32 * h.scale).applyQuaternion(q).add(p).normalize(); // just outside the door
+    list.push({ house: h, dir: front, name: h.name, biome: h.biome, visited: false, rested: false, q: q.clone(), p: p.clone() });
+    used[h.name] = (used[h.name] || 0) + 1;
+  }
+  return list;
+})();
+
+// A warm lantern on a post by each door you can enter, so you can spot them.
+const lanternMat = new THREE.MeshBasicMaterial({ color: "#ffd27a" });
+const potMeshes = [];
+doors.forEach((d) => {
+  const g = new THREE.Group();
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.015, 0.32, 5), new THREE.MeshLambertMaterial({ color: "#5b4636" }));
+  post.position.set(0.2, 0.16, 0.18);
+  const lantern = new THREE.Mesh(new THREE.OctahedronGeometry(0.04, 0), lanternMat);
+  lantern.position.set(0.2, 0.34, 0.18);
+  const pot = new THREE.Group(); // appears after you visited together
+  const potBase = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.03, 0.05, 7), new THREE.MeshLambertMaterial({ color: "#b8684e" }));
+  potBase.position.y = 0.025;
+  const bloom = new THREE.Mesh(new THREE.IcosahedronGeometry(0.035, 0), new THREE.MeshLambertMaterial({ color: "#f2a7b8", flatShading: true }));
+  bloom.position.y = 0.075;
+  pot.add(potBase, bloom); pot.position.set(-0.12, 0, 0.2); pot.visible = false;
+  g.add(post, lantern, pot);
+  g.position.copy(d.p); g.quaternion.copy(d.q); g.scale.setScalar(d.house.scale);
+  scene.add(g);
+  d.pot = pot;
+});
+
+// ---- the room (one scene, rebuilt for each house in its local style)
+const roomScene = new THREE.Scene();
+const roomCam = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.05, 50);
+extraCameras.push(roomCam);
+const ROOM = { w: 3.2, d: 2.6, h: 1.0 };      // inside size (a traveler is about 0.52 tall)
+const room = {
+  active: false, door: null, group: null, sofa: new THREE.Vector2(0.3, -0.85),
+  exit: new THREE.Vector2(-ROOM.w / 2 + 0.25, 0.4), restHold: 0, obstacles: [],
+  pos: [new THREE.Vector2(-1.1, 0.55), new THREE.Vector2(-0.8, 0.85)], face: [0, 0],
+  lookX: 0, picture: null,
+};
+const STYLES = {
+  meadow: { wall: "#efe6d6", floor: "#b98b5e", rug: "#9fc28a", extra: "books" },
+  forest: { wall: "#e6efe2", floor: "#a77b52", rug: "#c98f6a", extra: "plants" },
+  taiga: { wall: "#e9e3da", floor: "#9a7050", rug: "#8a9fbf", extra: "fire" },
+  snow: { wall: "#e3e9ef", floor: "#8f6a4c", rug: "#c95f5f", extra: "fire" },
+  jungle: { wall: "#f1ead9", floor: "#a9825a", rug: "#e0a24e", extra: "plants" },
+  savanna: { wall: "#f3e2c6", floor: "#b8875a", rug: "#d0683f", extra: "pots" },
+  desert: { wall: "#f2dcb8", floor: "#c49a6c", rug: "#b9483a", extra: "pots" },
+  mountain: { wall: "#e7e2da", floor: "#94704f", rug: "#7f9a8a", extra: "fire" },
+};
+
+function lam(color) { return new THREE.MeshLambertMaterial({ color, flatShading: true }); }
+function box(w, h, d, color, x, y, z) { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), lam(color)); b.position.set(x, y, z); return b; }
+
+function buildRoom(door) {
+  if (room.group) roomScene.remove(room.group);
+  const st = STYLES[door.biome] || STYLES.meadow;
+  const g = new THREE.Group();
+  const W = ROOM.w, D = ROOM.d, H = ROOM.h;
+  room.obstacles = [];
+  // floor, back wall, side walls (the front is open, like a doll's house, so the camera can see in)
+  g.add(box(W, 0.04, D, st.floor, 0, -0.02, 0));
+  g.add(box(W, H, 0.05, st.wall, 0, H / 2, -D / 2));
+  g.add(box(0.05, H, D, st.wall, -W / 2, H / 2, 0));
+  g.add(box(0.05, H, D, st.wall, W / 2, H / 2, 0));
+  g.add(box(W, 0.04, D, "#f6f1e8", 0, H + 0.02, 0));                     // ceiling
+  g.add(box(0.08, 0.06, D, "#9a7a5a", 0, H - 0.03, 0));                   // a wooden beam
+  // a window on the back wall, showing the sky outside
+  g.add(box(0.7, 0.42, 0.02, "#bfe3f2", -0.3, 0.6, -D / 2 + 0.035));
+  g.add(box(0.74, 0.04, 0.04, "#8a6a4a", -0.3, 0.39, -D / 2 + 0.05));
+  g.add(box(0.03, 0.42, 0.03, "#8a6a4a", -0.3, 0.6, -D / 2 + 0.05));
+  // the door you came in by (left wall), with a mat
+  g.add(box(0.03, 0.62, 0.36, "#6b4a34", -W / 2 + 0.03, 0.31, 0.4));
+  g.add(box(0.34, 0.01, 0.42, "#c9b48a", -W / 2 + 0.22, 0.005, 0.4));
+  // a rug, a table with a lamp, two chairs, a bed, a sofa
+  g.add(box(1.2, 0.01, 0.9, st.rug, 0.1, 0.006, 0.1));
+  g.add(box(0.5, 0.04, 0.4, "#8a6a4a", 0.1, 0.27, 0.1));
+  [[-0.12, -0.08], [0.32, -0.08], [-0.12, 0.28], [0.32, 0.28]].forEach(([x, z]) => g.add(box(0.03, 0.27, 0.03, "#7a5a3e", x, 0.135, z)));
+  const lampLight = new THREE.PointLight("#ffd9a0", 0.6, 3.5);
+  lampLight.position.set(0.1, 0.5, 0.1);
+  g.add(lampLight);
+  const shade = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.08, 10, 1, true), new THREE.MeshBasicMaterial({ color: "#ffe7b8", side: THREE.DoubleSide }));
+  shade.position.set(0.1, 0.38, 0.1); g.add(shade);
+  room.obstacles.push({ x: 0.1, z: 0.1, r: 0.33 });
+  g.add(box(0.7, 0.16, 1.0, "#f4efe6", W / 2 - 0.45, 0.08, -D / 2 + 0.6));      // bed
+  g.add(box(0.7, 0.06, 0.3, "#d9c7e0", W / 2 - 0.45, 0.19, -D / 2 + 0.25));     // pillow end
+  room.obstacles.push({ x: W / 2 - 0.45, z: -D / 2 + 0.6, r: 0.5 });
+  // the sofa (sit here together)
+  g.add(box(0.8, 0.14, 0.32, "#7f9fb3", room.sofa.x, 0.12, room.sofa.y - 0.18 - 0.2));
+  g.add(box(0.8, 0.28, 0.08, "#6f8fa3", room.sofa.x, 0.2, room.sofa.y - 0.18 - 0.36));
+  // something that fits the place
+  if (st.extra === "fire") {
+    g.add(box(0.5, 0.5, 0.2, "#8d8a86", -W / 2 + 0.5, 0.25, -D / 2 + 0.12));
+    const fire = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.16, 6), new THREE.MeshBasicMaterial({ color: "#ff9a4a" }));
+    fire.position.set(-W / 2 + 0.5, 0.12, -D / 2 + 0.2); g.add(fire); room.fire = fire;
+    const fl = new THREE.PointLight("#ff9a4a", 0.6, 2); fl.position.copy(fire.position).setY(0.3); g.add(fl);
+  } else if (st.extra === "plants") {
+    [[-W / 2 + 0.25, -D / 2 + 0.25], [W / 2 - 0.25, D / 2 - 0.3], [-0.9, -D / 2 + 0.25]].forEach(([x, z]) => {
+      g.add(box(0.12, 0.12, 0.12, "#b8684e", x, 0.06, z));
+      const leaf = new THREE.Mesh(new THREE.IcosahedronGeometry(0.16, 0), lam("#4f9a55")); leaf.position.set(x, 0.26, z); g.add(leaf);
+    });
+  } else if (st.extra === "pots") {
+    [[-W / 2 + 0.3, -D / 2 + 0.25, 0.16], [-W / 2 + 0.55, -D / 2 + 0.22, 0.11], [-0.95, -D / 2 + 0.25, 0.13]].forEach(([x, z, r]) => {
+      const pot = new THREE.Mesh(new THREE.SphereGeometry(r * 0.7, 8, 6), lam("#c47a4a")); pot.position.set(x, r * 0.6, z); g.add(pot);
+    });
+  } else {
+    g.add(box(0.6, 0.7, 0.2, "#8a6a4a", -W / 2 + 0.5, 0.35, -D / 2 + 0.12));    // bookshelf
+    ["#c86f5a", "#5e7f9a", "#d9b35a", "#7d8a5a"].forEach((c, k) => g.add(box(0.08, 0.16, 0.14, c, -W / 2 + 0.3 + k * 0.1, 0.5, -D / 2 + 0.14)));
+  }
+  room.obstacles.push({ x: room.sofa.x, z: room.sofa.y - 0.4, r: 0.32 });
+  // the picture: only after you rested here together
+  const pic = new THREE.Group();
+  pic.add(box(0.36, 0.28, 0.02, "#6b4a34", 0, 0, 0));
+  pic.add(box(0.3, 0.22, 0.01, "#f7f1e3", 0, 0, 0.012));
+  const dot1 = new THREE.Mesh(new THREE.CircleGeometry(0.045, 16), new THREE.MeshBasicMaterial({ color: travelers[0].color }));
+  const dot2 = new THREE.Mesh(new THREE.CircleGeometry(0.045, 16), new THREE.MeshBasicMaterial({ color: travelers[1].color }));
+  dot1.position.set(-0.05, 0, 0.02); dot2.position.set(0.05, 0, 0.02); pic.add(dot1, dot2);
+  pic.position.set(0.3, 0.66, -D / 2 + 0.04);
+  pic.visible = door.rested;
+  g.add(pic);
+  room.picture = pic;
+  roomScene.add(g);
+  room.group = g;
+}
+roomScene.background = new THREE.Color("#2a2420");
+roomScene.add(new THREE.HemisphereLight(0xfff4e6, 0x6a5a4a, 0.6));
+const roomSun = new THREE.DirectionalLight(0xfff0d6, 0.5); roomSun.position.set(-1, 2, 2); roomScene.add(roomSun);
+
+function nearestDoor(t) {
+  let best = null, bd = Infinity;
+  for (const d of doors) { const k = distOnPlanet(t.dir, d.dir); if (k < bd) { bd = k; best = d; } }
+  return bd < DOOR_REACH ? best : null;
+}
+
+// The call key does door things first: go in, go out. Returns true if it did.
+function doorKey(i) {
+  if (room.active) {
+    const p = room.pos[i];
+    if (p.distanceTo(room.exit) < 0.35) { leaveRoom(false); return true; }
+    return false;
+  }
+  const t = travelers[i];
+  const door = nearestDoor(t);
+  if (!door) return false;
+  const other = travelers[1 - i];
+  if (distOnPlanet(other.dir, door.dir) > DOOR_REACH * 1.3 || t.flight || other.flight) {
+    showPrompt("The door opens when you are both here.", 3);
+    return true;
+  }
+  enterRoom(doors.indexOf(door), false);
+  return true;
+}
+
+function enterRoom(index, fromNetwork) {
+  const door = doors[index];
+  if (!door || room.active) return;
+  room.active = true; room.door = door; room.restHold = 0;
+  buildRoom(door);
+  room.pos[0].set(-0.75, 0.15); room.pos[1].set(-0.7, 0.6); // a few steps in from the door
+  travelers.forEach((t) => { roomScene.add(t.body); t.body.quaternion.identity(); t.target = null; });
+  room.lookX = -0.9;
+  if (!door.visited) { door.visited = true; door.pot.visible = true; }
+  hidePrompt();
+  showPrompt(`A house in ${door.name}. Sit on the sofa together.`, 5);
+  playFlight();
+  if (!fromNetwork && calm.onEnter) calm.onEnter(index);
+}
+
+function leaveRoom(fromNetwork) {
+  if (!room.active) return;
+  room.active = false;
+  travelers.forEach((t, i) => {
+    scene.add(t.body);
+    // stand just outside the door, side by side
+    const d = room.door.dir.clone();
+    const side = new THREE.Vector3().crossVectors(d, Y_AXIS).normalize();
+    t.dir.copy(d.applyAxisAngle(side.lengthSq() > 0.1 ? side : new THREE.Vector3(1, 0, 0), (i ? 0.25 : -0.25) * PEOPLE / R)).normalize();
+    t.target = null;
+  });
+  hidePrompt();
+  if (!fromNetwork && calm.onExit) calm.onExit();
+}
+
+// Walking inside: the same keys, moving on the floor (left/right, toward the back wall/front).
+function walkInRoom(i, dt) {
+  const t = travelers[i], p = room.pos[i];
+  if (isRemote(t)) {
+    if (t.roomTarget) p.lerp(t.roomTarget, 1 - Math.exp(-dt * 12));
+    t.moving = !!t.remoteMoving && performance.now() - (t.lastHeard || 0) < 500;
+    return;
+  }
+  let x = 0, y = 0;
+  if (keyDown(t, "left")) x -= 1;
+  if (keyDown(t, "right")) x += 1;
+  if (keyDown(t, "up")) y += 1;
+  if (keyDown(t, "down")) y -= 1;
+  if (t.input && performance.now() - t.input.time < 300) { x += t.input.x; y += t.input.y; }
+  const len = Math.hypot(x, y);
+  t.moving = len > 0.1;
+  if (!t.moving) return;
+  x /= Math.max(len, 1); y /= Math.max(len, 1);
+  p.x += x * 0.55 * dt; p.y -= y * 0.55 * dt;           // "up" walks toward the back wall
+  room.face[i] = Math.atan2(x, -y);
+  // stay inside, and walk around furniture
+  p.x = THREE.MathUtils.clamp(p.x, -ROOM.w / 2 + 0.15, ROOM.w / 2 - 0.15);
+  p.y = THREE.MathUtils.clamp(p.y, -ROOM.d / 2 + 0.15, ROOM.d / 2 - 0.1);
+  for (const o of room.obstacles) {
+    const dx = p.x - o.x, dz = p.y - o.z, dd = Math.hypot(dx, dz);
+    if (dd < o.r && dd > 1e-4) { p.x = o.x + dx / dd * o.r; p.y = o.z + dz / dd * o.r; }
+  }
+}
+
+function updateRoom(dt) {
+  [0, 1].forEach((i) => walkInRoom(i, dt));
+  // keep the two from standing inside each other
+  const [a, b] = room.pos, gap = a.distanceTo(b);
+  if (gap < 0.22 && gap > 1e-4 && net.mode === "local") { const push = b.clone().sub(a).multiplyScalar((0.22 - gap) / gap / 2); a.sub(push); b.add(push); }
+  travelers.forEach((t, i) => {
+    const p = room.pos[i];
+    t.body.position.set(p.x, Math.abs(Math.sin(clock * 9 + i)) * (t.moving ? 0.02 : 0), p.y);
+    t.body.rotation.set(0, room.face[i], 0);
+    const L = t.limbs, swing = t.moving ? Math.sin(clock * 9) * 0.6 : 0;
+    L.legL.rotation.x += (swing - L.legL.rotation.x) * 0.3; L.legR.rotation.x += (-swing - L.legR.rotation.x) * 0.3;
+    L.armL.rotation.x += (-swing * 0.8 - L.armL.rotation.x) * 0.3; L.armR.rotation.x += (swing * 0.8 - L.armR.rotation.x) * 0.3;
+    t.body.userData.spot.visible = false; t.body.userData.label.visible = true; // no ground circle needed inside
+  });
+  // Third-person view at eye level: behind the travelers, looking into the room.
+  const focus = net.mode === "local" ? a.clone().add(b).multiplyScalar(0.5) : room.pos[net.me].clone();
+  room.lookX += (focus.x - room.lookX) * Math.min(dt * 3, 1);
+  const camZ = Math.min(focus.y + 1.9, ROOM.d / 2 + 0.9);
+  roomCam.position.set(room.lookX * 0.8, 0.6, camZ);
+  roomCam.lookAt(room.lookX, 0.36, focus.y - 0.8);
+  // Sit on the sofa together: rest, a soft chord, and the house remembers you.
+  const onSofa = (p) => p.distanceTo(new THREE.Vector2(room.sofa.x, room.sofa.y - 0.05)) < 0.38;
+  const both = onSofa(a) && onSofa(b);
+  room.restHold = both ? room.restHold + dt : 0;
+  if (room.restHold > 1.5 && !room.door.rested && net.mode !== "guest") { restTogether(false); }
+  // Near the door: say how to go out.
+  const mine = net.mode === "local" ? [0, 1] : [net.me];
+  const atExit = mine.some((i) => room.pos[i].distanceTo(room.exit) < 0.35);
+  if (atExit && !room.toldExit) { showPrompt(net.mode === "local" ? "Press E or Enter to go out." : "Press E to go out.", 3); room.toldExit = true; }
+  if (!atExit) room.toldExit = false;
+  if (room.fire) room.fire.scale.y = 1 + Math.sin(clock * 12) * 0.12;
+}
+
+function restTogether(fromNetwork) {
+  if (!room.active || room.door.rested) return;
+  room.door.rested = true;
+  room.picture.visible = true;
+  playChord();
+  showPrompt("You rested here together. The house will remember you.", 5);
+  if (!fromNetwork && calm.onRest) calm.onRest();
+}
+
+// Outside: tell people at a door what to do (once per door visit).
+let toldDoor = null;
+function updateDoorHint() {
+  if (room.active) return;
+  const mine = net.mode === "local" ? travelers : [travelers[net.me]];
+  const d = mine.map(nearestDoor).find(Boolean) || null;
+  if (d && d !== toldDoor) {
+    const key = net.mode === "local" ? "E or Enter" : (window.matchMedia("(pointer: coarse)").matches ? "Call" : "E");
+    showPrompt(`A house you can visit. Stand at the door together, then press ${key}.`, 4);
+  }
+  toldDoor = d;
+  lanternMat.color.setHSL(0.11, 1, 0.68 + Math.sin(clock * 2) * 0.06);
+}
+
+// ---------------------------------------------------------------------
 // 8. Camera: whole earth (far) <-> close view (near)
 // ---------------------------------------------------------------------
 
@@ -1018,12 +1366,12 @@ function updateCamera(dt) {
   // Near: behind and above the travelers, looking down at an angle.
   // It moves back when the two are far apart, so both stay on screen.
   const sep = Math.min(distOnPlanet(a.dir, b.dir), net.mode !== "local" ? 4 : 99);
-  const d = 4.6 + Math.min(sep, 14) * 0.75;
+  const d = 4.4 + Math.min(sep, 14) * 0.7;
   cam.groundR += (surfaceRadius(cam.focus) - cam.groundR) * Math.min(dt * 2, 1); // follow hills smoothly
   const ground = cam.focus.clone().multiplyScalar(cam.groundR + 0.1);
-  // Looking down steeply (about 65°), so trees and houses don't hide the travelers.
-  const nearPos = ground.clone().addScaledVector(cam.focus, d * 0.95).addScaledVector(cam.north, -d * 0.42);
-  const nearLook = ground.clone().addScaledVector(cam.north, 0.35);
+  // Looking down at about 50°: you see the horizon, and trees rarely hide the travelers.
+  const nearPos = ground.clone().addScaledVector(cam.focus, d * 0.78).addScaledVector(cam.north, -d * 0.66);
+  const nearLook = ground.clone().addScaledVector(cam.north, 0.6);
 
   camera.position.lerpVectors(farPos, nearPos, s);
   camera.up.copy(cam.north).lerp(cam.focus, s).normalize();
@@ -1070,6 +1418,8 @@ function updateHint(dt) {
 function startOver(fromNetwork = false) {
   if (net.mode === "guest" && !fromNetwork) { if (calm.onResetRequest) calm.onResetRequest(); return; }
   if (net.mode === "host" && !fromNetwork && calm.onReset) calm.onReset();
+  if (room.active) leaveRoom(true);
+  doors.forEach((d) => { d.visited = false; d.rested = false; d.pot.visible = false; });
   flowers.length = 0;
   flowerMesh.count = 0;
   travelers.forEach((t) => { t.dir.copy(t.start); t.face.set(0, 0, 0); t.target = null; t.flight = null; t.lift = 0; t.lastFlight = -999; });
@@ -1168,6 +1518,15 @@ function loop(now) {
   const dt = Math.min((now - last) / 1000, 0.05);
   last = now;
   clock += dt;
+  if (room.active) {             // inside a house: a different scene and camera
+    updateRoom(dt);
+    updateRings();
+    regionEl.textContent = "";
+    arrows.forEach((el) => { el.hidden = true; });
+    renderer.render(roomScene, roomCam);
+    requestAnimationFrame(loop);
+    return;
+  }
   travelers.forEach((t) => walk(t, dt));
   keepApart();
   updateCamera(dt);
@@ -1180,6 +1539,7 @@ function loop(now) {
   updateWonder(dt);
   updateRings();
   updateArrows();
+  updateDoorHint();
   clouds.rotation.y += dt * 0.01;
   updateAnimals(dt);
   waterTime.value = clock;
@@ -1191,4 +1551,4 @@ document.getElementById("loading").classList.add("done"); // the earth is ready
 
 // For testing in the browser console.
 window.calm = { travelers, flowers, cam, sound, toggleView, net, addFlower, startOver, toast: null,
-  wonder, triggerWonder, callOut, callKey, offer };
+  wonder, triggerWonder, callOut, callKey, offer, doors, room, enterRoom, leaveRoom, restTogether };
