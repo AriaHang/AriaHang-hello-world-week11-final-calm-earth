@@ -3,17 +3,23 @@
 **Final project · Proposal + spike (Week 11, November 23, 2026)**
 Aria · SVA MFA Interaction Design · Hello World: The Logic of Interaction
 
-I have three ideas. **Idea 1 (Yixing zisha) is my choice**, and Ideas 2 and 3 are my backups. Below, each idea has the same parts. After that, "Proposal details" covers the scope, system, spike and working plan for Idea 1.
+> **Update, November 30, 2026: I changed direction. Idea 3 is now my final project.**
+>
+> **Why I changed.** Before the proposal, I told my teacher Bruno that I want to make something people **keep using**, not something they open once and leave. I asked him what to do if people don't come back. He said I could **define my own community**, and that making it just for them is fine. After that, I thought again about zisha. It is a very traditional craft, and I worried that few people would play it many times. If I made it bigger, to cover all kinds of pottery, I felt it would be too much for me to do well. So I went back to my backup, Idea 3, which is something I have always wanted to make. My community is **me and my friends**: people who want to travel and spend calm time together.
+>
+> **What I keep from Idea 1.** The spike taught me that tapping again and again is tiring and every tap feels the same. So in Idea 3, the core action is **continuous** (walking together), not repeated clicks. Sound + visuals stay as the main feedback.
+>
+> **What changed in Idea 3.** It now takes the **hand-drawn earth** from Idea 2, and the "only together" idea from the old Idea 3. The details are in the Idea 3 section below. The rest of this page is my original proposal from November 23. I keep it as a record of my process.
 
-| | Idea | In one line | Decision |
-|---|---|---|---|
-| 1 | **Yixing zisha** | Make a zisha teapot by hand: pound, smooth, open the kiln | **Chosen** |
-| 2 | **Procrastination × a journey** | Get only the first 2-minute step; each step moves you across the earth, with friends | Backup |
-| 3 | **A calm world with a friend** | Explore a beautiful scene together, like NAIAD | Second backup |
+| | Idea | In one line | Decision (Nov 23) | Decision (Nov 30) |
+|---|---|---|---|---|
+| 1 | **Yixing zisha** | Make a zisha teapot by hand: pound, smooth, open the kiln | Chosen | **Paused** |
+| 2 | **Procrastination × a journey** | Get only the first 2-minute step; each step moves you across the earth, with friends | Backup | Not chosen (its earth moves into Idea 3) |
+| 3 | **A calm earth to travel with a friend** | Travel a hand-drawn earth together; places you change together stay changed | Second backup | **Chosen** |
 
 ---
 
-## Idea 1 — Yixing zisha (chosen)
+## Idea 1 — Yixing zisha (paused on Nov 30)
 
 **Concept.** A calm game where you make a Yixing zisha teapot by hand: pound a clay slab into shape, smooth it, and open the kiln to see your pot.
 
@@ -33,7 +39,7 @@ I have three ideas. **Idea 1 (Yixing zisha) is my choice**, and Ideas 2 and 3 ar
 
 **Riskiest unknown.** Can pounding on a screen feel calm and fun? I already ran a first spike (see Proposal details).
 
-**Decision.** **Chosen.** It's personal, rare in games, and small enough to do well.
+**Decision.** Nov 23: **Chosen.** It's personal, rare in games, and small enough to do well. Nov 30: **Paused.** See the update at the top.
 
 ---
 
@@ -61,27 +67,44 @@ I have three ideas. **Idea 1 (Yixing zisha) is my choice**, and Ideas 2 and 3 ar
 
 ---
 
-## Idea 3 — A calm world to explore with a friend
+## Idea 3 — A calm earth to travel with a friend (chosen on Nov 30)
 
-**Concept.** Inspired by **NAIAD**, a calm, colorful game by a solo developer where you swim down a river and discover small secrets. NAIAD is played alone. I want to explore this kind of world **with a friend**: one or two hand-made scenes, like a misty bamboo stream or a moonlit lake, where some things only happen **together**, such as singing at the same time to make flowers bloom.
+**Concept.** A calm, hand-drawn travel game on a round earth. The continents are drawn as simple landscapes (mountains, deserts, ice, forests). A few places that are important to me are drawn in more detail. You can travel alone or with a friend on the same screen. **When two friends walk together, flowers and plants grow on the path between them.** Places you changed together stay changed, so the earth slowly becomes a record of your trips.
 
-**Why me.** I love traveling and beautiful places, and I want to share calm moments with friends. This idea grew from an earlier "travel the world with family" idea, which was too big. It also uses my strength in visual design.
+**One-sentence core:** *A calm, hand-drawn earth where places you visit together grow and remember you both.*
 
-**What's different.** Most calm exploration games are single-player. Here the core is **one action two people can only do together**.
+**Why me.** I love traveling and beautiful places, and I want to share calm moments with my friends. This idea grew from an earlier "travel the world with family" idea, which was too big. It also uses my strength in visual design and drawing.
 
-**Audience and testers.** Friends who like to play together and cozy-game players. At the final show, visitors can play in pairs.
+**Who it's for.** Me and my friends (my community, as Bruno suggested), and players who like calm games they can share. At the final show, visitors can play in pairs.
 
-**Core experience.** Two players join → explore a scene → find a spot that needs both → do it together → the scene changes (flowers bloom, light appears) → move on.
+**Core action (decided Nov 30).** I compared three "together" actions:
+- **A.** Both players hold a key at the same spot to make plants grow. Simple, but it feels like a task.
+- **B.** One player plants, the other waters, and they can switch. Fun roles, but more work.
+- **C.** Walk close together, and flowers grow on the path between you. When you are too far apart, nothing grows.
 
-| Must | Should | Nice |
+I chose **C** as the core, because it shows my idea best: "we were here together" becomes a path you can see. It is continuous, so it avoids the tiring clicks I found in my zisha spike. **B** will come later as a special moment: two players plant **a tree of their own** at a place that matters to them, like a check-in.
+
+**Alone and together.** I picked two of three modes: **single player** and **two players**. Alone, you only grow a few small sprouts. Together, the path fills with flowers. This makes "together" feel different, not just "one more player". More players and online play may come later.
+
+**Small encounters (planned).** Small, short moments, like talking a few lines with an NPC. Not a big task system. I want to avoid pressure, so there are **no task lists and no counters like "1/24"**. Instead, after you do something, a page is added to your travel journal. The game does not tell you ahead of time how many pages there are.
+
+**What's different.**
+- *Sky: Children of the Light*: calm and social, but in an imagined world with many strangers. Mine is a **real earth** with **friends you know**.
+- *Journey*: two strangers travel together without talking. Mine is for **friends**.
+- *Pikmin Bloom*: flowers grow where **one person** walks. Mine needs **two people walking close together**.
+- *Gris* and *Terra Nil*: the world becomes colorful or green as you play. Mine changes because of **what you did together**, and it remembers it.
+- *NAIAD*: my first inspiration. Calm and beautiful, but played alone.
+
+**Care with places and cultures.** For the continents, I only draw **landscapes**, not people or culture symbols, to avoid stereotypes. Places I draw in detail will come from my own photos and sketches. If I add NPCs in local clothing later, each one needs a real source.
+
+| Must (Nov 30 prototype) | Should (Dec 7) | Nice (later) |
 |---|---|---|
-| One scene, two players on one screen | A second scene | Two phones as controllers |
-| One "together" action with clear sound and visuals | Music that changes when players are close | Online play |
-| Start, pause and restart | Simple, cute characters | A photo mode |
+| One scene, two players on one screen | Hand-drawn art for the scene | A round earth to choose places from |
+| Flowers grow only when the two walk close together | Single-player mode with small sprouts | A tree of our own (B) |
+| Gentle hint when players are too far apart | Sound that changes when players are close | Small NPC encounters, travel journal |
+| | Places stay changed after you leave | Online play |
 
-**Riskiest unknown.** Does doing one thing together feel special, more than playing alone? Spike: flowers bloom only if two people press at the same time; compare with one person alone and ask which felt better.
-
-**Decision.** **Second backup.** It would look great and be fun to show, but games like this can be **pretty but empty**. Reviews of NAIAD praised its art and sound but said the gameplay was weaker, so the shared action would need to be strong.
+**Riskiest unknown.** Will people **come back** to it, not just play once? This is the question I asked Bruno. Same-screen play means friends need to sit together, which may limit how often they play. A second risk is **"pretty but empty"**. Reviews of NAIAD praised its art and sound but said the gameplay was weaker. My answer to both is that the world changes because of you and your friend, and keeps those changes. I still need to test whether this is true.
 
 ---
 
@@ -93,13 +116,13 @@ I have three ideas. **Idea 1 (Yixing zisha) is my choice**, and Ideas 2 and 3 ar
 | **2. Journey** | A tiny start every day, shared with friends | Medium | Does moving forward help people start? |
 | **3. Calm world** | Beautiful scenes, shared with a friend | Medium | Is it more than pretty? |
 
-I wanted something meaningful, something people **play more than once**, something only I can make, and something I can finish well by December 14. Zisha meets all four. Cozy "making" games I enjoy, like step-by-step cake games, showed me that a calm, repeatable making loop can be fun.
+I wanted something meaningful, something people **play more than once**, something only I can make, and something I can finish well by December 14. On Nov 23 I thought zisha met all four. On Nov 30 I decided that "play more than once" matters most to me, so I changed to Idea 3 (see the update at the top). Cozy "making" games I enjoy, like step-by-step cake games, showed me that a calm, repeatable making loop can be fun.
 
-**Ideas I ruled out:** an online "Dream Town" (too big, and similar co-op games like Stardew Valley exist); a planet-hopping game (pretty, but I wasn't sure people would come back; its calm style shapes Idea 1's art); a focus soundscape (too plain alone, so it may become Idea 1's sound layer); a generative typography tool (too close to a classmate's project); a poster-to-design-system tool (not fun enough for me); a spending tracker (a general AI chat already does most of it); and an interactive story about procrastination (people usually play a story only once).
+**Ideas I ruled out:** an online "Dream Town" (too big, and similar co-op games like Stardew Valley exist); a planet-hopping game (too similar to other games; Idea 3 is different because it uses a real earth, friends, and traces you leave together); a focus soundscape (too plain alone, so it may become Idea 1's sound layer); a generative typography tool (too close to a classmate's project); a poster-to-design-system tool (not fun enough for me); a spending tracker (a general AI chat already does most of it); and an interactive story about procrastination (people usually play a story only once).
 
 ---
 
-## Proposal details for Idea 1
+## Proposal details for Idea 1 (Nov 23, kept as a record)
 
 ### Scope
 
