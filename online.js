@@ -1,0 +1,239 @@
+// Calm Earth — play with a friend online (v2)
+// You press "Play with a friend" and send the link (or show the QR code).
+// Your friend opens it on their own computer or phone. Both of you see the
+// same earth, each on your own screen, and each moves your own traveler.
+//
+// How it connects: PeerJS (a free public service, 0.peerjs.com) helps the two
+// devices find each other. After that, data goes straight between them
+// (WebRTC). We only send: where each traveler is, new flowers, and "start
+// over". No names, no accounts. Nothing connects until someone presses
+// "Play with a friend" or opens an invite link.
+//
+// Roles: the person who invites is the "host" (traveler 1). The host decides
+// when flowers grow and sends them to the "guest" (traveler 2).
+
+/* global Peer, qrcode, calm */
+
+// The online address of this game (GitHub Pages), for invites made from a
+// file on the laptop. Friends always need the online address.
+const ONLINE_URL = "https://ariahang.github.io/AriaHang-hello-world-week11-final-calm-earth/";
+const SEND_EVERY = 66; // ms between position updates (about 15 per second)
+
+const $ = (id) => document.getElementById(id);
+const joinBtn = $("joinBtn"), joinPanel = $("joinPanel"), joinStatus = $("joinStatus");
+const toastEl = $("toast"), whoEl = $("whoami");
+let peer = null, conn = null;
+
+function toast(text) {
+  toastEl.textContent = text;
+  toastEl.classList.add("show");
+  clearTimeout(toast.t);
+  toast.t = setTimeout(() => toastEl.classList.remove("show"), 4000);
+}
+function setWho(text) { whoEl.hidden = !text; whoEl.textContent = text; }
+
+// ---------- messages: check everything that comes in ----------
+
+function vec3(a) { // a safe [x, y, z] from the network, or null
+  if (!Array.isArray(a) || a.length !== 3) return null;
+  const v = a.map(Number);
+  if (v.some((n) => !Number.isFinite(n))) return null;
+  const len = Math.hypot(v[0], v[1], v[2]);
+  return len > 0.001 ? v.map((n) => n / len) : null;
+}
+const COLOR = /^#[0-9a-f]{6}$/i;
+
+let lastHeard = 0; // when we last heard anything from the friend
+
+function onMessage(msg) {
+  if (!msg || typeof msg !== "object") return;
+  lastHeard = performance.now();
+  const other = calm.travelers[calm.net.me === 0 ? 1 : 0];
+  if (msg.type === "pos") {
+    const d = vec3(msg.dir); if (!d) return;
+    other.target = other.target || other.dir.clone();
+    other.target.fromArray(d);
+    const f = vec3(msg.face);
+    other.targetFace = f ? other.dir.clone().fromArray(f) : null;
+    other.remoteMoving = !!msg.moving;
+    other.lastHeard = performance.now();
+  } else if (msg.type === "flower" && calm.net.mode === "guest") {
+    addSafeFlower(msg.f, false);
+  } else if (msg.type === "sync" && calm.net.mode === "guest") {
+    calm.startOver(true);
+    if (msg.wonder) calm.triggerWonder(true);
+    (Array.isArray(msg.flowers) ? msg.flowers.slice(0, 700) : []).forEach((f) => addSafeFlower(f, true));
+  } else if (msg.type === "reset") {
+    calm.startOver(true);
+    toast("Your friend started over.");
+  } else if (msg.type === "reset-request" && calm.net.mode === "host") {
+    calm.startOver(); // host resets and tells the guest
+    toast("Your friend started over.");
+  } else if (msg.type === "call") {
+    calm.callOut(calm.net.me === 0 ? 1 : 0, true); // the friend called
+  } else if (msg.type === "wonder" && calm.net.mode === "guest") {
+    calm.triggerWonder(false);
+  } else if (msg.type === "full") {
+    joinStatus.textContent = "This game already has two travelers.";
+    toast("This game already has two travelers.");
+  }
+}
+function addSafeFlower(f, instant) {
+  if (!f) return;
+  const d = vec3(f.dir); if (!d) return;
+  const size = Math.min(Math.max(Number(f.size) || 1, 0.5), 1.6);
+  const color = COLOR.test(f.color) ? f.color : "#ffffff";
+  const biome = ["green", "desert", "snow"].includes(f.biome) ? f.biome : "green";
+  calm.addFlower({ dir: d, size, color, biome }, instant);
+}
+
+function send(msg) { if (conn && conn.open) conn.send(msg); }
+
+// Send my traveler's position regularly.
+setInterval(() => {
+  if (calm.net.mode === "local") return;
+  const me = calm.travelers[calm.net.me];
+  send({ type: "pos", dir: me.dir.toArray(), face: me.face.toArray(), moving: me.moving });
+}, SEND_EVERY);
+
+// world.js calls these when something happens here.
+calm.onFlower = (f) => send({ type: "flower", f });
+calm.onReset = () => send({ type: "reset" });
+calm.onResetRequest = () => send({ type: "reset-request" });
+calm.onCall = () => send({ type: "call" });
+calm.onWonder = () => send({ type: "wonder" });
+
+function wire(c) {
+  conn = c;
+  lastHeard = performance.now();
+  c.on("data", onMessage);
+  c.on("close", () => lost());
+}
+
+// Edge case: if a friend's laptop sleeps or the Wi-Fi drops, "close" may
+// never arrive. So if we hear nothing for 6 seconds, we treat it as gone.
+setInterval(() => {
+  if (conn && performance.now() - lastHeard > 6000) lost();
+}, 1000);
+
+function lost() {
+  if (!conn) return;
+  const c = conn;
+  conn = null; // set first, so closing below can't call lost() again
+  try { c.close(); } catch (e) { /* already closed */ }
+  const wasGuest = calm.net.mode === "guest";
+  if (!wasGuest) {
+    calm.net.mode = "local"; // host goes back to same-screen play
+    calm.travelers[1].target = null;
+    setWho("");
+  }
+  toast(wasGuest ? "Lost the connection to your friend. Open the link again to rejoin."
+                 : "Your friend left. Traveler 2 is back on the arrow keys.");
+}
+
+// ---------- host: invite a friend ----------
+
+function inviteUrl(id) {
+  const base = location.protocol === "https:" ? location.href.split(/[?#]/)[0] : ONLINE_URL;
+  return `${base}?join=${encodeURIComponent(id)}`;
+}
+function drawQr(el, text) {
+  const qr = qrcode(0, "M");
+  qr.addData(text);
+  qr.make();
+  el.innerHTML = qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true });
+}
+
+function openPanel() {
+  joinPanel.hidden = false;
+  joinBtn.setAttribute("aria-expanded", "true");
+  if (peer) return;
+  if (typeof Peer === "undefined") { joinStatus.textContent = "Could not load the online tool. Check the internet and reload."; return; }
+  joinStatus.textContent = "Getting ready…";
+  peer = new Peer("calm-earth-" + Math.random().toString(36).slice(2, 8));
+  peer.on("open", (id) => {
+    const url = inviteUrl(id);
+    $("inviteLink").value = url;
+    drawQr($("qr"), url);
+    joinStatus.textContent = "Waiting for your friend…";
+  });
+  peer.on("connection", (c) => {
+    if (conn) { c.on("open", () => { c.send({ type: "full" }); setTimeout(() => c.close(), 500); }); return; }
+    c.on("open", () => {
+      wire(c);
+      calm.net.mode = "host"; calm.net.me = 0;
+      // Send everything that already grew, so the friend sees the same earth.
+      send({ type: "sync", wonder: calm.wonder.done, flowers: calm.flowers.map((f) => ({ dir: f.dir.toArray(), size: f.size, color: f.color, biome: "green" })) });
+      setWho("You are traveler 1. Your friend is traveler 2.");
+      toast("Your friend joined!");
+      closePanel();
+    });
+  });
+  peer.on("error", (err) => {
+    joinStatus.textContent = "Could not go online (" + err.type + "). You can still play on this computer.";
+    peer = null;
+  });
+}
+function closePanel() {
+  joinPanel.hidden = true;
+  joinBtn.setAttribute("aria-expanded", "false");
+}
+joinBtn.addEventListener("click", () => (joinPanel.hidden ? openPanel() : closePanel()));
+$("joinClose").addEventListener("click", () => { closePanel(); joinBtn.focus(); });
+$("copyBtn").addEventListener("click", async () => {
+  const input = $("inviteLink");
+  try { await navigator.clipboard.writeText(input.value); } catch (e) { input.select(); document.execCommand("copy"); }
+  $("copyBtn").textContent = "Copied";
+  setTimeout(() => ($("copyBtn").textContent = "Copy link"), 1500);
+});
+
+// ---------- guest: opened an invite link ----------
+
+const joinId = new URLSearchParams(location.search).get("join");
+if (joinId) {
+  calm.net.mode = "guest"; calm.net.me = 1;
+  joinBtn.hidden = true;
+  setWho("Connecting to your friend…");
+  if (typeof Peer === "undefined") {
+    setWho("Could not load the online tool. Check the internet and reload.");
+  } else {
+    peer = new Peer();
+    peer.on("open", () => {
+      const c = peer.connect(joinId, { reliable: true });
+      c.on("open", () => { wire(c); setWho("You are traveler 2. Your friend is traveler 1."); toast("You joined your friend!"); });
+    });
+    peer.on("error", (err) => {
+      setWho(err.type === "peer-unavailable"
+        ? "This invite is not open anymore. Ask your friend for a new link."
+        : "Could not connect (" + err.type + "). Check the internet and open the link again.");
+    });
+  }
+}
+
+// ---------- touch joystick (phones and tablets) ----------
+
+if (window.matchMedia("(pointer: coarse)").matches) {
+  const stick = $("stick"), knob = $("knob");
+  stick.hidden = false;
+  const callBtn = $("callBtn");
+  callBtn.hidden = false;
+  callBtn.addEventListener("click", () => calm.callKey(calm.net.mode === "local" ? 0 : calm.net.me));
+  let active = null;
+  const me = () => calm.travelers[calm.net.mode === "local" ? 0 : calm.net.me];
+  function move(e) {
+    const r = stick.getBoundingClientRect();
+    const max = r.width / 2 - 20;
+    let dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
+    const len = Math.hypot(dx, dy);
+    if (len > max) { dx *= max / len; dy *= max / len; }
+    knob.style.transform = `translate(${dx}px, ${dy}px)`;
+    me().input = { x: dx / max, y: -dy / max, time: performance.now() };
+  }
+  stick.addEventListener("pointerdown", (e) => { active = e.pointerId; stick.setPointerCapture(e.pointerId); move(e); e.stopPropagation(); });
+  stick.addEventListener("pointermove", (e) => { if (e.pointerId === active) move(e); });
+  const end = () => { active = null; knob.style.transform = ""; me().input = null; };
+  stick.addEventListener("pointerup", end);
+  stick.addEventListener("pointercancel", end);
+  // keep the joystick "alive" while a finger holds still on it
+  setInterval(() => { if (active !== null && me().input) me().input.time = performance.now(); }, 100);
+}
