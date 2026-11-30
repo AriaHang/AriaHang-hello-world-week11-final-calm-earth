@@ -1,5 +1,7 @@
 // Calm Earth — 3D version (v2)
 // Online: a friend can join from their own computer or phone (see online.js).
+// v2.1: a "together stone" wonder, calling your friend, an arrow that points
+// to your friend, and flying to your friend when they call (limited).
 // A small earth. Two travelers walk on its surface.
 // When they walk close together, flowers grow between them, and stay.
 // Click or press Space to switch between the whole earth and a close view.
@@ -252,7 +254,7 @@ function makeTraveler(name, color, startDir, keys) {
   label.position.y = 1.25;
   body.add(label);
   scene.add(body);
-  return { name, body, dir: startDir.clone().normalize(), face: new THREE.Vector3(), keys, moving: false, start: startDir.clone().normalize() };
+  return { name, color, body, dir: startDir.clone().normalize(), face: new THREE.Vector3(), keys, moving: false, start: startDir.clone().normalize() };
 }
 
 const travelers = [
@@ -272,6 +274,8 @@ window.addEventListener("keydown", (e) => {
   if (GAME_KEYS.includes(e.code)) { held.add(e.code); e.preventDefault(); }
   if (e.repeat) return;
   if (e.code === "Space") toggleView();
+  if (e.code === "KeyE") callKey(net.mode === "local" ? 0 : net.me);
+  if (e.code === "Enter") callKey(net.mode === "local" ? 1 : net.me);
   if (e.code === "KeyR") startOver();
   if (e.code === "KeyM") toggleSound();
 });
@@ -284,7 +288,7 @@ window.addEventListener("blur", () => held.clear()); // edge case: no "stuck" ke
 // from me on the screen", in both the far and the close view.
 // ---------------------------------------------------------------------
 
-const SPEED = 2.0; // world units per second (slow and calm)
+const SPEED = 1.6; // world units per second (slow and calm; was 2.0, felt too fast)
 const camRight = new THREE.Vector3(), camUp = new THREE.Vector3();
 
 // Who controls which traveler:
@@ -304,6 +308,7 @@ function keyDown(t, dirName) {
 
 function walk(t, dt) {
   if (isRemote(t)) { followRemote(t, dt); return; }
+  if (t.flight) { fly(t); return; } // flying to a friend
   let x = 0, y = 0;
   if (keyDown(t, "left")) x -= 1;
   if (keyDown(t, "right")) x += 1;
@@ -362,7 +367,7 @@ function placeTraveler(t) {
   const side = new THREE.Vector3().crossVectors(n, fwd).normalize();
   t.body.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(side, n, fwd));
   // a tiny bounce while walking
-  const bob = t.moving ? Math.abs(Math.sin(clock * 9)) * 0.05 : 0;
+  const bob = (t.moving ? Math.abs(Math.sin(clock * 9)) * 0.05 : 0) + (t.lift || 0);
   t.body.position.addScaledVector(n, bob);
 }
 
@@ -400,7 +405,7 @@ function growFlowers() {
   if (net.mode === "guest") return; // the host decides; we get flowers from it
   const [a, b] = travelers;
   // "Together" = close AND both walking. One person alone grows nothing.
-  if (!isTogether() || !a.moving || !b.moving) { lastSpawn = null; return; }
+  if (!isTogether() || !a.moving || !b.moving || a.flight || b.flight) { lastSpawn = null; return; }
   const mid = a.dir.clone().add(b.dir).normalize();
   if (lastSpawn && distOnPlanet(mid, lastSpawn) < STEP) return;
   lastSpawn = mid;
@@ -459,6 +464,231 @@ function updateLine() {
     b.body.position.clone().addScaledVector(b.dir, 0.35)]);
   line.computeLineDistances();
 }
+
+// ---------------------------------------------------------------------
+// 7b. A small wonder: two "together stones". If each traveler stands on
+// one stone at the same time, a big tree grows. One person alone can't
+// do it. (More wonders on other continents are planned.)
+// ---------------------------------------------------------------------
+
+const STONES = [fromLatLon(54, 4), fromLatLon(54, 18)];
+const TREE_AT = fromLatLon(56.5, 11);
+const STONE_REACH = 0.5;  // how close counts as "standing on it"
+const WONDER_HOLD = 1.2;  // both must stand there this long (seconds)
+
+const wonder = { done: false, hold: 0, grownAt: -1, stoneMeshes: [], tree: null };
+
+function buildWonder() {
+  STONES.forEach((dir) => {
+    const g = new THREE.Group();
+    const stone = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.38, 0.12, 7),
+      new THREE.MeshLambertMaterial({ color: "#d9e6e3", emissive: "#6fd3c0", emissiveIntensity: 0.15, flatShading: true }));
+    stone.position.y = 0.04;
+    g.add(stone);
+    const m = new THREE.Matrix4(); placeOnSurface(m, dir, 0, 1, 0);
+    g.applyMatrix4(m);
+    scene.add(g);
+    wonder.stoneMeshes.push(stone);
+  });
+  // The tree (hidden until it grows).
+  const tree = new THREE.Group();
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.2, 1.3, 7), new THREE.MeshLambertMaterial({ color: "#8a6a4a", flatShading: true }));
+  trunk.position.y = 0.65;
+  tree.add(trunk);
+  [["#f2a7b8", 0, 1.6, 0, 0.75], ["#f3d36b", 0.45, 1.35, 0.2, 0.5], ["#f6c2cf", -0.4, 1.4, -0.15, 0.55], ["#ffe3a3", 0.05, 2.05, -0.1, 0.45]]
+    .forEach(([c, x, y, z, r]) => {
+      const leaf = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 0), new THREE.MeshLambertMaterial({ color: c, flatShading: true }));
+      leaf.position.set(x, y, z);
+      tree.add(leaf);
+    });
+  const holder = new THREE.Group();
+  holder.add(tree);
+  const m = new THREE.Matrix4(); placeOnSurface(m, TREE_AT, -0.05, 1, 0.6);
+  holder.applyMatrix4(m);
+  tree.scale.setScalar(0.001);
+  tree.visible = false;
+  scene.add(holder);
+  wonder.tree = tree;
+}
+buildWonder();
+
+function onStone(t, i) { return distOnPlanet(t.dir, STONES[i]) < STONE_REACH; }
+
+function updateWonder(dt) {
+  // Stones glow when someone stands on them.
+  const used = [0, 1].map((i) => travelers.some((t) => onStone(t, i)));
+  wonder.stoneMeshes.forEach((m, i) => {
+    const goal = wonder.done ? 0.05 : used[i] ? 0.9 : 0.15 + Math.sin(clock * 2 + i) * 0.08;
+    m.material.emissiveIntensity += (goal - m.material.emissiveIntensity) * Math.min(dt * 4, 1);
+  });
+  // Grow the tree slowly after the wonder happens.
+  if (wonder.grownAt >= 0) {
+    const t = Math.min((clock - wonder.grownAt) / 4, 1);
+    wonder.tree.scale.setScalar(Math.max(1 - Math.pow(1 - t, 3), 0.001));
+  }
+  if (wonder.done || net.mode === "guest") return; // the host decides online
+  const [a, b] = travelers;
+  const bothOn = (onStone(a, 0) && onStone(b, 1)) || (onStone(a, 1) && onStone(b, 0));
+  wonder.hold = bothOn ? wonder.hold + dt : 0;
+  if (wonder.hold > WONDER_HOLD) {
+    triggerWonder(false);
+    if (calm.onWonder) calm.onWonder();
+  } else if (used[0] !== used[1] && !wonder.toldAlone) {
+    // Someone is on one stone alone: a quiet nudge, only once.
+    wonder.aloneTime = (wonder.aloneTime || 0) + dt;
+    if (wonder.aloneTime > 3) { showPrompt("The other stone is waiting for someone.", 5); wonder.toldAlone = true; }
+  }
+}
+
+function triggerWonder(instant) {
+  if (wonder.done) return;
+  wonder.done = true;
+  wonder.tree.visible = true;
+  wonder.grownAt = instant ? clock - 4 : clock;
+  if (!instant) {
+    playChord();
+    showPrompt("Something grew because you were both here.", 6);
+  }
+}
+
+// ---------------------------------------------------------------------
+// 7c. Calling your friend, and flying to them (limited)
+// Press E (traveler 1) or Enter (traveler 2). Online: E or Enter is you.
+// A ring of light and a chime go out. If your friend is far away, they
+// get 10 seconds to answer the call and fly to you. 45 s rest after a flight.
+// ---------------------------------------------------------------------
+
+const FAR_FOR_FLIGHT = 10;   // only when this far apart (world units; the planet is ~31 around half)
+const ANSWER_TIME = 10;      // seconds to answer a call
+const FLIGHT_TIME = 1.6;     // seconds in the air
+const FLIGHT_REST = 45;      // seconds before you can fly again
+const offer = { to: -1, until: 0 }; // who may fly now, and until when
+
+const rings = [];
+const ringGeo = new THREE.RingGeometry(0.85, 1, 40);
+function addRing(t) {
+  const mesh = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({
+    color: t.color, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false }));
+  scene.add(mesh);
+  rings.push({ mesh, t, born: clock });
+}
+function updateRings() {
+  for (let i = rings.length - 1; i >= 0; i--) {
+    const r = rings[i], age = clock - r.born;
+    if (age > 2) { scene.remove(r.mesh); r.mesh.material.dispose(); rings.splice(i, 1); continue; }
+    const n = r.t.dir;
+    r.mesh.position.copy(n).multiplyScalar(surfaceRadius(n) + 0.08);
+    r.mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), n);
+    r.mesh.scale.setScalar(0.3 + age * 1.6);
+    r.mesh.material.opacity = 0.9 * (1 - age / 2);
+  }
+}
+
+// The call key: answer a call if one is waiting for you, otherwise call out.
+function callKey(i) {
+  const t = travelers[i];
+  if (offer.to === i && clock < offer.until) { startFlight(i); return; }
+  callOut(i, false);
+  if (calm.onCall) calm.onCall();
+}
+
+// Someone calls (here, or the friend online).
+function callOut(i, fromNetwork) {
+  const t = travelers[i], other = travelers[1 - i];
+  if (!fromNetwork && clock - (t.lastCall || -9) < 1) return; // no spamming
+  t.lastCall = clock;
+  addRing(t);
+  playCall(i);
+  // Can the other traveler fly here? Only if far, and only if controlled on this screen.
+  const otherHere = net.mode === "local" || travelers.indexOf(other) === net.me;
+  if (!otherHere) return;
+  const oi = 1 - i;
+  if (distOnPlanet(t.dir, other.dir) < FAR_FOR_FLIGHT) return;
+  const wait = FLIGHT_REST - (clock - (other.lastFlight || -999));
+  if (wait > 0) { showPrompt(`Your friend is calling. You can fly again in ${Math.ceil(wait)} s.`, 4); return; }
+  offer.to = oi; offer.until = clock + ANSWER_TIME;
+  const key = net.mode === "local" ? (oi === 0 ? "E" : "Enter") : (window.matchMedia("(pointer: coarse)").matches ? "Call" : "E");
+  showPrompt(net.mode === "local" ? `Traveler ${oi + 1}: press ${key} to fly to your friend.` : `Your friend is calling. Press ${key} to fly to them.`, ANSWER_TIME);
+}
+
+function startFlight(i) {
+  const t = travelers[i], to = travelers[1 - i];
+  offer.to = -1;
+  hidePrompt();
+  // Land a little beside the friend, on land.
+  let land = to.dir.clone();
+  for (let k = 0; k < 12; k++) {
+    const side = randomDir().addScaledVector(to.dir, -randomDir().dot(to.dir)).normalize();
+    const cand = to.dir.clone().applyAxisAngle(new THREE.Vector3().crossVectors(to.dir, side).normalize(), 0.9 / R).normalize();
+    if (landAt(cand).value >= 0.06) { land = cand; break; }
+  }
+  t.flight = { from: t.dir.clone(), to: land, start: clock };
+  t.lastFlight = clock;
+  playFlight();
+}
+
+function fly(t) {
+  const f = t.flight;
+  const k = Math.min((clock - f.start) / FLIGHT_TIME, 1);
+  const e = k * k * (3 - 2 * k); // smooth start and end
+  // Move along the surface (a great circle), and up in an arc.
+  const ang = f.from.angleTo(f.to);
+  if (ang > 1e-4) {
+    const axis = new THREE.Vector3().crossVectors(f.from, f.to).normalize();
+    t.dir.copy(f.from).applyAxisAngle(axis, ang * e).normalize();
+    t.face.crossVectors(axis, t.dir).normalize();
+  }
+  t.lift = Math.sin(Math.PI * k) * Math.min(3, ang * R * 0.25);
+  t.moving = false;
+  if (k >= 1) { t.flight = null; t.lift = 0; }
+}
+
+// An arrow at the screen edge that points to a traveler you can't see.
+const arrows = travelers.map((t) => {
+  const el = document.createElement("div");
+  el.className = "friend-arrow";
+  el.innerHTML = `<span class="arrow-tip"></span><span class="arrow-num">${t.name}</span>`;
+  el.style.setProperty("--c", t.color);
+  el.hidden = true;
+  document.body.appendChild(el);
+  return el;
+});
+const projV = new THREE.Vector3();
+function updateArrows() {
+  const w = window.innerWidth, h = window.innerHeight, pad = 46;
+  travelers.forEach((t, i) => {
+    const el = arrows[i];
+    // Online, only show the friend's arrow (you always know where you are).
+    if (net.mode !== "local" && i === net.me) { el.hidden = true; return; }
+    const p = t.body.position.clone().addScaledVector(t.dir, 0.5);
+    // Hidden by the planet? Check if the line from the camera hits the ground first.
+    const o = camera.position, d = p.clone().sub(o), L = d.length(); d.divideScalar(L);
+    const bb = o.dot(d), cc = o.lengthSq() - (R * 0.97) ** 2, disc = bb * bb - cc;
+    const hidden = disc > 0 && -bb - Math.sqrt(disc) > 0 && -bb - Math.sqrt(disc) < L - 0.3;
+    projV.copy(p).project(camera);
+    let x = (projV.x + 1) / 2 * w, y = (1 - projV.y) / 2 * h;
+    const onScreen = !hidden && projV.z < 1 && x > 0 && x < w && y > 0 && y < h;
+    if (onScreen) { el.hidden = true; return; }
+    if (projV.z > 1) { x = w - x; y = h - y; } // behind the camera: flip
+    const cx = w / 2, cy = h / 2, dx = x - cx, dy = y - cy;
+    const sc = Math.min((w / 2 - pad) / Math.abs(dx || 1e-6), (h / 2 - pad) / Math.abs(dy || 1e-6));
+    el.hidden = false;
+    el.style.left = cx + dx * sc + "px";
+    el.style.top = cy + dy * sc + "px";
+    el.style.setProperty("--a", Math.atan2(dy, dx) + "rad");
+    el.classList.toggle("calling", clock - (t.lastCall || -9) < 3);
+  });
+}
+
+// A short message for the call / wonder (separate from the one-time hint).
+const promptEl = document.getElementById("prompt");
+function showPrompt(text, seconds) {
+  promptEl.textContent = text;
+  promptEl.classList.add("show");
+  clearTimeout(showPrompt.t);
+  showPrompt.t = setTimeout(hidePrompt, seconds * 1000);
+}
+function hidePrompt() { promptEl.classList.remove("show"); }
 
 // ---------------------------------------------------------------------
 // 8. Camera: whole earth (far) <-> close view (near)
@@ -558,7 +788,10 @@ function startOver(fromNetwork = false) {
   if (net.mode === "host" && !fromNetwork && calm.onReset) calm.onReset();
   flowers.length = 0;
   flowerMesh.count = 0;
-  travelers.forEach((t) => { t.dir.copy(t.start); t.face.set(0, 0, 0); t.target = null; });
+  travelers.forEach((t) => { t.dir.copy(t.start); t.face.set(0, 0, 0); t.target = null; t.flight = null; t.lift = 0; t.lastFlight = -999; });
+  wonder.done = false; wonder.hold = 0; wonder.grownAt = -1; wonder.toldAlone = false; wonder.aloneTime = 0;
+  wonder.tree.visible = false; wonder.tree.scale.setScalar(0.001);
+  offer.to = -1; hidePrompt();
   lastSpawn = null;
   everGrew = false; walkNoFlower = 0; hintDone = false; hintTime = 0;
   hintEl.classList.remove("show");
@@ -608,6 +841,31 @@ function playNote(biome) {
   osc.start(now); osc.stop(now + 1.25);
 }
 
+// A call: two notes, a little different for each traveler.
+function playCall(i) {
+  if (!sound.on || !sound.ctx) return;
+  const base = i === 0 ? 392 : 466.16;
+  [0, 0.18].forEach((delay, k) => tone(base * (k ? 1.5 : 1), delay, 0.9, 0.06, "triangle"));
+}
+function playFlight() {
+  if (!sound.on || !sound.ctx) return;
+  [523.25, 659.25, 783.99, 1046.5].forEach((f, k) => tone(f, k * 0.12, 0.8, 0.045, "sine"));
+}
+function playChord() { // the wonder: a slow, warm chord
+  if (!sound.on || !sound.ctx) return;
+  [261.63, 329.63, 392, 523.25, 659.25].forEach((f, k) => tone(f, k * 0.25, 3.5, 0.05, "sine"));
+}
+function tone(freq, delay, len, vol, type) {
+  const now = sound.ctx.currentTime + delay;
+  const osc = sound.ctx.createOscillator(), g = sound.ctx.createGain();
+  osc.type = type; osc.frequency.value = freq;
+  g.gain.setValueAtTime(0.0001, now);
+  g.gain.exponentialRampToValueAtTime(vol, now + 0.03);
+  g.gain.exponentialRampToValueAtTime(0.0001, now + len);
+  osc.connect(g).connect(sound.ctx.destination);
+  osc.start(now); osc.stop(now + len + 0.05);
+}
+
 function toggleSound() {
   sound.on = !sound.on;
   soundBtn.textContent = sound.on ? "Sound on" : "Sound off";
@@ -634,6 +892,9 @@ function loop(now) {
   updateLine();
   updateRegion();
   updateHint(dt);
+  updateWonder(dt);
+  updateRings();
+  updateArrows();
   clouds.rotation.y += dt * 0.01;
   renderer.render(scene, camera);
   requestAnimationFrame(loop);
@@ -641,4 +902,5 @@ function loop(now) {
 requestAnimationFrame(loop);
 
 // For testing in the browser console.
-window.calm = { travelers, flowers, cam, sound, toggleView, net, addFlower, startOver, toast: null };
+window.calm = { travelers, flowers, cam, sound, toggleView, net, addFlower, startOver, toast: null,
+  wonder, triggerWonder, callOut, callKey, offer };

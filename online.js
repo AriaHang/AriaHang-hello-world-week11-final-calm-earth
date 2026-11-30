@@ -61,6 +61,7 @@ function onMessage(msg) {
     addSafeFlower(msg.f, false);
   } else if (msg.type === "sync" && calm.net.mode === "guest") {
     calm.startOver(true);
+    if (msg.wonder) calm.triggerWonder(true);
     (Array.isArray(msg.flowers) ? msg.flowers.slice(0, 700) : []).forEach((f) => addSafeFlower(f, true));
   } else if (msg.type === "reset") {
     calm.startOver(true);
@@ -68,6 +69,10 @@ function onMessage(msg) {
   } else if (msg.type === "reset-request" && calm.net.mode === "host") {
     calm.startOver(); // host resets and tells the guest
     toast("Your friend started over.");
+  } else if (msg.type === "call") {
+    calm.callOut(calm.net.me === 0 ? 1 : 0, true); // the friend called
+  } else if (msg.type === "wonder" && calm.net.mode === "guest") {
+    calm.triggerWonder(false);
   } else if (msg.type === "full") {
     joinStatus.textContent = "This game already has two travelers.";
     toast("This game already has two travelers.");
@@ -95,6 +100,8 @@ setInterval(() => {
 calm.onFlower = (f) => send({ type: "flower", f });
 calm.onReset = () => send({ type: "reset" });
 calm.onResetRequest = () => send({ type: "reset-request" });
+calm.onCall = () => send({ type: "call" });
+calm.onWonder = () => send({ type: "wonder" });
 
 function wire(c) {
   conn = c;
@@ -156,7 +163,7 @@ function openPanel() {
       wire(c);
       calm.net.mode = "host"; calm.net.me = 0;
       // Send everything that already grew, so the friend sees the same earth.
-      send({ type: "sync", flowers: calm.flowers.map((f) => ({ dir: f.dir.toArray(), size: f.size, color: f.color, biome: "green" })) });
+      send({ type: "sync", wonder: calm.wonder.done, flowers: calm.flowers.map((f) => ({ dir: f.dir.toArray(), size: f.size, color: f.color, biome: "green" })) });
       setWho("You are traveler 1. Your friend is traveler 2.");
       toast("Your friend joined!");
       closePanel();
@@ -208,6 +215,9 @@ if (joinId) {
 if (window.matchMedia("(pointer: coarse)").matches) {
   const stick = $("stick"), knob = $("knob");
   stick.hidden = false;
+  const callBtn = $("callBtn");
+  callBtn.hidden = false;
+  callBtn.addEventListener("click", () => calm.callKey(calm.net.mode === "local" ? 0 : calm.net.me));
   let active = null;
   const me = () => calm.travelers[calm.net.mode === "local" ? 0 : calm.net.me];
   function move(e) {
