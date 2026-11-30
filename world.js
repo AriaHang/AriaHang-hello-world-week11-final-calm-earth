@@ -582,4 +582,4 @@ function loop(now) {
 requestAnimationFrame(loop);
 
 // For testing in the browser console.
-window.calm = { travelers, flowers, cam, sound };
+window.calm = { travelers, flowers, cam, sound, toggleView };

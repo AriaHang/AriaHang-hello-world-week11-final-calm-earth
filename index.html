@@ -17,7 +17,20 @@
   <div class="corner top-right">
     <button id="viewBtn" type="button">Look closer</button>
     <button id="soundBtn" type="button" aria-pressed="true">Sound on</button>
+    <button id="joinBtn" type="button" aria-expanded="false" aria-controls="joinPanel">Play with phones</button>
   </div>
+
+  <section id="joinPanel" class="join" hidden aria-label="Play with phones">
+    <p class="join-status" id="joinStatus">Getting ready…</p>
+    <div class="qr-row">
+      <figure><div class="qr" id="qr1"></div><figcaption>Traveler 1</figcaption></figure>
+      <figure><div class="qr" id="qr2"></div><figcaption>Traveler 2</figcaption></figure>
+    </div>
+    <p class="join-small">Scan with your phone camera. Your phone becomes a joystick. The keyboard still works.</p>
+    <button id="joinClose" type="button">Close</button>
+  </section>
+
+  <p id="toast" class="toast" role="status" aria-live="polite"></p>
 
   <p id="region" class="corner bottom-left" aria-live="polite"></p>
 
@@ -35,5 +48,8 @@
 
   <script src="lib/three.min.js"></script>
   <script src="world.js"></script>
+  <script src="lib/peerjs.min.js"></script>
+  <script src="lib/qrcode.js"></script>
+  <script src="phones.js"></script>
 </body>
 </html>
