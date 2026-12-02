@@ -68,6 +68,7 @@ function onMessage(msg) {
   } else if (msg.type === "sync" && calm.net.mode === "guest") {
     calm.startOver(true);
     if (msg.wonder) calm.triggerWonder(true);
+    if (msg.time) { const off = Number(msg.time.offset), rate = Number(msg.time.rate); if (Number.isFinite(off) && Math.abs(off) < 3.2e10 && [0, 3600, 21600].includes(rate)) calm.setTime(off, rate); }
     (Array.isArray(msg.flowers) ? msg.flowers.slice(0, 700) : []).forEach((f) => addSafeFlower(f, true));
   } else if (msg.type === "reset") {
     calm.startOver(true);
@@ -82,6 +83,9 @@ function onMessage(msg) {
     calm.leaveRoom(true);
   } else if (msg.type === "rest") {
     calm.restTogether(true);
+  } else if (msg.type === "time") {
+    const off = Number(msg.offset), rate = Number(msg.rate);
+    if (Number.isFinite(off) && Math.abs(off) < 3.2e10 && [0, 3600, 21600].includes(rate)) calm.setTime(off, rate);
   } else if (msg.type === "call") {
     calm.callOut(calm.net.me === 0 ? 1 : 0, true); // the friend called
   } else if (msg.type === "wonder" && calm.net.mode === "guest") {
@@ -116,6 +120,7 @@ calm.onFlower = (f) => send({ type: "flower", f });
 calm.onReset = () => send({ type: "reset" });
 calm.onResetRequest = () => send({ type: "reset-request" });
 calm.onCall = () => send({ type: "call" });
+calm.onTime = (offset, rate) => send({ type: "time", offset, rate });
 calm.onEnter = (house) => send({ type: "enter", house });
 calm.onExit = () => send({ type: "exit" });
 calm.onRest = () => send({ type: "rest" });
@@ -181,7 +186,7 @@ function openPanel() {
       wire(c);
       calm.net.mode = "host"; calm.net.me = 0;
       // Send everything that already grew, so the friend sees the same earth.
-      send({ type: "sync", wonder: calm.wonder.done, flowers: calm.flowers.map((f) => ({ dir: f.dir.toArray(), size: f.size, color: f.color, biome: "green" })) });
+      send({ type: "sync", wonder: calm.wonder.done, time: { offset: calm.timeState.offset, rate: calm.timeState.rate }, flowers: calm.flowers.map((f) => ({ dir: f.dir.toArray(), size: f.size, color: f.color, biome: "green" })) });
       setWho("You are traveler 1. Your friend is traveler 2.");
       toast("Your friend joined!");
       closePanel();

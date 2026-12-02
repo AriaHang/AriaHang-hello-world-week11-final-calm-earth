@@ -7,6 +7,9 @@
   --chip-line: rgba(238, 243, 239, 0.18);
   color-scheme: dark;
 }
+body.bright { --text: #1f2d36; --soft: rgba(31, 45, 54, 0.78); --chip: rgba(255, 255, 255, 0.6); --chip-line: rgba(31, 45, 54, 0.22); }
+body.bright .clock { text-shadow: none; }
+body { transition: color 0.6s; }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; overflow: hidden; }
 body {
@@ -47,6 +50,11 @@ button:focus-visible { outline: 2px solid #f3d36b; outline-offset: 2px; }
   font-size: 26px; transition: opacity 0.8s;
 }
 
+.clock {
+  left: 24px; bottom: calc(108px + env(safe-area-inset-bottom, 0px));
+  white-space: pre-line; font-size: 14px; line-height: 1.5; color: var(--soft);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+}
 .hint {
   position: fixed; left: 50%; bottom: calc(110px + env(safe-area-inset-bottom, 0px));
   transform: translateX(-50%); margin: 0; z-index: 2;

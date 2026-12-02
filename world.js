@@ -390,7 +390,7 @@ function buildPlanet() {
   const nor = geo.attributes.normal, t = new THREE.Vector3();
   for (let i = 0; i < pos.count; i++) cache.get(keys[i]).n.add(t.fromBufferAttribute(nor, i));
   for (let i = 0; i < pos.count; i++) { const n = cache.get(keys[i]).n; t.copy(n).normalize(); nor.setXYZ(i, t.x, t.y, t.z); } // ...averaged
-  const ground = new THREE.Mesh(geo, paint({ vertexColors: true, brush: 0.2 }));
+  const ground = new THREE.Mesh(geo, addSeasons(paint({ vertexColors: true, brush: 0.2 }), false));
   ground.receiveShadow = true;
   scene.add(ground);
 
@@ -582,6 +582,7 @@ function buildThings() {
   const trunk = instanced(new THREE.CylinderGeometry(0.035, 0.055, 0.34, 7), "#9a7558", 3000);
   const bush = instanced(bushGeo, "#ffffff", 1600);
   const cone = instanced(pineGeo, "#ffffff", 1000);
+  addSeasons(cone.material, true); // snow on pines in winter
   const flat = instanced(acaciaGeo, "#a3ad62", 220);
   const cactus = instanced(cactusGeo, "#86ad6a", 260);
   const rock = instanced(new THREE.DodecahedronGeometry(0.18, 1), "#ffffff", 700);
@@ -695,7 +696,7 @@ function buildThings() {
   const wall = instanced(new THREE.BoxGeometry(0.32, 0.22, 0.28), "#ffffff", 400);
   const roof = instanced(roofGeo, "#ffffff", 400);
   const door = instanced(new THREE.BoxGeometry(0.07, 0.13, 0.012), "#6f9e98", 400);
-  const win = new THREE.InstancedMesh(new THREE.BoxGeometry(0.06, 0.055, 0.012), new THREE.MeshBasicMaterial({ color: "#ffe6a6" }), 800);
+  const win = new THREE.InstancedMesh(new THREE.BoxGeometry(0.06, 0.055, 0.012), addNightLight(new THREE.MeshBasicMaterial({ color: "#ffffff" }), "0.70, 0.78, 0.80", "1.0, 0.86, 0.52"), 800);
   win.count = 0; scene.add(win);
   const chim = instanced(new THREE.BoxGeometry(0.05, 0.12, 0.05), "#c99a86", 400);
   [wall, roof].forEach((mesh) => { mesh.count = 400; for (let i = 0; i < 400; i++) mesh.setColorAt(i, C("#ffffff")); mesh.count = 0; });
@@ -970,6 +971,7 @@ window.addEventListener("keydown", (e) => {
   if (e.code === "Enter") callKey(net.mode === "local" ? 1 : net.me);
   if (e.code === "KeyR") startOver();
   if (e.code === "KeyM") toggleSound();
+  timeKey(e);
 });
 window.addEventListener("keyup", (e) => held.delete(e.code));
 window.addEventListener("blur", () => held.clear()); // edge case: no "stuck" keys
@@ -1435,7 +1437,7 @@ const doors = (() => {
 })();
 
 // A warm lantern on a post by each door you can enter, so you can spot them.
-const lanternMat = new THREE.MeshBasicMaterial({ color: "#ffd27a" });
+const lanternMat = addNightLight(new THREE.MeshBasicMaterial({ color: "#ffffff" }), "0.80, 0.72, 0.55", "1.0, 0.84, 0.48");
 const potMeshes = [];
 doors.forEach((d) => {
   const g = new THREE.Group();
@@ -1695,8 +1697,180 @@ function updateDoorHint() {
     showPrompt(`A house you can visit. Stand at the door together, then press ${key}.`, 4);
   }
   toldDoor = d;
-  lanternMat.color.setHSL(0.11, 1, 0.68 + Math.sin(clock * 2) * 0.06);
+  lanternMat.color.setScalar(0.94 + Math.sin(clock * 2) * 0.06);
 }
+
+// ---------------------------------------------------------------------
+// 7e. Time: day and night, time zones and seasons, from the REAL clock.
+// The sun is where it really is now (UTC time and date), so half the earth
+// is in night, and seasons follow the real date. T = time-lapse,
+// Shift+T = next month, N = back to now. Online, both share the same time.
+// ---------------------------------------------------------------------
+
+const timeState = { offset: 0, rate: 0 };          // offset in ms from the real clock; rate = extra game-seconds per second
+const RATES = [0, 3600, 6 * 3600];                  // off, 1 hour per second, 6 hours per second
+function gameNow() { return Date.now() + timeState.offset; }
+const sunDir = new THREE.Vector3(1, 0, 0);
+const season = { winterN: 0, doy: 0, key: "" };     // winterN: 1 = deep northern winter, -1 = northern summer
+
+function updateSunAndSeason(dt) {
+  timeState.offset += timeState.rate * dt * 1000;
+  const d = new Date(gameNow());
+  const start = Date.UTC(d.getUTCFullYear(), 0, 1);
+  const doy = (d.getTime() - start) / 86400000;                       // day of the year (0..365)
+  const hours = d.getUTCHours() + d.getUTCMinutes() / 60 + d.getUTCSeconds() / 3600;
+  const decl = -23.44 * Math.cos((2 * Math.PI / 365) * (doy + 10));   // how far north the sun is
+  sunDir.copy(fromLatLon(decl, (12 - hours) * 15));                    // the point where the sun is straight up
+  season.doy = doy;
+  season.winterN = Math.cos((2 * Math.PI / 365) * (doy - 15));         // coldest mid-January in the north
+  seasonUniforms.winterN.value = season.winterN;
+  seasonUniforms.sunDir.value.copy(sunDir);
+}
+const seasonUniforms = { winterN: { value: 0 }, sunDir: { value: new THREE.Vector3(1, 0, 0) } };
+
+// Snow cover that moves with the seasons (on the ground and on pine trees),
+// and dry, faded grass in temperate winters.
+function addSeasons(mat, onTrees) {
+  const before = mat.onBeforeCompile;
+  mat.onBeforeCompile = (sh) => {
+    before(sh);
+    sh.uniforms.winterN = seasonUniforms.winterN;
+    sh.fragmentShader = "uniform float winterN;\n" + sh.fragmentShader.replace("#include <emissivemap_fragment>", `
+  {
+    vec3 up = normalize(vWP);
+    float lat = degrees(asin(clamp(up.y, -1.0, 1.0)));
+    float w = lat > 0.0 ? winterN : -winterN;                  // how wintery it is here
+    float h = length(vWP) - ${R.toFixed(1)};                      // height above the sea
+    float wobble = (bNoise(vWP * 3.0) - 0.5) * 5.0;
+    float snowLat = smoothstep(-1.5, 1.5, abs(lat) + wobble - (62.0 - 14.0 * w));
+    float hLine = 0.88 - 0.22 * max(w, 0.0);                    // only real peaks get snow
+    float snowHigh = smoothstep(hLine, hLine + 0.08, h + (bNoise(vWP * 5.0) - 0.5) * 0.12);
+    float snow = max(snowLat, snowHigh) * step(0.015, h) * ${onTrees ? "0.75" : "1.0"};
+    float temperate = smoothstep(32.0, 42.0, abs(lat)) * (1.0 - snowLat);
+    diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.02, 0.94, 0.78) + vec3(0.04, 0.03, 0.0), temperate * max(w, 0.0) * 0.55);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.96, 0.97, 0.985), snow);
+  }
+  #include <emissivemap_fragment>`);
+  };
+  const key = mat.customProgramCacheKey();
+  mat.customProgramCacheKey = () => key + "-seasons" + (onTrees ? "t" : "g");
+  return mat;
+}
+
+// Lights that turn on at night: windows, lanterns, lighthouse lamps.
+function addNightLight(mat, dayColor, nightColor) {
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.sunDir = seasonUniforms.sunDir;
+    sh.vertexShader = "varying vec3 vUp;\n" + sh.vertexShader.replace("#include <begin_vertex>",
+      "#include <begin_vertex>\n  vec4 wp = vec4(transformed, 1.0);\n  #ifdef USE_INSTANCING\n  wp = instanceMatrix * wp;\n  #endif\n  vUp = normalize((modelMatrix * wp).xyz);");
+    sh.fragmentShader = "uniform vec3 sunDir;\nvarying vec3 vUp;\n" + sh.fragmentShader.replace("#include <color_fragment>",
+      `#include <color_fragment>\n  float night = 1.0 - smoothstep(-0.12, 0.08, dot(vUp, sunDir));\n  diffuseColor.rgb = mix(vec3(${dayColor}), vec3(${nightColor}), night);`);
+  };
+  mat.customProgramCacheKey = () => "night" + dayColor;
+  return mat;
+}
+
+// The moon: lit by the sun, so it shows its real phase.
+const moon = new THREE.Mesh(new THREE.SphereGeometry(1.1, 24, 16), new THREE.MeshLambertMaterial({ color: "#f1efe6" }));
+scene.add(moon);
+function updateMoon() {
+  const days = (gameNow() - Date.UTC(2000, 0, 6, 18, 14)) / 86400000; // a known new moon
+  const phase = ((days % 29.53) + 29.53) % 29.53 / 29.53;             // 0 new, 0.5 full
+  // The moon sits opposite the sun at full moon, next to it at new moon.
+  moon.position.copy(sunDir).applyAxisAngle(Y_AXIS, Math.PI * 2 * phase).multiplyScalar(42);
+  moon.position.y += 6;
+  return phase;
+}
+
+// A warm light around the travelers at night, so you can see around you.
+const lantern = new THREE.PointLight("#ffc98a", 0, 4.5, 1.6);
+scene.add(lantern);
+const hemi = scene.children.find((c) => c.isHemisphereLight);
+const SKY = { day: ["#bfe3f2", "#e9f4f2"], dusk: ["#f0b890", "#f6d9b8"], night: ["#14223a", "#253552"], space: ["#1d3a4a", "#0f2430"] };
+const mixHex = (a, b, t) => "#" + new THREE.Color(a).lerp(new THREE.Color(b), t).getHexString();
+let lastSky = "";
+// Called from the camera code every frame.
+function updateDaylight(s) {
+  const here = cam.focus;
+  const e = here.dot(sunDir);                                  // > 0: sun is up here
+  const day = THREE.MathUtils.smoothstep(e, -0.12, 0.12);
+  const dusk = 1 - Math.min(1, Math.abs(e) / 0.18);            // near sunrise / sunset
+  // Far view: the real sun lights one half of the earth. Close view: the sun
+  // and sky follow the time where you stand.
+  sun.intensity = THREE.MathUtils.lerp(0.95, 0.85 * THREE.MathUtils.smoothstep(e, -0.04, 0.12), s);
+  hemi.intensity = THREE.MathUtils.lerp(0.2, 0.16 + 0.42 * day, s);   // far view: dim, so the night half looks like night
+  hemi.color.set(mixHex("#5d74b0", "#e8f4ff", THREE.MathUtils.lerp(0.25, day, s)));
+  hemi.position.copy(camera.position);
+  lantern.intensity = s * (1 - day) * 1.4;
+  lantern.position.copy(travelers[0].body.position).add(travelers[1].body.position).multiplyScalar(0.5).addScaledVector(here, 0.6);
+  stars.material.opacity = Math.max(0.7 * (1 - s), 0.8 * (1 - day) * s);
+  // Sky behind the planet (the page background).
+  let top = SKY.night[0], low = SKY.night[1];
+  if (day > 0) { top = mixHex(top, SKY.day[0], day); low = mixHex(low, SKY.day[1], day); }
+  if (dusk > 0) { top = mixHex(top, SKY.dusk[0], dusk * 0.7); low = mixHex(low, SKY.dusk[1], dusk * 0.8); }
+  top = mixHex(SKY.space[0], top, s); low = mixHex(SKY.space[1], low, s);
+  document.body.classList.toggle("bright", s > 0.5 && day > 0.5); // dark text on a light sky
+  const sky = `radial-gradient(ellipse at 50% 40%, ${top}, ${low} 70%)`;
+  if (sky !== lastSky) { document.body.style.background = sky; lastSky = sky; }
+}
+
+// Trees whose leaves change: fresh green in spring, red and gold in autumn,
+// bare in winter. Near the equator, they stay green.
+const AUTUMN = [C("#d98a3d"), C("#c9622f"), C("#e0b04a"), C("#b8743a")];
+const BARE = C("#b09d88");
+function updateTrees() {
+  const month = new Date(gameNow()).getUTCMonth();               // 0 = January
+  if (season.key === "m" + month) return;                       // only when the month changes
+  season.key = "m" + month;
+  const m = new THREE.Matrix4(), p = new THREE.Vector3(), q = new THREE.Quaternion(), sc = new THREE.Vector3();
+  deciduous.forEach((t, k) => {
+    if (!t.base) { bushMesh.getMatrixAt(t.i, m); t.base = m.clone(); }
+    const local = t.lat >= 0 ? month : (month + 6) % 12;          // seasons are opposite in the south
+    let col = t.col, shrink = 1;
+    if (Math.abs(t.lat) > 25) {
+      if (local === 11 || local <= 1) { col = BARE; shrink = 0.72; }          // winter: bare
+      else if (local >= 8 && local <= 10) col = AUTUMN[k % AUTUMN.length];    // autumn
+      else if (local >= 2 && local <= 4) col = t.col.clone().lerp(C("#b9dc7a"), 0.4); // spring: fresh
+    }
+    bushMesh.setColorAt(t.i, col);
+    t.base.decompose(p, q, sc);
+    bushMesh.setMatrixAt(t.i, m.compose(p, q, sc.clone().multiplyScalar(shrink)));
+  });
+  bushMesh.instanceColor.needsUpdate = true;
+  bushMesh.instanceMatrix.needsUpdate = true;
+}
+
+// The clock in the corner: real UTC time, the time where you stand
+// (one hour for every 15° of longitude), and the season there.
+const clockEl = document.getElementById("clock");
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+let clockText = "";
+function updateClock() {
+  const d = new Date(gameNow());
+  const me = travelers[net.mode === "local" ? 0 : net.me];
+  const { lat, lon } = toLatLon(me.dir);
+  const pad = (x) => String(Math.floor(x)).padStart(2, "0");
+  const utcH = d.getUTCHours() + d.getUTCMinutes() / 60;
+  const localH = ((utcH + lon / 15) % 24 + 24) % 24;
+  const local = lat >= 0 ? d.getUTCMonth() : (d.getUTCMonth() + 6) % 12;
+  const seasonName = Math.abs(lat) < 23 ? "warm all year" : ["winter", "winter", "spring", "spring", "spring", "summer", "summer", "summer", "autumn", "autumn", "autumn", "winter"][local];
+  const sunUp = me.dir.dot(sunDir) > 0 ? "day" : "night";
+  const fast = timeState.rate ? ` · time-lapse ×${timeState.rate / 3600}h` : timeState.offset > 60000 || timeState.offset < -60000 ? " · not now" : "";
+  const text = `Here: ${pad(localH)}:${pad((localH % 1) * 60)} · ${sunUp} · ${seasonName}\nUTC ${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}, ${pad(utcH)}:${pad(d.getUTCMinutes())}${fast}`;
+  if (text !== clockText) { clockEl.textContent = text; clockText = text; }
+}
+
+function timeKey(e) {
+  if (e.code === "KeyT" && e.shiftKey) timeState.offset += 30 * 86400000;                 // next month
+  else if (e.code === "KeyT") timeState.rate = RATES[(RATES.indexOf(timeState.rate) + 1) % RATES.length];
+  else if (e.code === "KeyN") { timeState.offset = 0; timeState.rate = 0; }              // back to now
+  else return;
+  season.key = "";                                                                        // re-check trees
+  if (calm.onTime) calm.onTime(timeState.offset, timeState.rate);
+  showPrompt(timeState.rate ? `Time-lapse: ${timeState.rate / 3600} hour${timeState.rate > 3600 ? "s" : ""} every second. Press T again to change, N for now.`
+    : e.code === "KeyN" ? "Back to the real time now." : e.shiftKey ? "One month later." : "Time-lapse off.", 3);
+}
+function setTime(offset, rate) { timeState.offset = offset; timeState.rate = rate; season.key = ""; }
 
 // ---------------------------------------------------------------------
 // 8. Camera: whole earth (far) <-> close view (near)
@@ -1765,19 +1939,28 @@ function updateCamera(dt) {
   cloudMat.opacity = 1 - s; // clouds fade away in the close view
   glow.material.uniforms.strength.value = 1 - s; // the air glow is for the whole-earth view only
   glow.visible = s < 0.98;
-  stars.material.opacity = 0.7 * (1 - s);
+
   // Shadows only matter in the close view: only redraw them there (saves a lot of work).
   renderer.shadowMap.autoUpdate = s > 0.5;
+  if (s <= 0.5) {
+    // Far view: one shadow map over the whole planet, refreshed now and then (cheaper).
+    const sc = sun.shadow.camera;
+    if (sc.right !== 12) { sc.left = -12; sc.right = 12; sc.top = 12; sc.bottom = -12; sc.near = 40; sc.far = 80; sc.updateProjectionMatrix(); renderer.shadowMap.needsUpdate = true; }
+    if ((cam.shadowTick = (cam.shadowTick || 0) + 1) % 30 === 0) renderer.shadowMap.needsUpdate = true;
+  }
   if (s > 0.5) {
     const g = cam.focus.clone().multiplyScalar(cam.groundR);
     sun.target.position.copy(g);
-    sun.position.copy(g).addScaledVector(cam.focus, 7).addScaledVector(cam.north, 3).addScaledVector(camRight, -4);
+    // Shadows come from the real sun direction (kept a little above the ground so they stay soft).
+    const up = sunDir.clone().addScaledVector(cam.focus, Math.max(0.35 - sunDir.dot(cam.focus), 0)).normalize();
+    sun.position.copy(g).addScaledVector(up, 8);
     const sc = sun.shadow.camera, half = 3.5 + Math.min(sep, 8) * 0.5;
     if (sc.right !== half) { sc.left = -half; sc.right = half; sc.top = half; sc.bottom = -half; sc.near = 1; sc.far = 20; sc.updateProjectionMatrix(); }
   }
   clouds.visible = s < 0.98;
 
-  if (s <= 0.5) { sun.position.copy(camera.position).add(cam.north.clone().multiplyScalar(20)).add(camRight.clone().multiplyScalar(15)); sun.target.position.set(0, 0, 0); }
+  if (s <= 0.5) { sun.position.copy(sunDir).multiplyScalar(60); sun.target.position.set(0, 0, 0); }
+  updateDaylight(s);
 }
 
 // ---------------------------------------------------------------------
@@ -1911,6 +2094,7 @@ function loop(now) {
   last = now;
   clock += dt;
   if (room.active) {             // inside a house: a different scene and camera
+    updateSunAndSeason(dt); updateClock();
     updateRoom(dt);
     updateRings();
     regionEl.textContent = "";
@@ -1919,6 +2103,10 @@ function loop(now) {
     requestAnimationFrame(loop);
     return;
   }
+  updateSunAndSeason(dt);
+  updateMoon();
+  updateTrees();
+  updateClock();
   travelers.forEach((t) => walk(t, dt));
   keepApart();
   updateCamera(dt);
@@ -1943,4 +2131,5 @@ document.getElementById("loading").classList.add("done"); // the earth is ready
 
 // For testing in the browser console.
 window.calm = { travelers, flowers, cam, sound, toggleView, net, addFlower, startOver, toast: null,
-  wonder, triggerWonder, callOut, callKey, offer, doors, room, enterRoom, leaveRoom, restTogether };
+  wonder, triggerWonder, callOut, callKey, offer, doors, room, enterRoom, leaveRoom, restTogether,
+  timeState, setTime, sunDir, season };
