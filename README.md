@@ -28,6 +28,8 @@ It is for **me and my friends** (my "community", as Bruno suggested), especially
 | Look closer / whole earth | Space or click | Space or click | Space, click or tap |
 | Call your friend (and answer a call) | E | Enter | E or Enter / Call button |
 | Go in / go out of a house (at the door) | E | Enter | E or Enter / Call button |
+| Get on / off a boat (by the boat, or near a shore) | E | Enter | E or Enter / Call button |
+| Row (in a boat) | W A S D | Arrow keys | Either set of keys / joystick |
 | Time-lapse (1 h/s, 6 h/s, off) | T | T | T |
 | Jump to next month | Shift + T | Shift + T | Shift + T |
 | Back to the real time now | N | N | N |
@@ -48,6 +50,7 @@ Also working:
 - Water that changes color with depth, with white foam that moves along every coast.
 - **Together stones** (just north of the start, in Germany): if each traveler stands on one stone at the same time, a big tree grows. One person alone can't do it.
 - **Houses you can enter:** 2–3 on each continent, with a warm lantern by the door. **The door opens only when you both stand at it.** Inside, the view changes to a third-person view at eye level. Each room fits its place (a fireplace in cold places, plants in forests, pots and rugs in dry places). **Sit on the sofa together** to rest: a picture with both your colors appears on the wall, and a flower pot appears by the door outside.
+- **Boats:** 17 small docks near real crossings (for example Gibraltar to Tangier, Brittany to New York, Busan to Kobe). **Both must be by the boat to get on**, and **rowing together is about 5 times faster** than one person alone, who only drifts. Get off at any shore; the boat stays there and the dock gets a new one.
 - **Calling:** a ring of light and a sound. An arrow at the edge of the screen shows where your friend is when you can't see them.
 - **Flying to a friend (limited):** if you are far apart, your friend can answer your call within 10 seconds and fly to you. Then they must wait 45 seconds.
 - **Online play** on two computers or a phone, plus same-screen play on one keyboard.
@@ -143,11 +146,12 @@ What the game remembers, and what the two computers send to each other. Everythi
 
 | Thing | What it holds | Who decides (online) | In the code |
 |---|---|---|---|
-| **traveler** (2) | `dir` (where on the earth), `face` (which way), `moving`, `start`, `flight` (when flying), `lastCall`, `lastFlight` | Each computer moves only its own traveler | `world.js`, `makeTraveler()`, line 758 |
+| **traveler** (2) | `dir` (where on the earth), `face` (which way), `moving`, `start`, `flight` (when flying), `lastCall`, `lastFlight`, `boat` (which boat, if any), `row` (rowing direction) | Each computer moves only its own traveler | `world.js`, `makeTraveler()`, line 758 |
 | **flower** (up to 700) | `dir`, `size`, `color`, `born` (when it grew) | The host | `world.js`, `addFlower()`, line 939 |
 | **wonder** (the stones) | `done` (has the tree grown?), `hold` (how long both stood), `grownAt` | The host | `world.js`, line 987 |
 | **door** (15 houses) | `dir`, `name` (continent), `biome` (room style), `visited`, `rested` | The host | `world.js`, line 1238 |
 | **room** (inside a house) | `active`, `door`, `pos` of each traveler, `face`, `restHold` (how long both sat) | Each moves their own; the host decides "rested" | `world.js`, line 1270 |
+| **boat** (17 at docks, more left on shores) | `dir`, `face`, `speed`, `dock` (which dock it waits at, if any) | The host moves it; the friend sends rowing | `world.js`, section 7f |
 | **offer** (flying) | `to` (who may fly), `until` (10 s to answer) | The computer of the person who answers | `world.js`, line 1083 |
 | **net** | `mode` (`local`, `host`, `guest`), `me` (0 or 1) | Each computer | `world.js`, line 799 |
 
@@ -157,7 +161,8 @@ The world itself (land, trees, houses, animals) is **not** stored. It is made th
 
 | Message | When | What is inside |
 |---|---|---|
-| `pos` | 15 times a second | my traveler: `dir`, `face`, `moving`, and my place in a room |
+| `pos` | 15 times a second | my traveler: `dir`, `face`, `moving`, my place in a room, my rowing direction; from the host also the boat (`dir`, `face`, `speed`) |
+| `board` / `unboard` | both get on / off a boat | which boat, and (getting off) where each person lands |
 | `flower` | the host grows a flower | `dir`, `size`, `color`, `biome` |
 | `sync` | a friend joins | all flowers so far, whether the tree has grown, and the time |
 | `wonder` | the tree grows | nothing else |
@@ -189,6 +194,8 @@ The table above is what would be saved: flowers, the tree, visited and rested ho
 | Nov 30 | Together stones, calling, arrow, limited flying; speed 2.0 → 1.6 | From my friend's feedback (below). Flying needs a call and an answer, and has a rest time, so it does not replace walking together. |
 | Nov 30 | Visual pass on a branch (`visual-pass`): real coastlines, more kinds of land, villages, animals, lighthouses, water, air glow | I wasn't happy with the look, and the world felt empty (my friend said the same). Done on a branch so `main` stayed safe for the demo. Real map data instead of round blobs, so the earth looks like the earth. |
 | Nov 30 | Houses you can enter (2–3 per continent); third-person eye-level view inside; the door needs both of you; rest on the sofa together | I wanted more to do and more places that feel like somewhere. The door rule keeps it a "together" action, and a shared screen can't show one person inside and one outside. The picture and the flower pot are "places remember you". |
+| Dec 1 | Smaller people (0.55 → 0.38) with the camera closer | People were as tall as houses. Smaller people make houses, trees and mountains feel bigger and a continent takes about 1.5x longer to cross, which helps "it's finished too fast". Moving the camera closer keeps people easy to see. |
+| Dec 1 | Boats from fixed docks; rowing together is fast | Some continents could not be reached on foot, and swimming felt strange. I compared: docks (easy to find, real crossings), finding oars first (feels like a task, against my "no tasks" idea), or a boat at any shore (makes the sea meaningless). Docks won. Rowing uses the same rule as the flowers: together is better. |
 | Dec 1 | Real terrain (ridges, rivers, lakes), 12 kinds of land, and day/night, time zones and seasons from the real clock | I want the earth to feel real, but not copied exactly: only the parts people recognize. Real time fits my idea best: when it is night where my friend is, it is night on our earth too. T lets me fast-forward for a demo. |
 | Nov 30 | Painted style "between" NAIAD and soft 3D: color steps, brush and paper grain, soft shadows, smooth ground, coast foam, new colors from my references; rounder travelers with eyes and scarves; fluffy sheep, deer, ducks, koi, lily pads, grass | I liked the painted feel of my references, not a "3D model" look, and the house colors were too strong. A painted look also leads back to my strength: hand-drawn textures next. |
 | Nov 30 | Middle scale: travelers at 55%, camera at about 50°; people now have arms, legs and a backpack; houses have a two-sided roof, door, windows and chimney; gentle coasts instead of cliffs | The 35% version was too small and too top-down; the first version too big and too flat. I asked for the middle. |
@@ -223,7 +230,7 @@ The table above is what would be saved: flowers, the tree, visited and rested ho
 
 - **Normal case:** two players walk close together → flowers grow and stay. ✔
 - **Found in my own test (Nov 30):** I could not find the together stones. A house and a tree were placed right on top of them. Fixed (see version log).
-- **Edge cases handled:** only one player at a door → "The door opens when you are both here."; only one player walks → nothing grows; players walk into each other → they are gently pushed apart; a window loses focus while a key is down → keys are cleared; someone is on one stone alone → one quiet hint; a friend's Wi-Fi drops → after 6 s, "Your friend left", and traveler 2 goes back to the arrow keys; a third person opens the link → "This game already has two travelers".
+- **Edge cases handled:** only one player by a boat → "The boat needs both of you."; E in the open sea → "Row to a shore, then press E to get off."; rowing into land → the boat stops; nobody can fly to a friend in a boat (they would land in the sea); only one player at a door → "The door opens when you are both here."; only one player walks → nothing grows; players walk into each other → they are gently pushed apart; a window loses focus while a key is down → keys are cleared; someone is on one stone alone → one quiet hint; a friend's Wi-Fi drops → after 6 s, "Your friend left", and traveler 2 goes back to the arrow keys; a third person opens the link → "This game already has two travelers".
 
 ### Still to check
 
@@ -263,6 +270,8 @@ Some commit titles were left as the default "Add files via upload" by mistake. G
 | (next) | real-earth | Real terrain: mountain ridges, big rivers, real-shaped lakes, ice domes | See decisions table (Dec 1) |
 | (next) | real-earth | 12 kinds of land, placed roughly like the real earth | See decisions table (Dec 1) |
 | (next) | real-earth | Day and night, time zones and seasons from the real clock; T, Shift+T, N | See decisions table (Dec 1) |
+| (next) | real-earth | Smaller people, camera closer, deer and flowers rescaled | See decisions table (Dec 1) |
+| (next) | real-earth | Docks and boats, rowing together | See decisions table (Dec 1) |
 | (next) | real-earth | Fixes found while testing: home village moved west of the start (the Alps covered it), smaller door area (E near a house still calls), key help no longer blocks buttons, friend asks for the sync when connected | Found by automated checks |
 
 (Earlier commits on `main` are the November 23 proposal.)
