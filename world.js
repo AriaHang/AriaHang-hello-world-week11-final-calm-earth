@@ -133,25 +133,123 @@ function coastDistance(lat, lon) { // smooth (bilinear) lookup, wraps around the
   return top * (1 - fy) + bot * fy;
 }
 
-// Places with a strong look: [lat, lon, radius in degrees, strength].
-const MOUNTAINS = [
-  [32, 86, 11, 1], [36, 76, 5, 0.9], [46, 10, 2.6, 0.75], [42.5, 44, 2.8, 0.6], [31.5, -6, 3, 0.5],
-  [10, 39, 4, 0.55], [61, 60, 3.5, 0.35], [64, 14, 4, 0.45], [-26, 148, 3.5, 0.35], [43, 1, 1.6, 0.45],
-  [48, -116, 6, 0.75], [40, -108, 6, 0.7], [56, -126, 6, 0.6], [62, -145, 5, 0.6], [22, -103, 4, 0.5],
-  [-4, -78, 4, 0.75], [-16, -70, 5, 0.9], [-28, -69, 4, 0.8], [-40, -71, 3.5, 0.6], [-49, -73, 3, 0.5],
-  [-44, 170, 2.5, 0.5], [36, 138, 2, 0.45], [44, 82, 4, 0.55], [38, 70, 4, 0.7],
+// Places with a strong look. Shapes follow the real earth roughly (drawn by
+// hand from a world map), a bit exaggerated so you can see them up close.
+
+// Mountain ranges as ridge lines: [strength, width in degrees, [[lat, lon], ...]]
+const RIDGES = [
+  [1.0, 2.6, [[35.5, 73.5], [34, 76], [32, 78.5], [30.5, 81], [28.8, 84], [28, 86.9], [27.8, 89], [27.5, 92], [28.3, 95.5]]], // Himalaya
+  [0.85, 2.2, [[36, 70], [35.8, 74], [35.5, 77.5]]],                                    // Karakoram, Hindu Kush
+  [0.5, 6.0, [[33, 81], [33.5, 86], [33, 91], [32.5, 96], [35, 88]]],                    // Tibetan plateau (high, flat)
+  [0.75, 2.0, [[42, 72], [42.5, 78], [43, 83], [43.5, 88]]],                            // Tian Shan
+  [0.6, 1.8, [[36, 78], [35.8, 84], [35.5, 90], [35.3, 96]]],                           // Kunlun
+  [0.5, 2.0, [[49.5, 86], [48, 90], [46, 95]]],                                          // Altai
+  [0.95, 2.2, [[10, -72], [5, -75], [0, -78], [-5, -79], [-10, -77], [-15, -72], [-20, -68], [-25, -68.5], [-30, -70], [-35, -70.3], [-40, -71.5], [-45, -72], [-50, -73.5], [-54, -71]]], // Andes
+  [0.8, 3.0, [[60, -133], [55, -124], [51, -117], [47, -113], [44, -110], [40, -106], [36, -106], [32, -108]]], // Rockies
+  [0.55, 1.5, [[48, -121.5], [44, -122], [40, -121.5], [37, -119], [35.5, -118]]],       // Cascades, Sierra Nevada
+  [0.5, 2.0, [[28, -107], [24, -105], [20, -103], [18, -98]]],                          // Sierra Madre
+  [0.6, 2.5, [[61, -152], [62.5, -147], [61.5, -141]]],                                 // Alaska Range
+  [0.35, 1.8, [[34, -84.5], [36, -82], [38, -80], [40, -78], [42, -75], [44, -72], [46, -69]]], // Appalachians
+  [0.75, 1.4, [[44, 7], [45.8, 7], [46.5, 8.5], [46.7, 10.5], [47, 12.5], [47.4, 14.5]]], // Alps
+  [0.55, 1.0, [[42.8, -1.5], [42.6, 0.5], [42.5, 2.5]]],                                // Pyrenees
+  [0.4, 1.3, [[48.7, 18.5], [49.3, 21], [48.5, 24], [46.5, 25.5], [45.5, 24], [45, 22]]], // Carpathians
+  [0.7, 1.2, [[43.5, 40], [43, 43], [42.3, 46], [41.5, 48.5]]],                         // Caucasus
+  [0.4, 1.6, [[68, 66], [64, 59.5], [60, 59], [56, 59], [52, 58.5]]],                   // Urals
+  [0.45, 2.0, [[69, 19], [66, 15], [63, 11], [61, 8.5], [59.5, 6.5]]],                  // Scandinavian mountains
+  [0.55, 1.6, [[31, -8], [32, -5], [33.5, -2], [35, 2], [36, 6]]],                      // Atlas
+  [0.6, 3.5, [[13, 38], [10, 38.5], [8, 39]]],                                          // Ethiopian highlands
+  [0.6, 1.4, [[3, 36.5], [0, 37], [-3, 37.3]]],                                          // East African mountains (Kilimanjaro)
+  [0.55, 1.8, [[37, 45], [34, 47], [31, 50], [28, 53], [27, 56]]],                      // Zagros
+  [0.45, 1.6, [[-15, 145], [-20, 147], [-25, 150], [-30, 152], [-35, 149], [-37.5, 146]]], // Great Dividing Range
+  [0.6, 1.0, [[-41.5, 172.5], [-43.5, 170.5], [-45, 168.5]]],                           // Southern Alps (New Zealand)
+  [0.5, 1.0, [[36, 137.5], [38, 140], [40, 140.5]]],                                    // Japan
 ];
+
+// Big rivers: [[lat, lon], ...] from the mouth to the source.
+const RIVERS = [
+  ["Nile", [[31.4, 31.1], [30, 31.2], [27, 31], [24, 32.9], [21, 30.5], [18.5, 31.8], [15.6, 32.5], [12, 32.7], [9.5, 30.5], [5, 31.6], [2.2, 31.4], [0.3, 33]]],
+  ["Amazon", [[-0.5, -50], [-1.5, -54], [-2.5, -56], [-3.2, -60], [-3.5, -63], [-3.3, -66], [-4, -69], [-4.5, -73], [-6, -75.5]]],
+  ["Mississippi", [[29.2, -89.3], [30.5, -91.2], [32.3, -91], [35, -90], [37, -89.2], [38.6, -90.2], [41.5, -91], [44, -92], [47, -95]]],
+  ["Missouri", [[38.6, -90.2], [39.1, -94.6], [41.3, -96], [43, -98.5], [46.8, -100.8], [47.8, -104], [47, -110]]],
+  ["Yangtze", [[31.4, 121.8], [31.8, 119], [30.5, 117], [30.3, 114.3], [29.5, 112.5], [30.3, 111], [29.6, 106.5], [28.8, 104.6], [27, 102], [29, 99], [32.5, 97], [34, 93]]],
+  ["Yellow River", [[37.7, 119], [36.7, 116.8], [34.9, 113.6], [34.6, 110.3], [37, 110.4], [40.3, 110], [40.8, 107], [38.5, 106.3], [36, 103.8], [34.5, 101.5]]],
+  ["Danube", [[45.2, 29.7], [44.2, 28], [43.7, 24.6], [44.8, 20.5], [45.3, 19], [47.5, 19.05], [48.1, 17.1], [48.2, 16.4], [48.3, 14.3], [48.6, 12], [48.2, 9.5], [48, 8.2]]],
+  ["Rhine", [[51.9, 4.5], [51.8, 6], [50.4, 7.6], [49, 8.3], [47.6, 7.6]]],
+  ["Volga", [[46, 48], [48.7, 44.5], [51.5, 46], [53.2, 50.1], [55.8, 49.1], [56.3, 44], [57.6, 39.9], [57, 35]]],
+  ["Ganges", [[22.2, 88.3], [24.5, 87.9], [25.6, 85.1], [25.4, 82.9], [26.4, 80.3], [27.2, 78], [29.9, 78.2], [30.9, 78.7]]],
+  ["Indus", [[24, 67.5], [25.4, 68.4], [27.7, 68.8], [30, 71], [33, 71.5], [35.5, 74.5], [34.5, 77]]],
+  ["Mekong", [[10, 106.5], [11.5, 105], [14, 105.8], [16, 105.5], [18, 102.5], [20.2, 100.4], [22, 101], [26, 99], [30, 98]]],
+  ["Congo", [[-6, 12.3], [-4.3, 15.3], [-2, 16.5], [0, 18], [1.5, 20.5], [1.8, 23.5], [0.5, 25.2], [-2.5, 25.8], [-5, 26.8]]],
+  ["Niger", [[5.3, 6.2], [7.8, 6.7], [9.5, 4.5], [12.5, 3.3], [16.3, -0.1], [16.7, -3], [14.5, -4.5], [12.6, -8], [10.5, -10]]],
+  ["Yenisei", [[71.5, 83.5], [66, 87], [61, 90], [58, 92.5], [56, 92.8]]],
+  ["Murray", [[-35.5, 139.3], [-34.2, 140.7], [-34.6, 143.5], [-35.9, 144.5], [-36.1, 147]]],
+];
+
+// Big lakes, each made of a few round pieces: [lat, lon, radius in degrees].
+const LAKES = [
+  [47.6, -88.5, 1.3], [47.4, -86.2, 1.0],                   // Superior
+  [44, -87, 0.8], [42.6, -87.2, 0.6], [45.3, -86.6, 0.6],   // Michigan
+  [44.8, -82.3, 1.0], [45.6, -81, 0.6],                     // Huron
+  [42.2, -81.2, 0.5], [41.9, -82.6, 0.4],                   // Erie
+  [43.6, -77.8, 0.5],                                       // Ontario
+  [51.9, 104.8, 0.35], [52.8, 106.6, 0.45], [53.8, 108.2, 0.45], [55.2, 109.4, 0.35], // Baikal
+  [-1, 33, 1.3], [-0.6, 32.3, 0.7],                         // Victoria
+  [-4.5, 29.5, 0.35], [-6.5, 30, 0.35], [-8, 30.8, 0.3],    // Tanganyika
+  [-11, 34.4, 0.35], [-13, 34.6, 0.3],                      // Malawi
+  [61, 31.5, 0.6],                                           // Ladoga
+  [-15.8, -69.4, 0.4],                                       // Titicaca
+  [66, -121, 1.0], [61.6, -114, 0.8], [52.5, -97.8, 0.6],    // Great Bear, Great Slave, Winnipeg
+];
+
 const DESERTS = [
   [23, 10, 13], [21, 28, 9], [23, 47, 8], [-25, 131, 10], [42, 104, 7], [-23, 21, 5],
   [-23, -69, 3], [33, -112, 5], [27, 71, 4], [39, 83, 5], [31, 57, 5],
 ];
-const LAKES = [[42, 51, 3.2], [45, -85, 2.4], [53, 108, 1.8], [-1, 33, 1.6], [46, 61, 1.2]];
 const PLACE_V = (list) => list.map(([lat, lon, r, s]) => ({ dir: fromLatLon(lat, lon), r: THREE.MathUtils.degToRad(r), s: s === undefined ? 1 : s }));
-const MOUNT_V = PLACE_V(MOUNTAINS), DESERT_V = PLACE_V(DESERTS), LAKE_V = PLACE_V(LAKES);
+const DESERT_V = PLACE_V(DESERTS), LAKE_V = PLACE_V(LAKES);
 function strengthAt(n, list) {
   let best = 0;
   for (const p of list) { const k = 1 - n.angleTo(p.dir) / p.r; if (k > 0) best = Math.max(best, k * p.s); }
   return best;
+}
+
+// Mountains and rivers are drawn once into small maps (0.25° cells), so
+// looking them up later is fast.
+const GRID = { w: 1440, h: 720, step: 0.25 };
+const MOUNT_MAP = new Float32Array(GRID.w * GRID.h);
+const RIVER_MAP = new Float32Array(GRID.w * GRID.h).fill(2); // distance to a river, in degrees (2 = far)
+function stampLine(points, radius, write) {
+  // walk along the line in small steps and touch every cell within radius
+  for (let s = 0; s < points.length - 1; s++) {
+    const [la0, lo0] = points[s], [la1, lo1] = points[s + 1];
+    const len = Math.hypot(la1 - la0, (lo1 - lo0) * Math.cos(THREE.MathUtils.degToRad((la0 + la1) / 2)));
+    const steps = Math.max(1, Math.ceil(len / 0.15));
+    for (let k = 0; k <= steps; k++) {
+      const t = k / steps, la = la0 + (la1 - la0) * t, lo = lo0 + (lo1 - lo0) * t;
+      const cosL = Math.max(Math.cos(THREE.MathUtils.degToRad(la)), 0.2);
+      const rx = Math.ceil(radius / cosL / GRID.step), ry = Math.ceil(radius / GRID.step);
+      const cx = Math.floor((lo + 180) / GRID.step), cy = Math.floor((90 - la) / GRID.step);
+      for (let dy = -ry; dy <= ry; dy++) {
+        const y = cy + dy; if (y < 0 || y >= GRID.h) continue;
+        for (let dx = -rx; dx <= rx; dx++) {
+          const x = ((cx + dx) % GRID.w + GRID.w) % GRID.w;
+          const d = Math.hypot(dy * GRID.step, dx * GRID.step * cosL);
+          if (d <= radius) write(y * GRID.w + x, d);
+        }
+      }
+    }
+  }
+}
+RIDGES.forEach(([str, width, pts]) => stampLine(pts, width, (i, d) => {
+  const k = 1 - d / width, v = str * k * k * (3 - 2 * k); // smooth falloff
+  if (v > MOUNT_MAP[i]) MOUNT_MAP[i] = v;
+}));
+RIVERS.forEach(([, pts]) => stampLine(pts, 1.6, (i, d) => { if (d < RIVER_MAP[i]) RIVER_MAP[i] = d; }));
+function gridAt(map, lat, lon) { // smooth lookup
+  const x = (lon + 180) / GRID.step - 0.5, y = THREE.MathUtils.clamp((90 - lat) / GRID.step - 0.5, 0, GRID.h - 1.001);
+  const x0 = Math.floor(x), y0 = Math.floor(y), fx = x - x0, fy = y - y0;
+  const at = (xx, yy) => map[yy * GRID.w + ((xx % GRID.w) + GRID.w) % GRID.w];
+  return (at(x0, y0) * (1 - fx) + at(x0 + 1, y0) * fx) * (1 - fy) + (at(x0, y0 + 1) * (1 - fx) + at(x0 + 1, y0 + 1) * fx) * fy;
 }
 
 // Small 3D value noise, so coasts, hills and colors are not too perfect.
@@ -195,7 +293,9 @@ function landAt(n) {
   if (lake > 0) coast = Math.min(coast, -lake * 3 + 0.2);         // a few big lakes
   const land = coast > 0;
   const value = coast / 6;                                         // 0 at the coast, 1 = far inland
-  const mount = land ? Math.min(1, strengthAt(n, MOUNT_V) * (0.75 + fbm(n, 14) * 0.5)) : 0;
+  const ridge = gridAt(MOUNT_MAP, lat, lon);
+  const mount = land ? Math.min(1, ridge * (0.7 + fbm(n, 16) * 0.6)) : 0; // noise makes single peaks
+  const river = land ? gridAt(RIVER_MAP, lat, lon) : 2;                     // degrees to the nearest big river
   const alat = Math.abs(lat);
   let biome;
   const dry = strengthAt(n, DESERT_V) + (fbm(n, 5) - 0.5) * 0.5;
@@ -206,7 +306,7 @@ function landAt(n) {
   else if (alat < 22) biome = "savanna";
   else if (alat > 52) biome = "taiga";
   else biome = fbm(n, 6) > 0.5 ? "forest" : "meadow";
-  return { land, value, coast, mount, biome, name: continentName(lat, lon) };
+  return { land, value, coast, mount, river, biome, name: continentName(lat, lon), lat, lon };
 }
 
 function surfaceRadius(n) { // how far the ground is from the center
@@ -215,7 +315,8 @@ function surfaceRadius(n) { // how far the ground is from the center
   // Land rises slowly from the beach, so coasts are gentle slopes, not cliffs.
   const rise = THREE.MathUtils.smoothstep(info.coast, 0, 2.2);
   const hills = Math.max((fbm(n, 11) - 0.4) * 0.12, 0) * rise;
-  return R + 0.03 + rise * 0.15 + Math.min(info.value, 1) * 0.08 + hills + info.mount * 1.25;
+  const ice = info.biome === "snow" && (info.lat < -62 || info.lat > 64) ? THREE.MathUtils.smoothstep(info.coast, 0.5, 10) * 0.45 : 0; // ice domes
+  return R + 0.03 + rise * 0.15 + Math.min(info.value, 1) * 0.08 + hills + info.mount * 1.1 + ice;
 }
 
 // ---------------------------------------------------------------------
@@ -277,14 +378,14 @@ function buildPlanet() {
   scene.add(ground);
 
   // Water: color by depth, white foam along the coast, gentle movement.
-  const wgeo = new THREE.IcosahedronGeometry(R, 40);
+  const wgeo = new THREE.IcosahedronGeometry(R, 56);
   const wpos = wgeo.attributes.position, coastAttr = new Float32Array(wpos.count);
   const wc = new Map();
   for (let i = 0; i < wpos.count; i++) {
     v.fromBufferAttribute(wpos, i).normalize();
     const key = Math.round(v.x * 1e5) + "," + Math.round(v.y * 1e5) + "," + Math.round(v.z * 1e5);
     let c = wc.get(key);
-    if (c === undefined) { const ll = toLatLon(v); c = coastDistance(ll.lat, ll.lon); wc.set(key, c); }
+    if (c === undefined) { c = landAt(v).coast; wc.set(key, c); }
     coastAttr[i] = c;
   }
   wgeo.setAttribute("coast", new THREE.BufferAttribute(coastAttr, 1));
@@ -324,6 +425,55 @@ function buildPlanet() {
 const waterTime = { value: 0 };
 let glow = null;
 buildPlanet();
+
+// Rivers: a ribbon of water lying on the ground, wider near the sea.
+// The ground mesh is too coarse to carve rivers, so they are drawn on top.
+const riverMat = new THREE.MeshBasicMaterial({ color: "#7fc7d4", transparent: true, opacity: 0.95, side: THREE.DoubleSide, depthWrite: false,
+  polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+riverMat.onBeforeCompile = (sh) => { // light streaks that move downstream
+  sh.uniforms.time = waterTime;
+  sh.vertexShader = "attribute float along;\nvarying float vAlong;\nvarying float vSide;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n  vAlong = along; vSide = uv.y;");
+  sh.fragmentShader = "uniform float time;\nvarying float vAlong;\nvarying float vSide;\n" + sh.fragmentShader.replace("#include <color_fragment>",
+    "#include <color_fragment>\n  float edge = 1.0 - abs(vSide * 2.0 - 1.0);\n  float streak = smoothstep(0.85, 1.0, sin(vAlong * 40.0 + time * 2.0) * 0.5 + 0.5) * edge;\n  diffuseColor.rgb = mix(vec3(0.42, 0.70, 0.78), vec3(0.62, 0.86, 0.88), edge * 0.5) + streak * 0.12;\n  diffuseColor.a *= smoothstep(0.0, 0.25, edge);");
+};
+riverMat.customProgramCacheKey = () => "river";
+const riverLines = []; // dense points along each river, for sounds and the map
+RIVERS.forEach(([name, pts]) => {
+  const dense = [];
+  for (let s = 0; s < pts.length - 1; s++) {
+    const a = fromLatLon(pts[s][0], pts[s][1]), b = fromLatLon(pts[s + 1][0], pts[s + 1][1]);
+    const steps = Math.max(2, Math.ceil(a.angleTo(b) / THREE.MathUtils.degToRad(0.12)));
+    for (let k = 0; k < steps; k++) dense.push(a.clone().lerp(b, k / steps).normalize());
+  }
+  dense.push(fromLatLon(...pts[pts.length - 1]));
+  riverLines.push({ name, dense });
+  const pos = [], uv = [], along = [], idx = [];
+  dense.forEach((n, i) => {
+    const next = dense[Math.min(i + 1, dense.length - 1)], prev = dense[Math.max(i - 1, 0)];
+    const dir = next.clone().sub(prev).normalize();
+    const side = new THREE.Vector3().crossVectors(n, dir).normalize();
+    const t = i / (dense.length - 1);
+    const width = THREE.MathUtils.lerp(0.075, 0.025, t);       // wide at the mouth, thin at the source
+    const r = Math.max(surfaceRadius(n), R) + 0.012;
+    [-1, 1].forEach((sgn, j) => {
+      const p = n.clone().multiplyScalar(r).addScaledVector(side, sgn * width);
+      pos.push(p.x, p.y, p.z); uv.push(t, j); along.push(i * 0.12);
+    });
+    if (i > 0) { const k = i * 2; idx.push(k - 2, k - 1, k, k - 1, k + 1, k); }
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  g.setAttribute("along", new THREE.Float32BufferAttribute(along, 1));
+  g.setIndex(idx);
+  const mesh = new THREE.Mesh(g, riverMat);
+  mesh.renderOrder = 2;
+  scene.add(mesh);
+});
+function nearRiver(n, within = 0.35) { // is this spot near a river? (world units)
+  for (const r of riverLines) for (let i = 0; i < r.dense.length; i += 3) if (r.dense[i].angleTo(n) * R < within) return r.name;
+  return null;
+}
 
 // Stars far away (seen in the whole-earth view).
 const stars = (() => {
