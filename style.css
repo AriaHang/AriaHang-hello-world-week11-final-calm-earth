@@ -92,6 +92,7 @@ button:focus-visible { outline: 2px solid #f3d36b; outline-offset: 2px; }
   bottom: calc(18px + env(safe-area-inset-bottom, 0px));
   display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 18px;
   font-size: 13px; color: var(--soft); width: max-content; max-width: calc(100% - 32px);
+  pointer-events: none; /* only help text: never block buttons under it */
 }
 kbd {
   font-family: inherit; font-size: 12px; color: var(--text);

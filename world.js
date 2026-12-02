@@ -537,7 +537,7 @@ function placeOnSurface(matrix, n, lift, scale, yaw) {
 
 // A clearing kept free (no houses, trees or rocks) around the together stones,
 // so they are easy to see. (Bug fix: a house once stood right on top of them.)
-const CLEARING = { dir: fromLatLon(51.6, 12), r: 0.75 };
+const CLEARING = { dir: fromLatLon(51.3, 12), r: 0.45 };
 function inClearing(n) { return n.angleTo(CLEARING.dir) * R < CLEARING.r; }
 
 // Find a random spot that passes a test (seeded), outside the clearing.
@@ -707,13 +707,13 @@ function buildThings() {
   // Villages per continent (so every continent has some), plus one near the start.
   const QUOTA = [["Europe", 6], ["Asia", 10], ["Africa", 7], ["North America", 7], ["South America", 6], ["Oceania", 4]];
   const homeLike = (info) => info.land && ["meadow", "forest", "savanna", "taiga", "jungle", "grassland", "mediterranean"].includes(info.biome) && info.coast > 0.8 && info.mount < 0.3;
-  const wanted = [{ near: fromLatLon(46.9, 11.2) }]; // the home village: just south of the start (the stones are just north)
+  const wanted = [{ near: fromLatLon(48.8, 8.3) }]; // the home village: just west of the start (the stones are north, the Alps south)
   QUOTA.forEach(([name, k]) => { for (let i = 0; i < k; i++) wanted.push({ name }); });
   for (const w of wanted) {
     let spot = null;
     if (w.near) { // the home village: a spot close to where the travelers start
       for (let t = 0; t < 400 && !spot; t++) {
-        const n = w.near.clone().applyAxisAngle(randomDir(worldRandom), worldRandom() * 0.06).normalize();
+        const n = w.near.clone().applyAxisAngle(randomDir(worldRandom), worldRandom() * 0.02).normalize();
         const info = landAt(n);
         if (homeLike(info) && !inClearing(n)) spot = { n, info };
       }
@@ -1416,7 +1416,7 @@ function hidePrompt() { promptEl.classList.remove("show"); }
 // (a picture inside, a flower pot by the door outside).
 // ---------------------------------------------------------------------
 
-const DOOR_REACH = 0.42;          // how close to the door counts as "at the door"
+const DOOR_REACH = 0.25;          // how close to the door counts as "at the door" (small, so E near a house still calls)
 const ENTER_COUNT = { "Europe": 3, "Asia": 3, "Africa": 3, "North America": 3, "South America": 2, "Oceania": 2 };
 
 const doors = (() => {

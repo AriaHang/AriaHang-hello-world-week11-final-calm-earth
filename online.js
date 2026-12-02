@@ -73,6 +73,8 @@ function onMessage(msg) {
   } else if (msg.type === "reset") {
     calm.startOver(true);
     toast("Your friend started over.");
+  } else if (msg.type === "hello" && calm.net.mode === "host") {
+    sendSync();
   } else if (msg.type === "reset-request" && calm.net.mode === "host") {
     calm.startOver(); // host resets and tells the guest
     toast("Your friend started over.");
@@ -154,6 +156,12 @@ function lost() {
                  : "Your friend left. Traveler 2 is back on the arrow keys.");
 }
 
+// Everything a friend needs to see the same earth: flowers, the tree, the time.
+function sendSync() {
+  send({ type: "sync", wonder: calm.wonder.done, time: { offset: calm.timeState.offset, rate: calm.timeState.rate },
+    flowers: calm.flowers.map((f) => ({ dir: f.dir.toArray(), size: f.size, color: f.color, biome: "meadow" })) });
+}
+
 // ---------- host: invite a friend ----------
 
 function inviteUrl(id) {
@@ -186,7 +194,7 @@ function openPanel() {
       wire(c);
       calm.net.mode = "host"; calm.net.me = 0;
       // Send everything that already grew, so the friend sees the same earth.
-      send({ type: "sync", wonder: calm.wonder.done, time: { offset: calm.timeState.offset, rate: calm.timeState.rate }, flowers: calm.flowers.map((f) => ({ dir: f.dir.toArray(), size: f.size, color: f.color, biome: "green" })) });
+      sendSync();
       setWho("You are traveler 1. Your friend is traveler 2.");
       toast("Your friend joined!");
       closePanel();
@@ -223,7 +231,11 @@ if (joinId) {
     peer = new Peer();
     peer.on("open", () => {
       const c = peer.connect(joinId, { reliable: true });
-      c.on("open", () => { wire(c); setWho("You are traveler 2. Your friend is traveler 1."); toast("You joined your friend!"); });
+      c.on("open", () => {
+        wire(c);
+        send({ type: "hello" }); // ask the host for the flowers, tree and time (in case the first sync was missed)
+        setWho("You are traveler 2. Your friend is traveler 1."); toast("You joined your friend!");
+      });
     });
     peer.on("error", (err) => {
       setWho(err.type === "peer-unavailable"
