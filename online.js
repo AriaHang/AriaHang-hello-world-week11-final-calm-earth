@@ -96,7 +96,7 @@ function addSafeFlower(f, instant) {
   const d = vec3(f.dir); if (!d) return;
   const size = Math.min(Math.max(Number(f.size) || 1, 0.5), 1.6);
   const color = COLOR.test(f.color) ? f.color : "#ffffff";
-  const biome = ["meadow", "forest", "taiga", "jungle", "savanna", "desert", "snow", "mountain"].includes(f.biome) ? f.biome : "meadow";
+  const biome = ["meadow", "forest", "taiga", "jungle", "savanna", "desert", "snow", "mountain", "tundra", "grassland", "mediterranean", "wetland"].includes(f.biome) ? f.biome : "meadow";
   calm.addFlower({ dir: d, size, color, biome }, instant);
 }
 

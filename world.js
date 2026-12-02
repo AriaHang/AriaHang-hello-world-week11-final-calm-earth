@@ -205,8 +205,13 @@ const DESERTS = [
   [23, 10, 13], [21, 28, 9], [23, 47, 8], [-25, 131, 10], [42, 104, 7], [-23, 21, 5],
   [-23, -69, 3], [33, -112, 5], [27, 71, 4], [39, 83, 5], [31, 57, 5],
 ];
+// Other kinds of land, roughly where they really are: [lat, lon, radius].
+const STEPPES = [[48, 65, 9], [47, 103, 5], [42, -101, 7], [50, -105, 4], [-34, -62, 5], [48, 33, 5], [-45, -68, 4], [-30, 26, 3]];
+const MEDITERRANEAN = [[38, -5, 3], [42, 13, 3], [39, 22, 3], [36.5, 34, 2.5], [35, 9, 2], [36, -120, 3], [-33, -71, 2], [-33.8, 19, 2], [-32, 116.5, 2.5], [-35, 138.5, 2]];
+const WETLANDS = [[7.5, 30.5, 2], [-17.5, -57, 3], [-19.3, 22.8, 1.5], [26, -80.8, 1], [61, 73, 5], [31, 47, 1], [22, 89.5, 1.2], [29.5, -90, 1], [45.2, 29.5, 0.7], [-3, -60, 2]];
 const PLACE_V = (list) => list.map(([lat, lon, r, s]) => ({ dir: fromLatLon(lat, lon), r: THREE.MathUtils.degToRad(r), s: s === undefined ? 1 : s }));
 const DESERT_V = PLACE_V(DESERTS), LAKE_V = PLACE_V(LAKES);
+const STEPPE_V = PLACE_V(STEPPES), MED_V = PLACE_V(MEDITERRANEAN), WET_V = PLACE_V(WETLANDS);
 function strengthAt(n, list) {
   let best = 0;
   for (const p of list) { const k = 1 - n.angleTo(p.dir) / p.r; if (k > 0) best = Math.max(best, k * p.s); }
@@ -285,7 +290,6 @@ function continentName(lat, lon) {
 }
 
 // Everything about the land at direction n (a unit vector from the center).
-// biome: snow, taiga, forest, meadow, jungle, savanna, desert, mountain
 function landAt(n) {
   const { lat, lon } = toLatLon(n);
   let coast = coastDistance(lat, lon) + (fbm(n, 9) - 0.5) * 0.9; // degrees from the coast
@@ -297,15 +301,26 @@ function landAt(n) {
   const mount = land ? Math.min(1, ridge * (0.7 + fbm(n, 16) * 0.6)) : 0; // noise makes single peaks
   const river = land ? gridAt(RIVER_MAP, lat, lon) : 2;                     // degrees to the nearest big river
   const alat = Math.abs(lat);
+  // 12 kinds of land (biome). The order matters: the first rule that fits wins.
+  //   snow (ice), mountain, tundra, desert, wetland, jungle, savanna,
+  //   mediterranean, grassland, taiga, forest, meadow
+  const wobble = (fbm(n, 5) - 0.5) * 0.5;
+  const dry = strengthAt(n, DESERT_V) + wobble;
+  const eastAfrica = lon > 30 && lon < 45 && lat > -12 && lat < 12;
   let biome;
-  const dry = strengthAt(n, DESERT_V) + (fbm(n, 5) - 0.5) * 0.5;
-  if (lat < -58 || alat > 70 || (lat > 59 && lon > -75 && lon < -10)) biome = "snow";
+  if (lat < -62 || lat > 78 || (lat > 60 && lon > -60 && lon < -15 && coast > 1.0)) biome = "snow";
   else if (mount > 0.55) biome = "mountain";
+  else if (lat > 66 || lat < -52 || (lat > 60 && (lon < -95 || lon > 140)) || (mount > 0.33 && alat > 25)) biome = "tundra";
   else if (dry > 0.25) biome = "desert";
-  else if (alat < 11) biome = "jungle";
-  else if (alat < 22) biome = "savanna";
-  else if (alat > 52) biome = "taiga";
+  else if (strengthAt(n, WET_V) + wobble > 0.3) biome = "wetland";
+  else if (alat < 10 && !eastAfrica) biome = "jungle";
+  else if (alat < 23) biome = "savanna";
+  else if (strengthAt(n, MED_V) + wobble > 0.25 || (lat > 35 && lat < 44 && lon > -10 && lon < 37 && coast < 3.5)) biome = "mediterranean";
+  else if (strengthAt(n, STEPPE_V) + wobble > 0.25) biome = "grassland";
+  else if (lat > 52) biome = "taiga";
   else biome = fbm(n, 6) > 0.5 ? "forest" : "meadow";
+  // A green valley along big rivers in dry land (like the Nile).
+  if (river < 0.45 && (biome === "desert" || biome === "savanna" || biome === "grassland" || biome === "mediterranean")) biome = "meadow";
   return { land, value, coast, mount, river, biome, name: continentName(lat, lon), lat, lon };
 }
 
@@ -331,6 +346,8 @@ const COLORS = {
   taiga: [C("#6b9a72"), C("#5f8c69")], jungle: [C("#5d9e5c"), C("#518f52")],
   savanna: [C("#d3c487"), C("#c6b979")], desert: [C("#ecd3a0"), C("#e3c48c")],
   snow: [C("#f4f6f4"), C("#e4ecef")], mountain: [C("#b4a7ad"), C("#a598a0")],
+  tundra: [C("#b9c29a"), C("#a9b48c")], grassland: [C("#cdd189"), C("#bfc67b")],
+  mediterranean: [C("#c3c48a"), C("#b1b87d")], wetland: [C("#8fb886"), C("#7fab7d")],
   sand: C("#f0dcae"), rockSnow: C("#f6f7f6"),
   shallow: C("#9fe0d6"), deep: C("#3d7fa8"),
 };
@@ -574,34 +591,57 @@ function buildThings() {
 
   const plan = [ // biome, how many, what grows there
     ["taiga", 380, "pine"], ["forest", 360, "round"], ["jungle", 440, "jungle"], ["meadow", 130, "round"],
-    ["savanna", 170, "flat"], ["desert", 220, "cactus"], ["snow", 160, "snowpine"], ["mountain", 140, "pine"],
+    ["savanna", 170, "flat"], ["desert", 220, "cactus"], ["mountain", 140, "pine"],
+    ["tundra", 200, "shrub"], ["tundra", 60, "snowpine"], ["grassland", 70, "round"],
+    ["mediterranean", 220, "med"], ["wetland", 160, "reed"], ["wetland", 60, "round"],
   ];
   const greens = [C("#6aa35e"), C("#7db466"), C("#5d955a"), C("#94bf6e")];
   const jungleGreens = [C("#4c9156"), C("#3f8250"), C("#58a05c")];
   const pineGreens = [C("#4f8a68"), C("#5a9672"), C("#467d60")];
   const snowPines = [C("#cfe0dc"), C("#bcd3cf")];
+  const shrubs = [C("#8e9c78"), C("#a0a283"), C("#9c8c6e")];       // low tundra bushes
+  const olives = [C("#9fae86"), C("#aab595")];                     // silvery olive trees
+  const cypress = [C("#4f7351"), C("#5a7d58")];                    // tall thin dark trees
+  const reedGeo = mergeShapes([0, 1, 2, 3, 4].map((k) => [new THREE.ConeGeometry(0.012, 0.22 + (k % 3) * 0.05, 4), M4(Math.cos(k * 1.3) * 0.03, 0.12, Math.sin(k * 1.3) * 0.03)]));
+  const reed = instanced(reedGeo, "#86a56a", 200, { brush: 0.06 });
+  // Trees whose leaves change with the seasons (used later for autumn and winter).
+  const deciduous = [];
   for (const [biome, count, kind] of plan) {
     for (let k = 0; k < count; k++) {
       const spot = findSpot((info) => info.land && info.biome === biome && info.coast > 0.6 && info.mount < 0.8, 60);
       if (!spot) continue;
       const s = (kind === "jungle" ? 0.5 : 0.36) + worldRandom() * 0.24;
       placeOnSurface(m, spot.n, -0.02, s, worldRandom() * 6.28);
+      const pick = (list) => list[Math.floor(worldRandom() * list.length)];
       if (kind === "pine" || kind === "snowpine") {
         addInstance(trunk, m, T(0, 0.12, 0));
-        const list = kind === "snowpine" ? snowPines : pineGreens;
-        addInstance(cone, m, null, list[Math.floor(worldRandom() * list.length)]);
+        addInstance(cone, m, null, pick(kind === "snowpine" ? snowPines : pineGreens));
       } else if (kind === "round" || kind === "jungle") {
         addInstance(trunk, m, T(0, 0.15, 0));
-        const list = kind === "jungle" ? jungleGreens : greens;
-        addInstance(bush, m, null, list[Math.floor(worldRandom() * list.length)]);
+        const col = pick(kind === "jungle" ? jungleGreens : greens);
+        if (kind === "round") deciduous.push({ i: bush.count, col: col.clone(), lat: spot.info.lat });
+        addInstance(bush, m, null, col);
       } else if (kind === "flat") {
         addInstance(trunk, m, T(0, 0.17, 0));
         addInstance(flat, m, null);
       } else if (kind === "cactus") {
         addInstance(cactus, m, null);
+      } else if (kind === "shrub") {
+        addInstance(bush, m, T(0, -0.18, 0).multiply(new THREE.Matrix4().makeScale(0.55, 0.4, 0.55)), pick(shrubs));
+      } else if (kind === "med") {
+        if (worldRandom() < 0.5) {
+          addInstance(trunk, m, T(0, 0.1, 0));
+          addInstance(cone, m, T(0, -0.1, 0).multiply(new THREE.Matrix4().makeScale(0.42, 1.5, 0.42)), pick(cypress));
+        } else {
+          addInstance(trunk, m, T(0, 0.12, 0));
+          addInstance(bush, m, T(0, -0.08, 0).multiply(new THREE.Matrix4().makeScale(0.8, 0.7, 0.8)), pick(olives));
+        }
+      } else if (kind === "reed") {
+        addInstance(reed, m, null);
       }
     }
   }
+  reed.instanceMatrix.needsUpdate = true;
 
   // Grass tufts and little flower bushes on green land (small, many).
   const tuftGeo = mergeShapes([
@@ -611,14 +651,15 @@ function buildThings() {
   const tuft = instanced(tuftGeo, "#ffffff", 2600, { brush: 0.08 });
   const posy = instanced(mergeShapes([[S(0.045, 1), M4(0, 0.04, 0)], [S(0.035, 1), M4(0.05, 0.03, 0.02)], [S(0.03, 1), M4(-0.04, 0.03, -0.02)]]), "#ffffff", 900, { brush: 0.05 });
   [tuft, posy].forEach((mesh) => { mesh.count = mesh.instanceMatrix.count; for (let i = 0; i < mesh.count; i++) mesh.setColorAt(i, C("#ffffff")); mesh.count = 0; mesh.castShadow = false; });
-  const grassCols = { meadow: C("#a6cc72"), forest: C("#8dba6a"), savanna: C("#d4c47e"), jungle: C("#7cb46a"), taiga: C("#86ad7c") }; // a bit lighter than the ground
+  const grassCols = { meadow: C("#a6cc72"), forest: C("#8dba6a"), savanna: C("#d4c47e"), jungle: C("#7cb46a"), taiga: C("#86ad7c"),
+    tundra: C("#bac29c"), grassland: C("#d6d78f"), mediterranean: C("#c2c48e"), wetland: C("#8fbc7c") }; // a bit lighter than the ground
   const posyCols = [C("#f4c95d"), C("#f3a6b6"), C("#ffffff"), C("#c8b2e6"), C("#f39a7a")];
   for (let k = 0; k < 2600; k++) {
     const spot = findSpot((info) => info.land && grassCols[info.biome] && info.coast > 0.4 && info.mount < 0.5, 20);
     if (!spot) continue;
     placeOnSurface(m, spot.n, -0.01, 0.55 + worldRandom() * 0.4, worldRandom() * 6.28);
     addInstance(tuft, m, null, grassCols[spot.info.biome]);
-    if (k % 3 === 0 && (spot.info.biome === "meadow" || spot.info.biome === "forest" || spot.info.biome === "jungle")) {
+    if (k % 3 === 0 && ["meadow", "forest", "jungle", "grassland", "tundra", "mediterranean"].includes(spot.info.biome)) {
       if (inClearing(spot.n)) continue;
       placeOnSurface(m, spot.n.clone().applyAxisAngle(Y_AXIS, 0.004).normalize(), -0.01, 0.9 + worldRandom() * 0.5, worldRandom() * 6.28);
       addInstance(posy, m, null, posyCols[Math.floor(worldRandom() * posyCols.length)]);
@@ -640,7 +681,7 @@ function buildThings() {
   // Rocks: grey in mountains and deserts, a few everywhere else.
   const rockCols = [C("#b5a8b3"), C("#c3b7bd"), C("#a69aa6")]; // soft lilac-grey stones, like NAIAD
   for (let k = 0; k < 480; k++) {
-    const spot = findSpot((info) => info.land && (info.biome === "mountain" || info.biome === "desert" || info.biome === "snow" || worldRandom() < 0.04), 30);
+    const spot = findSpot((info) => info.land && (info.biome === "mountain" || info.biome === "desert" || info.biome === "tundra" || worldRandom() < 0.04), 30);
     if (!spot) continue;
     const s = 0.25 + worldRandom() * 0.5;
     placeOnSurface(m, spot.n, -0.04, new THREE.Vector3(s, s * 0.6, s), worldRandom() * 6.28);
@@ -664,7 +705,7 @@ function buildThings() {
   const villages = [], houses = [];
   // Villages per continent (so every continent has some), plus one near the start.
   const QUOTA = [["Europe", 6], ["Asia", 10], ["Africa", 7], ["North America", 7], ["South America", 6], ["Oceania", 4]];
-  const homeLike = (info) => info.land && (info.biome === "meadow" || info.biome === "forest" || info.biome === "savanna" || info.biome === "taiga" || info.biome === "jungle") && info.coast > 0.8 && info.mount < 0.3;
+  const homeLike = (info) => info.land && ["meadow", "forest", "savanna", "taiga", "jungle", "grassland", "mediterranean"].includes(info.biome) && info.coast > 0.8 && info.mount < 0.3;
   const wanted = [{ near: fromLatLon(46.9, 11.2) }]; // the home village: just south of the start (the stones are just north)
   QUOTA.forEach(([name, k]) => { for (let i = 0; i < k; i++) wanted.push({ name }); });
   for (const w of wanted) {
@@ -732,9 +773,9 @@ function buildThings() {
     clouds.add(c);
   }
   scene.add(clouds);
-  return { clouds, cloudMat, lampMat, villages, houses };
+  return { clouds, cloudMat, lampMat, villages, houses, bush, deciduous };
 }
-const { clouds, cloudMat, lampMat, villages, houses } = buildThings();
+const { clouds, cloudMat, lampMat, villages, houses, bush: bushMesh, deciduous } = buildThings();
 
 // Small animals that wander (sheep in meadows, deer in forests) and birds
 // that circle in the sky. They are only for the feel of the world, so each
@@ -772,8 +813,8 @@ const animals = (() => {
       list.push({ kind, dir: spot.n.clone(), home: spot.n.clone(), head: worldRandom() * 6.28, test, parts, i, pause: 0, speed, lift });
     }
   };
-  add("sheep", (info) => info.land && (info.biome === "meadow" || info.biome === "savanna") && info.coast > 0.8 && info.mount < 0.4, 80, [wool, sheepDark], 0.1);
-  add("deer", (info) => info.land && (info.biome === "forest" || info.biome === "taiga") && info.coast > 0.8 && info.mount < 0.4, 45, [deerBody, deerLight], 0.22);
+  add("sheep", (info) => info.land && ["meadow", "savanna", "grassland", "mediterranean"].includes(info.biome) && info.coast > 0.8 && info.mount < 0.4, 80, [wool, sheepDark], 0.1);
+  add("deer", (info) => info.land && ["forest", "taiga", "tundra"].includes(info.biome) && info.coast > 0.8 && info.mount < 0.4, 45, [deerBody, deerLight], 0.22);
   add("duck", (info) => !info.land && info.coast > -1.0 && info.coast < -0.3 && info.biome !== "snow", 40, [duckBody, duckHead, duckBeak], 0.06, 0.01);
   const fishCols = [C("#f08a4b"), C("#f4f0e6"), C("#e85d4a"), C("#f6c05a")];
   add("fish", (info) => !info.land && info.coast > -1.6 && info.coast < -0.4 && info.biome !== "snow" && info.biome !== "taiga", 120, [fish], 0.14, -0.06);
@@ -1041,6 +1082,8 @@ const PETALS = { // flower colors that fit each kind of land
   taiga: ["#c9b6e8", "#ffffff", "#bfe0f2"], jungle: ["#ff8fa3", "#ffb347", "#f9e04b"],
   savanna: ["#f6b07a", "#f3d36b", "#ffffff"], desert: ["#f6b07a", "#e8735a", "#f3d36b"],
   snow: ["#bfe0f2", "#ffffff", "#d8c8f0"], mountain: ["#d8c8f0", "#ffffff", "#f2a7b8"],
+  tundra: ["#ffffff", "#d8c8f0", "#f3d36b"], grassland: ["#f3d36b", "#f6b07a", "#c9b6e8"],
+  mediterranean: ["#c9b6e8", "#f2a7b8", "#ffffff"], wetland: ["#ffffff", "#f2a7b8", "#bfe0f2"],
 };
 
 const flowerGeo = new THREE.IcosahedronGeometry(0.045, 0); // small, so flowers stay smaller than trees
@@ -1432,6 +1475,10 @@ const STYLES = {
   savanna: { wall: "#f5e6cc", floor: "#c4966c", rug: "#d9937a", extra: "pots" },
   desert: { wall: "#f5e2c2", floor: "#cfa77c", rug: "#c97a64", extra: "pots" },
   mountain: { wall: "#eee8e0", floor: "#a58266", rug: "#9bb592", extra: "fire" },
+  tundra: { wall: "#ece7df", floor: "#9c7a5c", rug: "#c98f7c", extra: "fire" },
+  grassland: { wall: "#f4ead6", floor: "#c29a70", rug: "#e2b36a", extra: "books" },
+  mediterranean: { wall: "#f6efe4", floor: "#c8a07a", rug: "#7fb3ad", extra: "pots" },
+  wetland: { wall: "#eaf0e4", floor: "#a98a68", rug: "#9cb6c8", extra: "plants" },
 };
 
 function lam(color) { return paint({ color }); }
@@ -1786,7 +1833,8 @@ const SCALES = { // pentatonic notes: any of them sound gentle together
   desert: [440.0, 523.25, 587.33, 659.25, 783.99],
   snow: [880.0, 987.77, 1174.66, 1318.51, 1567.98],
 };
-const SCALE_OF = { meadow: "green", forest: "green", jungle: "green", savanna: "desert", desert: "desert", taiga: "snow", snow: "snow", mountain: "snow" };
+const SCALE_OF = { meadow: "green", forest: "green", jungle: "green", savanna: "desert", desert: "desert", taiga: "snow", snow: "snow", mountain: "snow",
+  tundra: "snow", grassland: "green", mediterranean: "desert", wetland: "green" };
 
 function startSound() {
   if (sound.ctx) return;
