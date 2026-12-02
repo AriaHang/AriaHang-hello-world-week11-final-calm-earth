@@ -47,7 +47,7 @@ resize();
 const R = 10; // planet radius in world units
 // People are small compared with houses and trees. Walking, "together",
 // flowers, stones and the close camera all scale with this one number.
-const PEOPLE = 0.55;
+const PEOPLE = 0.38; // was 0.55: people now reach about the eaves of a house
 const Y_AXIS = new THREE.Vector3(0, 1, 0);
 
 // ---------------------------------------------------------------------
@@ -805,17 +805,17 @@ const animals = (() => {
   fish.count = 120; for (let i = 0; i < 120; i++) fish.setColorAt(i, C("#ffffff")); fish.count = 0;
   [duckBody, duckHead, duckBeak, fish].forEach((mm) => { mm.castShadow = false; });
 
-  const add = (kind, test, count, parts, speed, lift = 0) => {
+  const add = (kind, test, count, parts, speed, lift = 0, size = 1) => {
     for (let k = 0; k < count; k++) {
       const spot = findSpot(test, 300);
       if (!spot) continue;
       const i = parts[0].count;
       parts.forEach((mm) => mm.count++);
-      list.push({ kind, dir: spot.n.clone(), home: spot.n.clone(), head: worldRandom() * 6.28, test, parts, i, pause: 0, speed, lift });
+      list.push({ kind, dir: spot.n.clone(), home: spot.n.clone(), head: worldRandom() * 6.28, test, parts, i, pause: 0, speed, lift, size });
     }
   };
   add("sheep", (info) => info.land && ["meadow", "savanna", "grassland", "mediterranean"].includes(info.biome) && info.coast > 0.8 && info.mount < 0.4, 80, [wool, sheepDark], 0.1);
-  add("deer", (info) => info.land && ["forest", "taiga", "tundra"].includes(info.biome) && info.coast > 0.8 && info.mount < 0.4, 45, [deerBody, deerLight], 0.22);
+  add("deer", (info) => info.land && ["forest", "taiga", "tundra"].includes(info.biome) && info.coast > 0.8 && info.mount < 0.4, 45, [deerBody, deerLight], 0.22, 0, 1.35);
   add("duck", (info) => !info.land && info.coast > -1.0 && info.coast < -0.3 && info.biome !== "snow", 40, [duckBody, duckHead, duckBeak], 0.06, 0.01);
   const fishCols = [C("#f08a4b"), C("#f4f0e6"), C("#e85d4a"), C("#f6c05a")];
   add("fish", (info) => !info.land && info.coast > -1.6 && info.coast < -0.4 && info.biome !== "snow" && info.biome !== "taiga", 120, [fish], 0.14, -0.06);
@@ -861,7 +861,7 @@ function updateAnimals(dt) {
     const basis = new THREE.Matrix4().makeBasis(side, n, fwd).setPosition(p);
     const bob = a.kind === "duck" ? Math.sin(clock * 2 + a.i) * 0.006 : (a.pause > 0 || onWater ? 0 : Math.abs(Math.sin(clock * 10 + a.i)) * 0.01);
     const swim = a.kind === "fish" ? new THREE.Matrix4().makeRotationY(Math.sin(clock * 8 + a.i) * 0.25) : new THREE.Matrix4();
-    const mtx = basis.multiply(T(0, bob, 0)).multiply(swim);
+    const mtx = basis.multiply(T(0, bob, 0)).multiply(swim).multiply(new THREE.Matrix4().makeScale(a.size, a.size, a.size));
     a.parts.forEach((mesh) => mesh.setMatrixAt(a.i, mtx));
   }
   animals.meshes.forEach((mesh) => { mesh.instanceMatrix.needsUpdate = true; });
@@ -939,7 +939,7 @@ function makeTraveler(name, color, startDir, keys) {
   const holder = new THREE.Group(); // the label is outside the scaled body, so it keeps its size
   // A soft circle on the ground in the traveler's color, drawn on top of
   // everything, so you can find yourself even under trees.
-  const spot = new THREE.Mesh(new THREE.RingGeometry(0.16, 0.23, 28),
+  const spot = new THREE.Mesh(new THREE.RingGeometry(0.29 * PEOPLE, 0.42 * PEOPLE, 28),
     new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.75, depthTest: false, side: THREE.DoubleSide }));
   spot.rotation.x = -Math.PI / 2;
   spot.position.y = 0.02;
@@ -982,7 +982,7 @@ window.addEventListener("blur", () => held.clear()); // edge case: no "stuck" ke
 // from me on the screen", in both the far and the close view.
 // ---------------------------------------------------------------------
 
-const SPEED = 0.9; // world units per second (slow and calm; small people, so a continent takes longer)
+const SPEED = 0.62; // world units per second (scaled with PEOPLE: a continent takes about 1.5x longer than before)
 const camRight = new THREE.Vector3(), camUp = new THREE.Vector3();
 
 // Who controls which traveler:
@@ -1088,7 +1088,7 @@ const PETALS = { // flower colors that fit each kind of land
   mediterranean: ["#c9b6e8", "#f2a7b8", "#ffffff"], wetland: ["#ffffff", "#f2a7b8", "#bfe0f2"],
 };
 
-const flowerGeo = new THREE.IcosahedronGeometry(0.045, 0); // small, so flowers stay smaller than trees
+const flowerGeo = new THREE.IcosahedronGeometry(0.082 * PEOPLE, 0); // small, so flowers stay smaller than trees
 flowerGeo.scale(1, 0.55, 1);
 const flowerMesh = new THREE.InstancedMesh(flowerGeo, paint({ flatShading: true }), MAX_FLOWERS);
 // (r128 needs the color buffer made while count is full size)
@@ -1591,7 +1591,11 @@ function enterRoom(index, fromNetwork) {
   room.active = true; room.door = door; room.restHold = 0;
   buildRoom(door);
   room.pos[0].set(-0.75, 0.15); room.pos[1].set(-0.7, 0.6); // a few steps in from the door
-  travelers.forEach((t) => { roomScene.add(t.body); t.body.quaternion.identity(); t.target = null; });
+  travelers.forEach((t) => {
+    roomScene.add(t.body); t.body.quaternion.identity(); t.target = null;
+    t.body.children[0].scale.setScalar(0.55);          // the room was made for this size
+    t.body.userData.label.position.y = 0.78;
+  });
   room.lookX = -0.9;
   if (!door.visited) { door.visited = true; door.pot.visible = true; }
   hidePrompt();
@@ -1605,6 +1609,8 @@ function leaveRoom(fromNetwork) {
   room.active = false;
   travelers.forEach((t, i) => {
     scene.add(t.body);
+    t.body.children[0].scale.setScalar(PEOPLE);
+    t.body.userData.label.position.y = 1.0 * PEOPLE + 0.22;
     // stand just outside the door, side by side
     const d = room.door.dir.clone();
     const side = new THREE.Vector3().crossVectors(d, Y_AXIS).normalize();
@@ -1922,12 +1928,12 @@ function updateCamera(dt) {
   // Near: behind and above the travelers, looking down at an angle.
   // It moves back when the two are far apart, so both stay on screen.
   const sep = Math.min(distOnPlanet(a.dir, b.dir), net.mode !== "local" ? 4 : 99);
-  const d = 4.4 + Math.min(sep, 14) * 0.7;
+  const d = 8 * PEOPLE + Math.min(sep, 14) * 0.7;   // the camera comes closer when people are smaller
   cam.groundR += (surfaceRadius(cam.focus) - cam.groundR) * Math.min(dt * 2, 1); // follow hills smoothly
   const ground = cam.focus.clone().multiplyScalar(cam.groundR + 0.1);
   // Looking down at about 50°: you see the horizon, and trees rarely hide the travelers.
   const nearPos = ground.clone().addScaledVector(cam.focus, d * 0.78).addScaledVector(cam.north, -d * 0.66);
-  const nearLook = ground.clone().addScaledVector(cam.north, 0.6);
+  const nearLook = ground.clone().addScaledVector(cam.north, 1.1 * PEOPLE);
 
   camera.position.lerpVectors(farPos, nearPos, s);
   camera.up.copy(cam.north).lerp(cam.focus, s).normalize();
