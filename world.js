@@ -368,10 +368,16 @@ function placeOnSurface(matrix, n, lift, scale, yaw) {
   matrix.compose(p, q, sc);
 }
 
-// Find a random spot that passes a test (seeded).
+// A clearing kept free (no houses, trees or rocks) around the together stones,
+// so they are easy to see. (Bug fix: a house once stood right on top of them.)
+const CLEARING = { dir: fromLatLon(51.6, 12), r: 0.75 };
+function inClearing(n) { return n.angleTo(CLEARING.dir) * R < CLEARING.r; }
+
+// Find a random spot that passes a test (seeded), outside the clearing.
 function findSpot(test, tries = 400) {
   for (let i = 0; i < tries; i++) {
     const n = randomDir(worldRandom);
+    if (inClearing(n)) continue;
     const info = landAt(n);
     if (test(info, n)) return { n, info };
   }
@@ -463,6 +469,7 @@ function buildThings() {
     placeOnSurface(m, spot.n, -0.01, 0.55 + worldRandom() * 0.4, worldRandom() * 6.28);
     addInstance(tuft, m, null, grassCols[spot.info.biome]);
     if (k % 3 === 0 && (spot.info.biome === "meadow" || spot.info.biome === "forest" || spot.info.biome === "jungle")) {
+      if (inClearing(spot.n)) continue;
       placeOnSurface(m, spot.n.clone().applyAxisAngle(Y_AXIS, 0.004).normalize(), -0.01, 0.9 + worldRandom() * 0.5, worldRandom() * 6.28);
       addInstance(posy, m, null, posyCols[Math.floor(worldRandom() * posyCols.length)]);
     }
@@ -508,7 +515,7 @@ function buildThings() {
   // Villages per continent (so every continent has some), plus one near the start.
   const QUOTA = [["Europe", 6], ["Asia", 10], ["Africa", 7], ["North America", 7], ["South America", 6], ["Oceania", 4]];
   const homeLike = (info) => info.land && (info.biome === "meadow" || info.biome === "forest" || info.biome === "savanna" || info.biome === "taiga" || info.biome === "jungle") && info.coast > 0.8 && info.mount < 0.3;
-  const wanted = [{ near: fromLatLon(49.2, 11.2) }];
+  const wanted = [{ near: fromLatLon(46.9, 11.2) }]; // the home village: just south of the start (the stones are just north)
   QUOTA.forEach(([name, k]) => { for (let i = 0; i < k; i++) wanted.push({ name }); });
   for (const w of wanted) {
     let spot = null;
@@ -516,7 +523,7 @@ function buildThings() {
       for (let t = 0; t < 400 && !spot; t++) {
         const n = w.near.clone().applyAxisAngle(randomDir(worldRandom), worldRandom() * 0.06).normalize();
         const info = landAt(n);
-        if (homeLike(info)) spot = { n, info };
+        if (homeLike(info) && !inClearing(n)) spot = { n, info };
       }
     } else {
       spot = findSpot((info) => homeLike(info) && info.name === w.name, 3000);
@@ -527,7 +534,7 @@ function buildThings() {
     for (let h = 0; h < count; h++) {
       const side = randomDir(worldRandom).cross(spot.n).normalize();
       const at = spot.n.clone().applyAxisAngle(side, (0.45 + worldRandom() * 0.75) / R).normalize();
-      if (!landAt(at).land) continue;
+      if (!landAt(at).land || inClearing(at)) continue;
       const yaw = worldRandom() * 6.28, sc = 1.25 + worldRandom() * 0.25;
       placeOnSurface(m, at, -0.02, sc, yaw);
       addInstance(wall, m, T(0, 0.11, 0), wallCols[Math.floor(worldRandom() * wallCols.length)]);
@@ -974,15 +981,17 @@ function updateLine() {
 
 const STONES = [fromLatLon(51, 9), fromLatLon(51, 15)];
 const TREE_AT = fromLatLon(52.6, 12);
-const STONE_REACH = 0.5 * PEOPLE;  // how close counts as "standing on it"
+const STONE_REACH = 0.3;  // how close counts as "standing on it" (the stones are bigger now)
 const WONDER_HOLD = 1.2;  // both must stand there this long (seconds)
 
-const wonder = { done: false, hold: 0, grownAt: -1, stoneMeshes: [], tree: null };
+const wonder = { done: false, hold: 0, grownAt: -1, stoneMeshes: [], rings: [], tree: null, toldNear: false };
 
 function buildWonder() {
   STONES.forEach((dir) => {
     const g = new THREE.Group();
-    const stone = new THREE.Mesh(new THREE.CylinderGeometry(0.32 * PEOPLE, 0.38 * PEOPLE, 0.12 * PEOPLE, 7),
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.36, 40), new THREE.MeshBasicMaterial({ color: "#7fe3d2", transparent: true, opacity: 0.7, side: THREE.DoubleSide, depthWrite: false }));
+    ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03; g.add(ring); wonder.rings.push(ring);
+    const stone = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.26, 0.09, 9),
       paint({ color: "#d9e6e3", emissive: "#6fd3c0", emissiveIntensity: 0.15, flatShading: true }));
     stone.position.y = 0.04;
     g.add(stone);
@@ -1022,6 +1031,14 @@ function updateWonder(dt) {
     const goal = wonder.done ? 0.05 : used[i] ? 0.9 : 0.15 + Math.sin(clock * 2 + i) * 0.08;
     m.material.emissiveIntensity += (goal - m.material.emissiveIntensity) * Math.min(dt * 4, 1);
   });
+  // The rings breathe until the tree has grown.
+  wonder.rings.forEach((r, i) => { r.visible = !wonder.done; r.scale.setScalar(1 + Math.sin(clock * 2.2 + i) * 0.12); r.material.opacity = 0.45 + Math.sin(clock * 2.2 + i) * 0.25; });
+  // Say once what the stones are for, when someone comes near.
+  const mid = STONES[0].clone().add(STONES[1]).normalize();
+  if (!wonder.done && !wonder.toldNear && travelers.some((t) => distOnPlanet(t.dir, mid) < 1.1)) {
+    wonder.toldNear = true;
+    showPrompt("Two glowing stones. Stand on them together.", 5);
+  }
   // Grow the tree slowly after the wonder happens.
   if (wonder.grownAt >= 0) {
     const t = Math.min((clock - wonder.grownAt) / 4, 1);
@@ -1600,7 +1617,7 @@ function startOver(fromNetwork = false) {
   flowers.length = 0;
   flowerMesh.count = 0;
   travelers.forEach((t) => { t.dir.copy(t.start); t.face.set(0, 0, 0); t.target = null; t.flight = null; t.lift = 0; t.lastFlight = -999; });
-  wonder.done = false; wonder.hold = 0; wonder.grownAt = -1; wonder.toldAlone = false; wonder.aloneTime = 0;
+  wonder.done = false; wonder.hold = 0; wonder.grownAt = -1; wonder.toldAlone = false; wonder.aloneTime = 0; wonder.toldNear = false;
   wonder.tree.visible = false; wonder.tree.scale.setScalar(0.001);
   offer.to = -1; hidePrompt();
   lastSpawn = null;

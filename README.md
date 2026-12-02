@@ -170,6 +170,7 @@ flowchart LR
 ### Edge cases
 
 - **Normal case:** two players walk close together → flowers grow and stay. ✔
+- **Found in my own test (Nov 30):** I could not find the together stones. A house and a tree were placed right on top of them. Fixed (see version log).
 - **Edge cases handled:** only one player at a door → "The door opens when you are both here."; only one player walks → nothing grows; players walk into each other → they are gently pushed apart; a window loses focus while a key is down → keys are cleared; someone is on one stone alone → one quiet hint; a friend's Wi-Fi drops → after 6 s, "Your friend left", and traveler 2 goes back to the arrow keys; a third person opens the link → "This game already has two travelers".
 
 ### Still to check
@@ -205,6 +206,7 @@ Some commit titles were left as the default "Add files via upload" by mistake. G
 | (next) | visual-pass | Visual pass: real coastlines, biomes, villages, animals, lighthouses, water, glow; new traveler and house models; middle scale; stones moved onto land in Germany | See decisions table |
 | (next) | visual-pass | Houses you can enter, rooms, resting together, online sync for rooms | See decisions table |
 | (next) | visual-pass | Painted style, new colors, new plants, people and animals | See decisions table |
+| (next) | main | Bug fix: a house and a tree covered the together stones. Now a clearing is kept around them; the stones are bigger with a breathing ring of light; a hint shows when you come near. The home village moved just south of the start. | I couldn't find the stones when I tested it myself |
 
 (Earlier commits on `main` are the November 23 proposal.)
 
