@@ -28,6 +28,9 @@ It is for **me and my friends** (my "community", as Bruno suggested), especially
 | Look closer / whole earth | Space or click | Space or click | Space, click or tap |
 | Call your friend (and answer a call) | E | Enter | E or Enter / Call button |
 | Go in / go out of a house (at the door) | E | Enter | E or Enter / Call button |
+| Time-lapse (1 h/s, 6 h/s, off) | T | T | T |
+| Jump to next month | Shift + T | Shift + T | Shift + T |
+| Back to the real time now | N | N | N |
 | Start over | R | R | R |
 | Sound on / off | M | M | M |
 
@@ -36,7 +39,10 @@ It is for **me and my friends** (my "community", as Bruno suggested), especially
 The key interaction works from start to end: **two travelers walk close together → flowers grow between them → the flowers stay.**
 
 Also working:
-- A small 3D earth with **real coastlines** (Natural Earth data), mountains, deserts, rainforest, northern forest and snow roughly where they really are, and a close view that follows the travelers (click or Space).
+- A small 3D earth with **real coastlines** (Natural Earth data), and a close view that follows the travelers (click or Space).
+- **Real-looking terrain:** the big mountain ranges as ridges (Himalaya, Andes, Rockies, Alps...), 16 big rivers that flow (Nile, Amazon, Yangtze...), the big lakes, and ice domes on Antarctica and Greenland. Drawn by hand from a world map, a little exaggerated, not exact data.
+- **12 kinds of land, roughly where they really are:** ice, mountain, tundra, desert, wetland, rainforest, savanna, mediterranean, grassland, northern forest, temperate forest and meadow. Rivers make a green valley through deserts, like the Nile.
+- **Day and night, time zones and seasons from the real clock:** the sun is where it really is now, so half the earth is in night. At night, windows, lanterns and lighthouses light up and a warm light follows the travelers. The moon shows its real phase. Snow moves with the seasons, and leafy trees turn red and gold in autumn and bare in winter (opposite in the south). A clock shows the time where you stand and the season there. Online, both friends see the same sun.
 - A **painted look** (between NAIAD and soft 3D games like *Sandcastle*): every surface uses three flat color steps, with a little brush and paper grain, soft shadows in the close view, and colors taken from my references.
 - Things to look at: bushy trees, soft pines, cacti, grass and little flower bushes, lilac stones, villages with cream walls and faded roofs, lighthouses that blink, fluffy sheep and deer that wander, ducks and koi fish near the shore, lily pads, birds, clouds and stars.
 - Water that changes color with depth, with white foam that moves along every coast.
@@ -57,11 +63,14 @@ Also working:
 | Small NPC encounters (a few lines of talk) inside houses, in places important to me | Dec 14 or later |
 | A tree of our own (plant a tree together at a place that matters) | Later |
 | Saving the earth between visits (now it resets when you reload) | Later |
+| Time-lapse buttons on phones (now keys only) | Later |
+| Sounds that change with place and time (rivers, night) | Later |
 | Single-player "small sprouts" mode | Later |
 
 ### Placeholders (not final)
 
-- **Coastlines are real** (Natural Earth, 1:50m, turned into a 0.5° land map in `earth-data.js`). Mountains, deserts and forests are rough areas I chose by hand, not real height data.
+- **Coastlines are real** (Natural Earth, 1:50m, turned into a 0.5° land map in `earth-data.js`). Mountains, rivers, lakes and kinds of land are drawn by hand from a world map (lines and round areas in `world.js`), not real height or climate data. The goal is that people recognize the big places, not that it is exact.
+- Day and night use the real UTC time; the sun's position ignores small effects (like the equation of time). Seasons are simplified (snow line and tree colors by month and latitude).
 - **Trees, houses, lighthouses, animals, stones, the big tree and the travelers are placeholders**: simple shapes made in code with AI help. Houses and lighthouses are generic, not from any one country.
 - **The painted look is made in code** (color steps, noise for brush and paper grain). It only gets part of the way to my references; next I want to paint my own textures for ground, leaves and water.
 - Sounds are simple tones made in code.
@@ -150,9 +159,11 @@ The world itself (land, trees, houses, animals) is **not** stored. It is made th
 |---|---|---|
 | `pos` | 15 times a second | my traveler: `dir`, `face`, `moving`, and my place in a room |
 | `flower` | the host grows a flower | `dir`, `size`, `color`, `biome` |
-| `sync` | a friend joins | all flowers so far, and whether the tree has grown |
+| `sync` | a friend joins | all flowers so far, whether the tree has grown, and the time |
 | `wonder` | the tree grows | nothing else |
 | `call` | someone presses E / Enter | nothing else |
+| `time` | someone presses T, Shift+T or N | the time offset and the time-lapse speed |
+| `hello` | a friend has connected | nothing else (the host answers with `sync`) |
 | `enter` / `exit` | both go in / out of a house | which house |
 | `rest` | both sat on the sofa | nothing else |
 | `reset`, `reset-request` | someone presses R | nothing else |
@@ -178,6 +189,7 @@ The table above is what would be saved: flowers, the tree, visited and rested ho
 | Nov 30 | Together stones, calling, arrow, limited flying; speed 2.0 → 1.6 | From my friend's feedback (below). Flying needs a call and an answer, and has a rest time, so it does not replace walking together. |
 | Nov 30 | Visual pass on a branch (`visual-pass`): real coastlines, more kinds of land, villages, animals, lighthouses, water, air glow | I wasn't happy with the look, and the world felt empty (my friend said the same). Done on a branch so `main` stayed safe for the demo. Real map data instead of round blobs, so the earth looks like the earth. |
 | Nov 30 | Houses you can enter (2–3 per continent); third-person eye-level view inside; the door needs both of you; rest on the sofa together | I wanted more to do and more places that feel like somewhere. The door rule keeps it a "together" action, and a shared screen can't show one person inside and one outside. The picture and the flower pot are "places remember you". |
+| Dec 1 | Real terrain (ridges, rivers, lakes), 12 kinds of land, and day/night, time zones and seasons from the real clock | I want the earth to feel real, but not copied exactly: only the parts people recognize. Real time fits my idea best: when it is night where my friend is, it is night on our earth too. T lets me fast-forward for a demo. |
 | Nov 30 | Painted style "between" NAIAD and soft 3D: color steps, brush and paper grain, soft shadows, smooth ground, coast foam, new colors from my references; rounder travelers with eyes and scarves; fluffy sheep, deer, ducks, koi, lily pads, grass | I liked the painted feel of my references, not a "3D model" look, and the house colors were too strong. A painted look also leads back to my strength: hand-drawn textures next. |
 | Nov 30 | Middle scale: travelers at 55%, camera at about 50°; people now have arms, legs and a backpack; houses have a two-sided roof, door, windows and chimney; gentle coasts instead of cliffs | The 35% version was too small and too top-down; the first version too big and too flat. I asked for the middle. |
 | Nov 30 | Travelers made much smaller (35%), with slower walking; flowers much smaller; air glow only in the whole-earth view | After the visual pass, people looked too big next to houses, and flowers were as big as trees. Making people smaller works like a bigger earth, so a continent takes longer to cross (my friend's "too small"), without making the planet heavier to draw. A colored circle under each traveler shows where you are under trees. |
@@ -247,13 +259,18 @@ Some commit titles were left as the default "Add files via upload" by mistake. G
 | (next) | visual-pass | Houses you can enter, rooms, resting together, online sync for rooms | See decisions table |
 | (next) | visual-pass | Painted style, new colors, new plants, people and animals | See decisions table |
 | (next) | main | Data model section and system map image in the README | So the "what changes" part of the system is clear |
-| (next) | main | Bug fix: a house and a tree covered the together stones. Now a clearing is kept around them; the stones are bigger with a breathing ring of light; a hint shows when you come near. The home village moved just south of the start. | I couldn't find the stones when I tested it myself |
+| (next) | main | Bug fix: a house and a tree covered the together stones. Now a clearing is kept around them; the stones are bigger with a breathing ring of light; a hint shows when you come near. | I couldn't find the stones when I tested it myself |
+| (next) | real-earth | Real terrain: mountain ridges, big rivers, real-shaped lakes, ice domes | See decisions table (Dec 1) |
+| (next) | real-earth | 12 kinds of land, placed roughly like the real earth | See decisions table (Dec 1) |
+| (next) | real-earth | Day and night, time zones and seasons from the real clock; T, Shift+T, N | See decisions table (Dec 1) |
+| (next) | real-earth | Fixes found while testing: home village moved west of the start (the Alps covered it), smaller door area (E near a house still calls), key help no longer blocks buttons, friend asks for the sync when connected | Found by automated checks |
 
 (Earlier commits on `main` are the November 23 proposal.)
 
 ## Sources and credits
 
 - **Made by:** Aria (Xinyu Hang): idea, design decisions, testing. Code, the land map script and placeholder 3D shapes written with Claude (Anthropic).
+- **Shapes drawn by hand:** mountain ridges, rivers, lakes and areas of each kind of land were traced roughly from a world map (my own approximation, not a dataset).
 - **Map data:** coastlines from [Natural Earth](https://www.naturalearthdata.com/) (public domain), 1:50m land, through [world-atlas](https://github.com/topojson/world-atlas) 2.0.2 (ISC license). I turned it into `earth-data.js` with a small script.
 - **Libraries (in `lib/`, MIT license):** [three.js](https://threejs.org/) r128 (3D), [PeerJS](https://peerjs.com/) 1.5.4 (online connection), [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) 1.4.4 by Kazuhiko Arase (QR codes). License files are in `lib/`.
 - **Service:** the free PeerJS cloud server (0.peerjs.com) helps two devices find each other. Google's public STUN server is used by WebRTC for the same reason.
