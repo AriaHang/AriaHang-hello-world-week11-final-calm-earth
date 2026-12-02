@@ -124,6 +124,46 @@ flowchart LR
 
 **AI:** AI (Claude) was used **only while making** this project (planning, code, writing help). **There is no AI inside the game.** Nothing is sent to an AI service while you play.
 
+## Data model
+
+What the game remembers, and what the two computers send to each other. Everything lives in the **browser's memory** right now. **Nothing is saved**: reload the page and the earth starts fresh. Saving is planned.
+
+![System map](docs/system-map.png)
+
+### What the game remembers
+
+| Thing | What it holds | Who decides (online) | In the code |
+|---|---|---|---|
+| **traveler** (2) | `dir` (where on the earth), `face` (which way), `moving`, `start`, `flight` (when flying), `lastCall`, `lastFlight` | Each computer moves only its own traveler | `world.js`, `makeTraveler()`, line 758 |
+| **flower** (up to 700) | `dir`, `size`, `color`, `born` (when it grew) | The host | `world.js`, `addFlower()`, line 939 |
+| **wonder** (the stones) | `done` (has the tree grown?), `hold` (how long both stood), `grownAt` | The host | `world.js`, line 987 |
+| **door** (15 houses) | `dir`, `name` (continent), `biome` (room style), `visited`, `rested` | The host | `world.js`, line 1238 |
+| **room** (inside a house) | `active`, `door`, `pos` of each traveler, `face`, `restHold` (how long both sat) | Each moves their own; the host decides "rested" | `world.js`, line 1270 |
+| **offer** (flying) | `to` (who may fly), `until` (10 s to answer) | The computer of the person who answers | `world.js`, line 1083 |
+| **net** | `mode` (`local`, `host`, `guest`), `me` (0 or 1) | Each computer | `world.js`, line 799 |
+
+The world itself (land, trees, houses, animals) is **not** stored. It is made the same way every time from the land map (`earth-data.js`) and a fixed random seed, so both computers build the same earth.
+
+### What the two computers send each other
+
+| Message | When | What is inside |
+|---|---|---|
+| `pos` | 15 times a second | my traveler: `dir`, `face`, `moving`, and my place in a room |
+| `flower` | the host grows a flower | `dir`, `size`, `color`, `biome` |
+| `sync` | a friend joins | all flowers so far, and whether the tree has grown |
+| `wonder` | the tree grows | nothing else |
+| `call` | someone presses E / Enter | nothing else |
+| `enter` / `exit` | both go in / out of a house | which house |
+| `rest` | both sat on the sofa | nothing else |
+| `reset`, `reset-request` | someone presses R | nothing else |
+| `full` | a third person tries to join | nothing else |
+
+No names, no accounts. Every message is checked (numbers, colors, sizes) and strange messages are ignored (`online.js`, `onMessage()`).
+
+### If I add saving (planned)
+
+The table above is what would be saved: flowers, the tree, visited and rested houses. Travelers' places would not need saving. The open question is where: only in the browser (simple, but only on one computer), or on a server (shared by both friends, but needs accounts and a privacy plan).
+
 ## Process record
 
 ### Decisions and reasons
@@ -206,6 +246,7 @@ Some commit titles were left as the default "Add files via upload" by mistake. G
 | (next) | visual-pass | Visual pass: real coastlines, biomes, villages, animals, lighthouses, water, glow; new traveler and house models; middle scale; stones moved onto land in Germany | See decisions table |
 | (next) | visual-pass | Houses you can enter, rooms, resting together, online sync for rooms | See decisions table |
 | (next) | visual-pass | Painted style, new colors, new plants, people and animals | See decisions table |
+| (next) | main | Data model section and system map image in the README | So the "what changes" part of the system is clear |
 | (next) | main | Bug fix: a house and a tree covered the together stones. Now a clearing is kept around them; the stones are bigger with a breathing ring of light; a hint shows when you come near. The home village moved just south of the start. | I couldn't find the stones when I tested it myself |
 
 (Earlier commits on `main` are the November 23 proposal.)
