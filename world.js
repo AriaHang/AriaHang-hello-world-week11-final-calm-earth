@@ -1001,6 +1001,7 @@ function keyDown(t, dirName) {
 }
 
 function walk(t, dt) {
+  if (t.boat != null) { if (!isRemote(t)) t.row = rowInput(t); t.moving = false; return; } // in a boat: rowing, not walking
   if (isRemote(t)) { followRemote(t, dt); return; }
   if (t.flight) { fly(t); return; } // flying to a friend
   let x = 0, y = 0;
@@ -1043,6 +1044,7 @@ function followRemote(t, dt) {
 const PERSONAL = 0.55 * PEOPLE;
 function keepApart() {
   if (net.mode !== "local") return; // online: each computer moves only its own traveler
+  if (travelers.some((t) => t.boat != null)) return;
   const [a, b] = travelers;
   const d = distOnPlanet(a.dir, b.dir);
   if (d >= PERSONAL || d < 1e-6) return;
@@ -1054,6 +1056,17 @@ function keepApart() {
 }
 
 function placeTraveler(t) {
+  const b = boatOf(t);
+  if (b) { // sitting in the boat, rowing
+    const i = travelers.indexOf(t);
+    const seat = new THREE.Vector3(0, 0.03, SEATS[i] * PEOPLE / 0.38).applyQuaternion(b.mesh.group.quaternion);
+    t.body.position.copy(b.mesh.group.position).add(seat);
+    t.body.quaternion.copy(b.mesh.group.quaternion);
+    const L = t.limbs, row = Math.sin(clock * 6) * Math.min(b.speed / BOAT_FAST, 1);
+    L.legL.rotation.x = L.legR.rotation.x = -1.3;               // legs forward: sitting
+    L.armL.rotation.x = L.armR.rotation.x = -0.9 + row * 0.5;   // arms pull the oars
+    return;
+  }
   const n = t.dir;
   t.body.position.copy(n).multiplyScalar(surfaceRadius(n));
   const fwd = t.face.lengthSq() > 0 ? t.face.clone() : new THREE.Vector3().crossVectors(n, Y_AXIS).normalize();
@@ -1300,6 +1313,8 @@ function updateRings() {
 // The call key: answer a call if one is waiting for you, otherwise call out.
 function callKey(i) {
   const t = travelers[i];
+  if (boatKey(i)) return;            // by a boat: get on / get off
+  if (travelers[i].boat != null) return;
   if (doorKey(i)) return;            // at a door: go in / go out
   if (room.active) return;           // no calling or flying inside a house
   if (offer.to === i && clock < offer.until) { startFlight(i); return; }
@@ -1317,6 +1332,7 @@ function callOut(i, fromNetwork) {
   // Can the other traveler fly here? Only if far, and only if controlled on this screen.
   const otherHere = net.mode === "local" || travelers.indexOf(other) === net.me;
   if (!otherHere) return;
+  if (t.boat != null || other.boat != null) return; // nobody flies into the sea
   const oi = 1 - i;
   if (distOnPlanet(t.dir, other.dir) < FAR_FOR_FLIGHT) return;
   const wait = FLIGHT_REST - (clock - (other.lastFlight || -999));
@@ -1707,6 +1723,293 @@ function updateDoorHint() {
 }
 
 // ---------------------------------------------------------------------
+// 7f. Docks and boats: crossing the sea together.
+// A small dock with a boat waits on each continent (and on big islands),
+// near real crossings. Both stand by the boat and press E to get on.
+// Each person rows with their own keys: rowing together is fast, one
+// person alone only drifts slowly. Press E near any shore to get off; the
+// boat stays there, and the dock gets a new boat.
+// ---------------------------------------------------------------------
+
+const DOCK_PLACES = [ // [name, lat, lon]: near real crossings
+  ["Gibraltar", 36.3, -5.6], ["Brittany", 48.4, -4.6], ["Dover", 51.1, 1.3], ["Calais", 50.95, 1.85],
+  ["Tangier", 35.7, -5.9], ["Dakar", 14.7, -17.3], ["Cape Town", -33.9, 18.5],
+  ["New York", 40.6, -74], ["San Francisco", 37.8, -122.5], ["Miami", 25.8, -80.2],
+  ["Rio de Janeiro", -22.9, -43.2], ["Lima", -12.05, -77.15],
+  ["Singapore", 1.3, 103.9], ["Busan", 35.1, 129.05], ["Kobe", 34.65, 135.2],
+  ["Sydney", -33.85, 151.25], ["Darwin", -12.45, 130.85],
+];
+const BOARD_REACH = 0.6;        // how close to the boat counts as "by the boat" (people stand on the shore, the boat is ~0.3 out)
+const BOAT_FAST = 1.1;          // world units per second when both row the same way
+const BOAT_SLOW = 0.22;         // one person alone: a slow drift
+const SEATS = [0.11, -0.11];    // where each traveler sits (along the boat)
+
+// Find a spot on the shore near a place, and which way the sea is.
+function findShore(lat, lon) {
+  const center = fromLatLon(lat, lon);
+  let best = null;
+  for (let ring = 0; ring <= 12 && !best; ring++) {
+    for (let k = 0; k < 24 && !best; k++) {
+      const a = (k / 24) * Math.PI * 2, r = ring * 0.004;
+      const n = fromLatLon(lat + Math.cos(a) * r * 57.3, lon + Math.sin(a) * r * 57.3 / Math.max(Math.cos(lat * Math.PI / 180), 0.3));
+      const info = landAt(n);
+      if (!info.land || info.coast > 0.5 || info.coast < 0.08) continue;
+      // which way is the sea? try 16 directions, 0.45 units out
+      let seaDir = null, low = Infinity;
+      for (let j = 0; j < 16; j++) {
+        const b = (j / 16) * Math.PI * 2;
+        const east = new THREE.Vector3().crossVectors(Y_AXIS, n).normalize(), north = new THREE.Vector3().crossVectors(n, east);
+        const t = east.clone().multiplyScalar(Math.cos(b)).addScaledVector(north, Math.sin(b));
+        const m = n.clone().applyAxisAngle(new THREE.Vector3().crossVectors(n, t).normalize(), 0.45 / R).normalize();
+        const c = landAt(m).coast;
+        if (c < low) { low = c; seaDir = t; }
+      }
+      if (low < -0.25) best = { n, seaDir };
+    }
+  }
+  return best;
+}
+
+const docks = [];
+const boats = [];
+const boatWood = paint({ color: "#b98058" }), boatInside = paint({ color: "#8c5d3e" }), oarMat = paint({ color: "#d9b88c" });
+
+function makeBoatMesh() {
+  const g = new THREE.Group();
+  const hull = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), boatWood);
+  hull.scale.set(0.13, 0.085, 0.31); hull.position.y = 0.05; hull.castShadow = true;
+  const inside = new THREE.Mesh(new THREE.CircleGeometry(1, 18), boatInside);
+  inside.rotation.x = -Math.PI / 2; inside.scale.set(0.115, 0.29, 1); inside.position.y = 0.035;
+  g.add(hull, inside);
+  SEATS.forEach((z) => { const seat = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.015, 0.05), boatWood); seat.position.set(0, 0.06, z); g.add(seat); });
+  const oars = [-1, 1].map((side) => {
+    const pivot = new THREE.Group(); pivot.position.set(side * 0.12, 0.07, 0);
+    const oar = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.3, 5), oarMat);
+    oar.rotation.z = side * 1.2; oar.position.set(side * 0.1, -0.04, 0);
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.07, 0.03), oarMat);
+    blade.position.set(side * 0.21, -0.1, 0);
+    pivot.add(oar, blade); g.add(pivot); return pivot;
+  });
+  scene.add(g);
+  return { group: g, oars };
+}
+
+function addBoat(dir, face, dock) {
+  const b = { dir: dir.clone(), face: face.clone(), dock, speed: 0, mesh: makeBoatMesh(), wakeT: 0, target: null, targetFace: null };
+  boats.push(b);
+  placeBoat(b);
+  return b;
+}
+function placeBoat(b) {
+  const n = b.dir, fwd = b.face.clone().addScaledVector(n, -b.face.dot(n)).normalize();
+  const side = new THREE.Vector3().crossVectors(n, fwd).normalize();
+  const bob = Math.sin(clock * 1.6 + boats.indexOf(b)) * 0.006;
+  b.mesh.group.position.copy(n).multiplyScalar(R - 0.02 + bob);
+  b.mesh.group.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(side, n, fwd));
+  b.mesh.group.scale.setScalar(PEOPLE / 0.38);
+}
+
+// Build the docks (a little wooden pier and a lantern) and one boat each.
+DOCK_PLACES.forEach(([name, lat, lon]) => {
+  const shore = findShore(lat, lon);
+  if (!shore) return;
+  const { n, seaDir } = shore;
+  const moor = n.clone().applyAxisAngle(new THREE.Vector3().crossVectors(n, seaDir).normalize(), 0.32 / R).normalize();
+  const dock = { name, shore: n, moor, seaDir };
+  docks.push(dock);
+  const g = new THREE.Group();
+  const pier = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.02, 0.34), paint({ color: "#a87b55" }));
+  pier.position.set(0, 0.0, 0.17); pier.castShadow = true; g.add(pier);
+  [0.06, 0.2, 0.32].forEach((z) => [-0.05, 0.05].forEach((x) => {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.12, 5), paint({ color: "#7d5a3e" })); post.position.set(x, -0.04, z); g.add(post);
+  }));
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.008, 0.2, 5), paint({ color: "#5b4636" })); pole.position.set(0.06, 0.1, 0.02); g.add(pole);
+  const lamp = new THREE.Mesh(new THREE.OctahedronGeometry(0.025, 0), addNightLight(new THREE.MeshBasicMaterial({ color: "#ffffff" }), "0.80, 0.72, 0.55", "1.0, 0.84, 0.48"));
+  lamp.position.set(0.06, 0.21, 0.02); g.add(lamp);
+  const side = new THREE.Vector3().crossVectors(n, seaDir).normalize();
+  g.position.copy(n).multiplyScalar(Math.max(surfaceRadius(n), R) + 0.005);
+  g.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(side, n, seaDir)); // the pier points out to sea
+  scene.add(g);
+  dock.boat = addBoat(moor, side, docks.length - 1);
+});
+
+function boatOf(t) { return t.boat == null ? null : boats[t.boat]; }
+function nearestBoat(t) {
+  let best = -1, bd = Infinity;
+  boats.forEach((b, i) => { const d = distOnPlanet(t.dir, b.dir); if (d < bd) { bd = d; best = i; } });
+  return bd < BOARD_REACH ? best : -1;
+}
+function nearShore(b) { // is there land close ahead or around? returns a landing spot or null
+  for (let r = 0.15; r <= 0.6; r += 0.15) {
+    for (let k = 0; k < 12; k++) {
+      const a = (k / 12) * Math.PI * 2;
+      const fwd = b.face.clone().addScaledVector(b.dir, -b.face.dot(b.dir)).normalize();
+      const side = new THREE.Vector3().crossVectors(b.dir, fwd);
+      const t = fwd.clone().multiplyScalar(Math.cos(a)).addScaledVector(side, Math.sin(a));
+      const m = b.dir.clone().applyAxisAngle(new THREE.Vector3().crossVectors(b.dir, t).normalize(), r / R).normalize();
+      if (landAt(m).value >= 0.08) return m;
+    }
+  }
+  return null;
+}
+
+// The E key does boat things first. Returns true if it did something.
+function boatKey(i) {
+  if (room.active) return false;
+  const t = travelers[i], other = travelers[1 - i];
+  const b = boatOf(t);
+  if (b) {
+    const land = nearShore(b);
+    if (!land) { showPrompt("Row to a shore, then press E to get off.", 3); return true; }
+    getOff(boats.indexOf(b), land, false);
+    return true;
+  }
+  const bi = nearestBoat(t);
+  if (bi < 0) return false;
+  if (distOnPlanet(other.dir, boats[bi].dir) > BOARD_REACH || other.flight || t.flight) {
+    showPrompt("The boat needs both of you.", 3);
+    return true;
+  }
+  getOn(bi, false);
+  return true;
+}
+
+function getOn(bi, fromNetwork) {
+  const b = boats[bi];
+  if (!b || travelers.some((t) => t.boat != null)) return;
+  travelers.forEach((t) => { t.boat = bi; t.target = null; t.flight = null; t.lift = 0; });
+  // The dock this boat came from gets a new boat. Old boats left on shores
+  // are kept, but not too many.
+  if (b.dock != null) {
+    const d = docks[b.dock];
+    b.dock = null;
+    d.boat = addBoat(d.moor, new THREE.Vector3().crossVectors(d.shore, d.seaDir).normalize(), docks.indexOf(d));
+  }
+  boatHints.toldAlone = false;
+  playFlight();
+  showPrompt("Row together: both of you walk the same way.", 4);
+  if (!fromNetwork && calm.onBoard) calm.onBoard(bi);
+}
+
+function getOff(bi, land, fromNetwork, spots) {
+  const b = boats[bi];
+  if (!b) return;
+  const side = new THREE.Vector3().crossVectors(land, b.face).normalize();
+  travelers.forEach((t, i) => {
+    t.boat = null;
+    t.dir.copy(spots ? spots[i] : land.clone().applyAxisAngle(b.face.clone().normalize(), (i ? 0.12 : -0.12) / R).normalize());
+    if (landAt(t.dir).value < 0.06) t.dir.copy(land);
+    t.target = null;
+  });
+  b.speed = 0;
+  if (!fromNetwork && calm.onUnboard) calm.onUnboard(bi, travelers.map((t) => t.dir.toArray()));
+}
+
+// Each person's rowing direction (a direction on the ground, or nothing).
+function rowInput(t) {
+  let x = 0, y = 0;
+  if (keyDown(t, "left")) x -= 1;
+  if (keyDown(t, "right")) x += 1;
+  if (keyDown(t, "up")) y += 1;
+  if (keyDown(t, "down")) y -= 1;
+  if (t.input && performance.now() - t.input.time < 300) { x += t.input.x; y += t.input.y; }
+  const len = Math.hypot(x, y);
+  if (len < 0.1) return new THREE.Vector3();
+  const n = t.dir;
+  const right = camRight.clone().addScaledVector(n, -camRight.dot(n)).normalize();
+  const fwd = camUp.clone().addScaledVector(n, -camUp.dot(n)).normalize();
+  return right.multiplyScalar(x / Math.max(len, 1)).addScaledVector(fwd, y / Math.max(len, 1));
+}
+
+const boatHints = { toldAlone: false, toldShore: false };
+const wakes = [];
+function updateBoats(dt) {
+  boats.forEach((b) => {
+    const riding = travelers[0].boat === boats.indexOf(b);
+    if (riding && net.mode !== "guest") {
+      // Two rowing directions: the boat goes where they point together.
+      const rows = travelers.map((t) => (isRemote(t) ? (t.row && performance.now() - t.rowTime < 400 ? t.row : new THREE.Vector3()) : t.row || new THREE.Vector3()));
+      const active = rows.filter((r) => r.length() > 0.1);
+      let goal = 0;
+      const sum = rows[0].clone().add(rows[1]);
+      if (active.length === 2 && rows[0].clone().normalize().dot(rows[1].clone().normalize()) > 0.2) goal = BOAT_FAST;
+      else if (active.length >= 1 && sum.length() > 0.1) goal = BOAT_SLOW;
+      if (active.length === 1 && !boatHints.toldAlone) { boatHints.toldAlone = true; showPrompt("Row together to go faster.", 3); }
+      b.speed += (goal - b.speed) * Math.min(dt * 2, 1);
+      if (sum.length() > 0.1) {
+        const want = sum.addScaledVector(b.dir, -sum.dot(b.dir)).normalize();
+        b.face.lerp(want, Math.min(dt * 3, 1)).addScaledVector(b.dir, -b.face.dot(b.dir)).normalize();
+      }
+      if (b.speed > 0.01) {
+        const axis = new THREE.Vector3().crossVectors(b.dir, b.face).normalize();
+        const next = b.dir.clone().applyAxisAngle(axis, (b.speed * dt) / R).normalize();
+        if (landAt(next).coast < -0.08) b.dir.copy(next); else b.speed = 0; // the shore stops the boat
+      }
+      b.wakeT += dt;
+      if (b.speed > 0.4 && b.wakeT > 0.3) { b.wakeT = 0; addWake(b); }
+    } else if (riding && b.target) { // guest: follow the host's boat
+      b.dir.lerp(b.target, 1 - Math.exp(-dt * 10)).normalize();
+      if (b.targetFace) b.face.lerp(b.targetFace, 1 - Math.exp(-dt * 10)).normalize();
+      b.speed = b.targetSpeed || 0;
+    }
+    placeBoat(b);
+    // oars swing while rowing
+    const row = riding ? Math.sin(clock * 6) * Math.min(b.speed / BOAT_FAST, 1) : 0;
+    b.mesh.oars.forEach((o, k) => { o.rotation.y = row * 0.6 * (k ? -1 : 1); });
+  });
+  // Seats: travelers in a boat sit in it.
+  travelers.forEach((t, i) => {
+    const b = boatOf(t);
+    if (!b) return;
+    const seat = new THREE.Vector3(0, 0, SEATS[i] * PEOPLE / 0.38).applyQuaternion(b.mesh.group.quaternion);
+    t.dir.copy(b.mesh.group.position.clone().add(seat)).normalize();
+    t.face.copy(b.face);
+  });
+  // Near a shore: say how to get off (once per visit to a shore).
+  const riding = travelers.find((t) => t.boat != null);
+  if (riding) {
+    const near = nearShore(boatOf(riding));
+    if (near && !boatHints.toldShore) { boatHints.toldShore = true; showPrompt(net.mode === "local" ? "Land! Press E or Enter to get off." : "Land! Press E to get off.", 4); }
+    if (!near) boatHints.toldShore = false;
+  }
+  // Wakes fade out.
+  for (let k = wakes.length - 1; k >= 0; k--) {
+    const w = wakes[k], age = clock - w.born;
+    if (age > 1.8) { scene.remove(w.mesh); wakes.splice(k, 1); continue; }
+    w.mesh.scale.setScalar(1 + age * 2.2);
+    w.mesh.material.opacity = 0.55 * (1 - age / 1.8);
+  }
+}
+const wakeGeo = new THREE.RingGeometry(0.05, 0.07, 24);
+function addWake(b) {
+  const m = new THREE.Mesh(wakeGeo, new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide }));
+  const back = b.dir.clone().applyAxisAngle(new THREE.Vector3().crossVectors(b.dir, b.face).normalize(), -0.2 / R).normalize();
+  m.position.copy(back).multiplyScalar(R + 0.012);
+  m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), back);
+  scene.add(m);
+  wakes.push({ mesh: m, born: clock });
+}
+
+// Outside: tell people at a dock what to do (once per dock visit).
+let toldBoat = -1;
+function updateBoatHint() {
+  if (room.active || travelers.some((t) => t.boat != null)) { toldBoat = -1; return; }
+  const mine = net.mode === "local" ? travelers : [travelers[net.me]];
+  const bi = mine.map(nearestBoat).find((x) => x >= 0);
+  if (bi != null && bi >= 0 && bi !== toldBoat) {
+    showPrompt(`A boat. Stand by it together, then press ${net.mode === "local" ? "E or Enter" : "E"}.`, 4);
+  }
+  toldBoat = bi != null ? bi : -1;
+}
+
+function resetBoats() {
+  travelers.forEach((t) => { t.boat = null; });
+  boats.forEach((b) => scene.remove(b.mesh.group));
+  boats.length = 0;
+  docks.forEach((d, i) => { d.boat = addBoat(d.moor, new THREE.Vector3().crossVectors(d.shore, d.seaDir).normalize(), i); });
+}
+
+// ---------------------------------------------------------------------
 // 7e. Time: day and night, time zones and seasons, from the REAL clock.
 // The sun is where it really is now (UTC time and date), so half the earth
 // is in night, and seasons follow the real date. T = time-lapse,
@@ -1929,7 +2232,7 @@ function updateCamera(dt) {
   // It moves back when the two are far apart, so both stay on screen.
   const sep = Math.min(distOnPlanet(a.dir, b.dir), net.mode !== "local" ? 4 : 99);
   const d = 8 * PEOPLE + Math.min(sep, 14) * 0.7;   // the camera comes closer when people are smaller
-  cam.groundR += (surfaceRadius(cam.focus) - cam.groundR) * Math.min(dt * 2, 1); // follow hills smoothly
+  cam.groundR += (Math.max(surfaceRadius(cam.focus), R) - cam.groundR) * Math.min(dt * 2, 1); // follow hills smoothly (never under the sea)
   const ground = cam.focus.clone().multiplyScalar(cam.groundR + 0.1);
   // Looking down at about 50°: you see the horizon, and trees rarely hide the travelers.
   const nearPos = ground.clone().addScaledVector(cam.focus, d * 0.78).addScaledVector(cam.north, -d * 0.66);
@@ -1999,6 +2302,7 @@ function startOver(fromNetwork = false) {
   if (net.mode === "guest" && !fromNetwork) { if (calm.onResetRequest) calm.onResetRequest(); return; }
   if (net.mode === "host" && !fromNetwork && calm.onReset) calm.onReset();
   if (room.active) leaveRoom(true);
+  resetBoats();
   doors.forEach((d) => { d.visited = false; d.rested = false; d.pot.visible = false; });
   flowers.length = 0;
   flowerMesh.count = 0;
@@ -2115,6 +2419,7 @@ function loop(now) {
   updateClock();
   travelers.forEach((t) => walk(t, dt));
   keepApart();
+  updateBoats(dt);
   updateCamera(dt);
   travelers.forEach(placeTraveler);
   growFlowers();
@@ -2126,6 +2431,7 @@ function loop(now) {
   updateRings();
   updateArrows();
   updateDoorHint();
+  updateBoatHint();
   clouds.rotation.y += dt * 0.01;
   updateAnimals(dt);
   waterTime.value = clock;
@@ -2138,4 +2444,4 @@ document.getElementById("loading").classList.add("done"); // the earth is ready
 // For testing in the browser console.
 window.calm = { travelers, flowers, cam, sound, toggleView, net, addFlower, startOver, toast: null,
   wonder, triggerWonder, callOut, callKey, offer, doors, room, enterRoom, leaveRoom, restTogether,
-  timeState, setTime, sunDir, season };
+  timeState, setTime, sunDir, season, boats, docks, getOn, getOff, nearShore };

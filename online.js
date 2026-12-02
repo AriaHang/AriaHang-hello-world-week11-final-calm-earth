@@ -57,6 +57,16 @@ function onMessage(msg) {
     other.targetFace = f ? other.dir.clone().fromArray(f) : null;
     other.remoteMoving = !!msg.moving;
     other.lastHeard = performance.now();
+    // rowing direction (for the host's boat)
+    if (Array.isArray(msg.row) && msg.row.length === 3 && msg.row.every(Number.isFinite)) {
+      const v = other.dir.clone().fromArray(msg.row);
+      other.row = v.length() > 1.5 ? v.normalize() : v; other.rowTime = performance.now();
+    }
+    // the host's boat position (guest only)
+    if (calm.net.mode === "guest" && Array.isArray(msg.boat) && msg.boat.length === 8 && msg.boat.every(Number.isFinite)) {
+      const b = calm.boats[msg.boat[0]], d = vec3(msg.boat.slice(1, 4)), f = vec3(msg.boat.slice(4, 7));
+      if (b && d && f) { b.target = (b.target || b.dir.clone()).fromArray(d); b.targetFace = (b.targetFace || b.face.clone()).fromArray(f); b.targetSpeed = Math.max(0, Math.min(2, msg.boat[7])); }
+    }
     if (Array.isArray(msg.room) && msg.room.length === 3 && msg.room.every(Number.isFinite)) {
       const oi = calm.net.me === 0 ? 1 : 0;
       other.roomTarget = (other.roomTarget || calm.room.pos[oi].clone()).set(
@@ -85,6 +95,15 @@ function onMessage(msg) {
     calm.leaveRoom(true);
   } else if (msg.type === "rest") {
     calm.restTogether(true);
+  } else if (msg.type === "board") {
+    const i = Number(msg.boat);
+    if (Number.isInteger(i) && i >= 0 && i < calm.boats.length) calm.getOn(i, true);
+  } else if (msg.type === "unboard") {
+    const i = Number(msg.boat), spots = Array.isArray(msg.spots) ? msg.spots.map(vec3) : [];
+    if (Number.isInteger(i) && i >= 0 && i < calm.boats.length && spots.length === 2 && spots.every(Boolean)) {
+      const sp = spots.map((a) => calm.travelers[0].dir.clone().fromArray(a));
+      calm.getOff(i, sp[0], true, sp);
+    }
   } else if (msg.type === "time") {
     const off = Number(msg.offset), rate = Number(msg.rate);
     if (Number.isFinite(off) && Math.abs(off) < 3.2e10 && [0, 3600, 21600].includes(rate)) calm.setTime(off, rate);
@@ -113,7 +132,10 @@ setInterval(() => {
   if (calm.net.mode === "local") return;
   const me = calm.travelers[calm.net.me];
   const r = calm.room.active ? calm.room.pos[calm.net.me] : null;
+  const bi = me.boat != null ? me.boat : -1, b = bi >= 0 ? calm.boats[bi] : null;
   send({ type: "pos", dir: me.dir.toArray(), face: me.face.toArray(), moving: me.moving,
+         row: me.row ? me.row.toArray() : null,
+         boat: b && calm.net.mode === "host" ? [bi, ...b.dir.toArray(), ...b.face.toArray(), b.speed] : null,
          room: r ? [r.x, r.y, calm.room.face[calm.net.me]] : null });
 }, SEND_EVERY);
 
@@ -122,6 +144,8 @@ calm.onFlower = (f) => send({ type: "flower", f });
 calm.onReset = () => send({ type: "reset" });
 calm.onResetRequest = () => send({ type: "reset-request" });
 calm.onCall = () => send({ type: "call" });
+calm.onBoard = (boat) => send({ type: "board", boat });
+calm.onUnboard = (boat, spots) => send({ type: "unboard", boat, spots });
 calm.onTime = (offset, rate) => send({ type: "time", offset, rate });
 calm.onEnter = (house) => send({ type: "enter", house });
 calm.onExit = () => send({ type: "exit" });
