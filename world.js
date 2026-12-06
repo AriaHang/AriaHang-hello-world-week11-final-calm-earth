@@ -20,7 +20,7 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true 
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 500);
+const camera = new THREE.PerspectiveCamera(45, 1, 0.4, 220); // near/far change with the view (see updateCamera)
 
 scene.add(new THREE.HemisphereLight(0xe8f4ff, 0x6d6a5a, 0.55));
 const sun = new THREE.DirectionalLight(0xfff1d8, 0.8);
@@ -326,7 +326,7 @@ function landAt(n) {
 
 function surfaceRadius(n) { // how far the ground is from the center
   const info = landAt(n);
-  if (!info.land) return R - 0.04 - Math.min(-info.coast / 4, 1) * 0.5; // shallow near the coast
+  if (!info.land) return R - 0.09 - Math.min(-info.coast / 4, 1) * 0.45; // shallow near the coast (but clearly under the water, so it does not flicker)
   // Land rises slowly from the beach, so coasts are gentle slopes, not cliffs.
   const rise = THREE.MathUtils.smoothstep(info.coast, 0, 2.2);
   const hills = Math.max((fbm(n, 11) - 0.4) * 0.12, 0) * rise;
@@ -471,7 +471,7 @@ RIVERS.forEach(([name, pts]) => {
     const side = new THREE.Vector3().crossVectors(n, dir).normalize();
     const t = i / (dense.length - 1);
     const width = THREE.MathUtils.lerp(0.075, 0.025, t);       // wide at the mouth, thin at the source
-    const r = Math.max(surfaceRadius(n), R) + 0.012;
+    const r = Math.max(surfaceRadius(n), R) + 0.02; // a little above the ground, so it does not flicker
     [-1, 1].forEach((sgn, j) => {
       const p = n.clone().multiplyScalar(r).addScaledVector(side, sgn * width);
       pos.push(p.x, p.y, p.z); uv.push(t, j); along.push(i * 0.12);
@@ -2256,6 +2256,11 @@ function updateCamera(dt) {
   const nearLook = ground.clone().addScaledVector(cam.north, 1.1 * PEOPLE);
 
   camera.position.lerpVectors(farPos, nearPos, s);
+  // Depth range: the smaller the gap between "near" and "far", the less two close
+  // surfaces flicker (z-fighting). The far view is 24+ units from the ground; the
+  // close view about 3. Far stays at 220 so the stars (160 from the center) still show.
+  const nearClip = THREE.MathUtils.lerp(4, 0.4, s);
+  if (Math.abs(camera.near - nearClip) > 0.01) { camera.near = nearClip; camera.updateProjectionMatrix(); }
   camera.up.copy(cam.north).lerp(cam.focus, s).normalize();
   camera.lookAt(farLook.lerp(nearLook, s));
   camera.updateMatrixWorld();
