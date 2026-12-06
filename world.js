@@ -540,6 +540,17 @@ function placeOnSurface(matrix, n, lift, scale, yaw) {
 const CLEARING = { dir: fromLatLon(51.3, 12), r: 0.45 };
 function inClearing(n) { return n.angleTo(CLEARING.dir) * R < CLEARING.r; }
 
+// Where the boat docks are (built in 7f). Listed here so houses can keep away from them.
+const DOCK_PLACES = [ // [name, lat, lon]: near real crossings
+  ["Gibraltar", 36.3, -5.6], ["Brittany", 48.4, -4.6], ["Dover", 51.1, 1.3], ["Calais", 50.95, 1.85],
+  ["Tangier", 35.7, -5.9], ["Dakar", 14.7, -17.3], ["Cape Town", -33.9, 18.5],
+  ["New York", 40.6, -74], ["San Francisco", 37.8, -122.5], ["Miami", 25.8, -80.2],
+  ["Rio de Janeiro", -22.9, -43.2], ["Lima", -12.05, -77.15],
+  ["Singapore", 1.3, 103.9], ["Busan", 35.1, 129.05], ["Kobe", 34.65, 135.2],
+  ["Sydney", -33.85, 151.25], ["Darwin", -12.45, 130.85],
+];
+const DOCK_SHORES = DOCK_PLACES.map(([, lat, lon]) => findShore(lat, lon)); // the exact shore spot of each dock (or null)
+
 // Find a random spot that passes a test (seeded), outside the clearing.
 function findSpot(test, tries = 400) {
   for (let i = 0; i < tries; i++) {
@@ -705,7 +716,15 @@ function buildThings() {
   const roofCols = [C("#d9937a"), C("#e0a98c"), C("#7fb3ad"), C("#9bb592"), C("#c9a27c"), C("#e8c49a")];
   const villages = [], houses = [];
   // Villages per continent (so every continent has some), plus one near the start.
-  const QUOTA = [["Europe", 6], ["Asia", 10], ["Africa", 7], ["North America", 7], ["South America", 6], ["Oceania", 4]];
+  // (Dec 6: fewer villages than before, so the world feels less repeated.)
+  const QUOTA = [["Europe", 4], ["Asia", 6], ["Africa", 4], ["North America", 4], ["South America", 3], ["Oceania", 3]];
+  // No overlapping houses: a new house must keep this much space from every house
+  // already placed (about one house of empty ground between two houses).
+  const HOUSE_GAP = 0.3; // times (scale A + scale B); a house is about 0.24 x scale wide from its center
+  const STARTS = [fromLatLon(48, 8), fromLatLon(48, 14)]; // where the travelers start (see makeTraveler below)
+  const nearStart = (n) => STARTS.some((d) => distOnPlanet(d, n) < 0.8); // so E at the start calls, and does not open a door
+  const nearDock = (n) => DOCK_SHORES.some((d) => d && distOnPlanet(d.n, n) < 0.75); // keep docks and boats free
+  const roomFor = (at, sc) => houses.every((o) => distOnPlanet(o.dir, at) >= HOUSE_GAP * (o.scale + sc));
   const homeLike = (info) => info.land && ["meadow", "forest", "savanna", "taiga", "jungle", "grassland", "mediterranean"].includes(info.biome) && info.coast > 0.8 && info.mount < 0.3;
   const wanted = [{ near: fromLatLon(48.8, 8.3) }]; // the home village: just west of the start (the stones are north, the Alps south)
   QUOTA.forEach(([name, k]) => { for (let i = 0; i < k; i++) wanted.push({ name }); });
@@ -724,10 +743,16 @@ function buildThings() {
     villages.push(spot.n);
     const count = 2 + Math.floor(worldRandom() * 3);
     for (let h = 0; h < count; h++) {
-      const side = randomDir(worldRandom).cross(spot.n).normalize();
-      const at = spot.n.clone().applyAxisAngle(side, (0.45 + worldRandom() * 0.75) / R).normalize();
-      if (!landAt(at).land || inClearing(at)) continue;
-      const yaw = worldRandom() * 6.28, sc = 1.25 + worldRandom() * 0.25;
+      const sc = 1.25 + worldRandom() * 0.25;
+      let at = null;
+      for (let t = 0; t < 8 && !at; t++) { // try a few spots around the village center
+        const side = randomDir(worldRandom).cross(spot.n).normalize();
+        const spread = w.near ? 0.3 : 0.75; // the home village stays close together, near the start
+        const n = spot.n.clone().applyAxisAngle(side, (0.45 + worldRandom() * spread) / R).normalize();
+        if (landAt(n).land && !inClearing(n) && !nearStart(n) && !nearDock(n) && roomFor(n, sc)) at = n;
+      }
+      if (!at) continue; // no free space left: this village stays smaller
+      const yaw = worldRandom() * 6.28;
       placeOnSurface(m, at, -0.02, sc, yaw);
       addInstance(wall, m, T(0, 0.11, 0), wallCols[Math.floor(worldRandom() * wallCols.length)]);
       addInstance(roof, m, T(0, 0.3, 0), roofCols[Math.floor(worldRandom() * roofCols.length)]);
@@ -1731,14 +1756,6 @@ function updateDoorHint() {
 // boat stays there, and the dock gets a new boat.
 // ---------------------------------------------------------------------
 
-const DOCK_PLACES = [ // [name, lat, lon]: near real crossings
-  ["Gibraltar", 36.3, -5.6], ["Brittany", 48.4, -4.6], ["Dover", 51.1, 1.3], ["Calais", 50.95, 1.85],
-  ["Tangier", 35.7, -5.9], ["Dakar", 14.7, -17.3], ["Cape Town", -33.9, 18.5],
-  ["New York", 40.6, -74], ["San Francisco", 37.8, -122.5], ["Miami", 25.8, -80.2],
-  ["Rio de Janeiro", -22.9, -43.2], ["Lima", -12.05, -77.15],
-  ["Singapore", 1.3, 103.9], ["Busan", 35.1, 129.05], ["Kobe", 34.65, 135.2],
-  ["Sydney", -33.85, 151.25], ["Darwin", -12.45, 130.85],
-];
 const BOARD_REACH = 0.6;        // how close to the boat counts as "by the boat" (people stand on the shore, the boat is ~0.3 out)
 const BOAT_FAST = 1.1;          // world units per second when both row the same way
 const BOAT_SLOW = 0.22;         // one person alone: a slow drift
@@ -1810,8 +1827,8 @@ function placeBoat(b) {
 }
 
 // Build the docks (a little wooden pier and a lantern) and one boat each.
-DOCK_PLACES.forEach(([name, lat, lon]) => {
-  const shore = findShore(lat, lon);
+DOCK_PLACES.forEach(([name], i) => {
+  const shore = DOCK_SHORES[i];
   if (!shore) return;
   const { n, seaDir } = shore;
   const moor = n.clone().applyAxisAngle(new THREE.Vector3().crossVectors(n, seaDir).normalize(), 0.32 / R).normalize();
