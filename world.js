@@ -1155,12 +1155,50 @@ function makeHat(id, color) {
   }
   return g;
 }
+// How a traveler looks (Dec 7): hair style, hair color, skin and coat color.
+// No "boy / girl" choice: any mix is fine. Hair sits under the hat.
+const HAIR_STYLES = ["Short", "Bob", "Long", "Ponytail", "Two buns", "Curly"];
+const HAIR_COLORS = ["#2b2426", "#5a3a28", "#8a5a36", "#e3c27a", "#c8643a", "#f2a7b8", "#7fa8d9"];
+const SKINS = ["#f6e2d0", "#f3dcc7", "#e0b48f", "#c68e62", "#9a6440", "#6b4430"];
+const COATS = ["#3d6f8f", "#b0556a", "#e8b04a", "#6aa36f", "#8a6fc4", "#e07b4a", "#f4efe4", "#4a4650"];
+function makeHair(style, color) {
+  const g = new THREE.Group(), mat = paint({ color, brush: 0.06 });
+  const put = (geo, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; g.add(m); return m; };
+  // a shell around the back and sides of the head (the face, at +z, stays free)
+  const shell = (r, t0, t1) => new THREE.SphereGeometry(r, 16, 10, Math.PI - 0.5, Math.PI + 1.0, Math.PI * t0, Math.PI * (t1 - t0));
+  if (style === 1) put(shell(0.182, 0.25, 0.72), 0, 0.7, -0.005);                                            // bob
+  else if (style === 2) { put(shell(0.182, 0.25, 0.78), 0, 0.7, -0.005); put(new THREE.BoxGeometry(0.3, 0.22, 0.06), 0, 0.55, -0.13); } // long
+  else if (style === 3) { put(shell(0.178, 0.25, 0.6), 0, 0.7, 0); put(new THREE.SphereGeometry(0.05, 10, 8), 0, 0.7, -0.2); put(new THREE.CylinderGeometry(0.035, 0.015, 0.2, 8), 0, 0.58, -0.21); } // ponytail
+  else if (style === 4) { put(shell(0.178, 0.25, 0.6), 0, 0.7, 0); put(new THREE.SphereGeometry(0.065, 10, 8), 0.15, 0.62, -0.06); put(new THREE.SphereGeometry(0.065, 10, 8), -0.15, 0.62, -0.06); } // two buns
+  else if (style === 5) { // curly: many small balls around the back and sides
+    for (let k = 0; k < 14; k++) { const a = Math.PI * (0.15 + 0.7 * (k % 7) / 6) + Math.PI, y = k < 7 ? 0.74 : 0.62; put(new THREE.IcosahedronGeometry(0.06, 0), Math.cos(a) * 0.16, y, Math.sin(a) * 0.16 * 0.9); }
+  } else { put(new THREE.SphereGeometry(0.045, 8, 6), 0.15, 0.66, -0.03); put(new THREE.SphereGeometry(0.045, 8, 6), -0.15, 0.66, -0.03); put(shell(0.176, 0.3, 0.55), 0, 0.7, 0); } // short
+  return g;
+}
+function setLook(i, look) {
+  const t = travelers[i];
+  if (!t) return;
+  const L = { ...t.look, ...look };
+  const ok = (v, list) => Number.isInteger(v) && v >= 0 && v < list.length;
+  if (!ok(L.hair, HAIR_STYLES) || !ok(L.hairColor, HAIR_COLORS) || !ok(L.skin, SKINS) || !ok(L.coat, COATS)) return;
+  const old = t.look;
+  t.look = L;
+  t.mats.skin.color.set(SKINS[L.skin]);
+  t.mats.cloth.color.set(COATS[L.coat]);
+  if (old.hair !== L.hair || old.hairColor !== L.hairColor || !t.hair) {
+    if (t.hair) { t.inner.remove(t.hair); t.hair.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } }); }
+    t.hair = makeHair(L.hair, HAIR_COLORS[L.hairColor]); t.inner.add(t.hair);
+  }
+  if (t.hatId === "beanie" && old.coat !== L.coat) { t.hatId = ""; wear(i, "beanie"); } // the beanie matches the coat
+}
+const lookCode = (L) => [L.hair, L.hairColor, L.skin, L.coat].join(","); // sent online with the position
+
 function wear(i, id) {
   const t = travelers[i];
   if (!t || !HATS.some((h) => h.id === id) || t.hatId === id) return;
   t.inner.remove(t.hat);
   t.hat.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } });
-  t.hat = makeHat(id, t.color);
+  t.hat = makeHat(id, t.look ? COATS[t.look.coat] : t.color);
   t.inner.add(t.hat);
   t.hatId = id; // online: sent with the position, so the friend sees it
 }
@@ -1212,7 +1250,10 @@ function makeTraveler(name, color, startDir, keys) {
   holder.add(body, label, spot);
   holder.userData = { label, spot };
   scene.add(holder);
-  return { name, color, hat, hatId: "beanie", body: holder, inner: body, limbs: body.userData.limbs, dir: startDir.clone().normalize(), face: new THREE.Vector3(), keys, moving: false, start: startDir.clone().normalize() };
+  const hair = makeHair(0, HAIR_COLORS[name === "1" ? 1 : 3]);
+  body.add(hair);
+  return { name, color, hat, hatId: "beanie", hair, mats: { cloth, skin }, look: { hair: 0, hairColor: name === "1" ? 1 : 3, skin: 1, coat: name === "1" ? 0 : 1 },
+    body: holder, inner: body, limbs: body.userData.limbs, dir: startDir.clone().normalize(), face: new THREE.Vector3(), keys, moving: false, start: startDir.clone().normalize() };
 }
 
 const travelers = [
@@ -3631,4 +3672,4 @@ document.getElementById("loading").classList.add("done"); // the earth is ready
 // For testing in the browser console.
 window.calm = { travelers, flowers, cam, sound, toggleView, net, addFlower, startOver, toast: null,
   wonder, triggerWonder, callOut, callKey, offer, doors, room, enterRoom, leaveRoom, restTogether,
-  timeState, setTime, sunDir, season, boats, docks, getOn, getOff, nearShore, petAnimal, animalCount: animals.list.length, emote, say, chat, CHAT_MAX, act, HATS, wardrobe, wear, LANDMARKS, toggleMap, visited, album, addToAlbum, startFishing, stopFishing, catchFish, fishSpot };
+  timeState, setTime, sunDir, season, boats, docks, getOn, getOff, nearShore, petAnimal, animalCount: animals.list.length, emote, say, chat, CHAT_MAX, act, HATS, wardrobe, wear, LANDMARKS, toggleMap, visited, album, addToAlbum, HAIR_STYLES, HAIR_COLORS, SKINS, COATS, setLook, lookCode, startFishing, stopFishing, catchFish, fishSpot };

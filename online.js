@@ -57,7 +57,11 @@ function onMessage(msg) {
     other.targetFace = f ? other.dir.clone().fromArray(f) : null;
     other.remoteMoving = !!msg.moving;
     other.trying = !!msg.trying;
-    if (typeof msg.hat === "string" && msg.hat !== other.hatId) calm.wear(calm.net.me === 0 ? 1 : 0, msg.hat); // wear() checks the name // holds a walk key (stands up from sitting, even at the water's edge)
+    if (typeof msg.hat === "string" && msg.hat !== other.hatId) calm.wear(calm.net.me === 0 ? 1 : 0, msg.hat); // wear() checks the name
+    if (typeof msg.look === "string" && msg.look !== calm.lookCode(other.look)) { // the friend's hair, skin and coat (setLook() checks the numbers)
+      const [hair, hairColor, skin, coat] = msg.look.split(",").map(Number);
+      calm.setLook(calm.net.me === 0 ? 1 : 0, { hair, hairColor, skin, coat });
+    } // holds a walk key (stands up from sitting, even at the water's edge)
     other.lastHeard = performance.now();
     // rowing direction (for the host's boat)
     if (Array.isArray(msg.row) && msg.row.length === 3 && msg.row.every(Number.isFinite)) {
@@ -155,7 +159,7 @@ setInterval(() => {
   const me = calm.travelers[calm.net.me];
   const r = calm.room.active ? calm.room.pos[calm.net.me] : null;
   const bi = me.boat != null ? me.boat : -1, b = bi >= 0 ? calm.boats[bi] : null;
-  send({ type: "pos", dir: me.dir.toArray(), face: me.face.toArray(), moving: me.moving, trying: !!me.trying, hat: me.hatId,
+  send({ type: "pos", dir: me.dir.toArray(), face: me.face.toArray(), moving: me.moving, trying: !!me.trying, hat: me.hatId, look: calm.lookCode(me.look),
          row: me.row ? me.row.toArray() : null,
          boat: b && calm.net.mode === "host" ? [bi, ...b.dir.toArray(), ...b.face.toArray(), b.speed] : null,
          room: r ? [r.x, r.y, calm.room.face[calm.net.me]] : null });
@@ -366,6 +370,29 @@ let sayTimes = []; // when the friend's last messages came (to ignore flooding)
   const fill = () => {
     list.textContent = "";
     const t = calm.travelers[calm.net.mode === "local" ? wearer : calm.net.me];
+    const i = calm.net.mode === "local" ? wearer : calm.net.me;
+    const title = (text) => { const h = document.createElement("p"); h.className = "ward-title"; h.textContent = text; list.appendChild(h); };
+    const swatches = (key, colors, label) => { // a row of round color buttons
+      const row = document.createElement("div"); row.className = "swatches";
+      colors.forEach((c, k) => {
+        const b = document.createElement("button"); b.type = "button"; b.className = "swatch"; b.style.background = c;
+        b.setAttribute("aria-label", `${label} ${k + 1}`); b.setAttribute("aria-pressed", String(t.look[key] === k));
+        b.addEventListener("click", () => { calm.setLook(i, { [key]: k }); fill(); });
+        row.appendChild(b);
+      });
+      list.appendChild(row);
+    };
+    title("Hair");
+    calm.HAIR_STYLES.forEach((name, k) => {
+      const b = document.createElement("button"); b.type = "button"; b.textContent = name;
+      b.setAttribute("aria-pressed", String(t.look.hair === k));
+      b.addEventListener("click", () => { calm.setLook(i, { hair: k }); fill(); });
+      list.appendChild(b);
+    });
+    title("Hair color"); swatches("hairColor", calm.HAIR_COLORS, "Hair color");
+    title("Skin"); swatches("skin", calm.SKINS, "Skin");
+    title("Coat"); swatches("coat", calm.COATS, "Coat color");
+    title("Hats");
     calm.HATS.forEach((h) => {
       const b = document.createElement("button");
       b.type = "button";

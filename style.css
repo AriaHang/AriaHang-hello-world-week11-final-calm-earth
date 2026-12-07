@@ -238,3 +238,9 @@ kbd {
 .album-card strong { display: block; font-size: 15px; }
 .album-empty { margin: 0; opacity: 0.8; }
 #albumClose { align-self: center; color: #3f3328; background: #efe2c4; border-color: #b8995f; }
+/* Wardrobe: hair, colors and hats */
+.ward-panel { max-height: calc(100% - 220px); overflow: auto; }
+.ward-title { flex-basis: 100%; margin: 6px 0 0; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; opacity: 0.75; }
+.swatches { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 6px; }
+.swatch { width: 28px; height: 28px; min-width: 0; padding: 0; border-radius: 50%; border: 2px solid rgba(255,255,255,0.6); }
+.swatch[aria-pressed="true"] { outline: 3px solid currentColor; outline-offset: 1px; }
