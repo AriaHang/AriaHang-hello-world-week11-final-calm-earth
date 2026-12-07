@@ -584,7 +584,8 @@ function buildThings() {
   // Rounder, softer plants (like the references): bushy trees made of a few
   // leaf balls, pines made of soft tiers, cacti with arms.
   const S = (r, d = 1) => new THREE.IcosahedronGeometry(r, d);
-  const bushGeo = mergeShapes([[S(0.24), M4(0, 0.5, 0)], [S(0.18), M4(0.15, 0.42, 0.05)], [S(0.17), M4(-0.13, 0.44, -0.06)], [S(0.15), M4(0.02, 0.66, -0.03)]]);
+  // Performance: only the big leaf ball is round (detail 1, 80 triangles); the small ones are simple (detail 0, 20 triangles).
+  const bushGeo = mergeShapes([[S(0.24), M4(0, 0.5, 0)], [S(0.18, 0), M4(0.15, 0.42, 0.05)], [S(0.17, 0), M4(-0.13, 0.44, -0.06)], [S(0.15, 0), M4(0.02, 0.66, -0.03)]]);
   const pineGeo = mergeShapes([[new THREE.ConeGeometry(0.24, 0.36, 9), M4(0, 0.36, 0)], [new THREE.ConeGeometry(0.19, 0.3, 9), M4(0, 0.55, 0)], [new THREE.ConeGeometry(0.13, 0.26, 9), M4(0, 0.72, 0)]]);
   const acaciaGeo = mergeShapes([[S(0.3, 1), M4(0, 0.4, 0, 1, 0.28, 1)], [S(0.18, 1), M4(0.18, 0.43, 0.05, 1, 0.3, 1)]]);
   const cactusGeo = mergeShapes([[new THREE.CylinderGeometry(0.06, 0.07, 0.46, 9), M4(0, 0.23, 0)], [S(0.06, 1), M4(0, 0.46, 0)],
@@ -661,7 +662,7 @@ function buildThings() {
     [new THREE.ConeGeometry(0.018, 0.16, 4), M4(0.02, 0.08, 0.01)],
     [new THREE.ConeGeometry(0.018, 0.12, 4), M4(0.04, 0.06, -0.01).multiply(new THREE.Matrix4().makeRotationZ(-0.3))]]);
   const tuft = instanced(tuftGeo, "#ffffff", 2600, { brush: 0.08 });
-  const posy = instanced(mergeShapes([[S(0.045, 1), M4(0, 0.04, 0)], [S(0.035, 1), M4(0.05, 0.03, 0.02)], [S(0.03, 1), M4(-0.04, 0.03, -0.02)]]), "#ffffff", 900, { brush: 0.05 });
+  const posy = instanced(mergeShapes([[S(0.045, 0), M4(0, 0.04, 0)], [S(0.035, 0), M4(0.05, 0.03, 0.02)], [S(0.03, 0), M4(-0.04, 0.03, -0.02)]]), "#ffffff", 900, { brush: 0.05 }); // tiny, so detail 0 is enough
   [tuft, posy].forEach((mesh) => { mesh.count = mesh.instanceMatrix.count; for (let i = 0; i < mesh.count; i++) mesh.setColorAt(i, C("#ffffff")); mesh.count = 0; mesh.castShadow = false; });
   const grassCols = { meadow: C("#a6cc72"), forest: C("#8dba6a"), savanna: C("#d4c47e"), jungle: C("#7cb46a"), taiga: C("#86ad7c"),
     tundra: C("#bac29c"), grassland: C("#d6d78f"), mediterranean: C("#c2c48e"), wetland: C("#8fbc7c") }; // a bit lighter than the ground
@@ -811,8 +812,8 @@ const animals = (() => {
   const S = (r, d = 1) => new THREE.IcosahedronGeometry(r, d);
   const leg = (x, z, h) => [new THREE.CylinderGeometry(0.012, 0.012, h, 6), M4(x, h / 2, z)];
   // A fluffy sheep: a cloud of wool balls, a dark face and legs.
-  const wool = instanced(mergeShapes([[S(0.06), M4(0, 0.09, 0)], [S(0.05), M4(0.03, 0.1, 0.04)], [S(0.05), M4(-0.03, 0.1, -0.04)],
-    [S(0.045), M4(0.03, 0.08, -0.04)], [S(0.045), M4(-0.03, 0.08, 0.04)], [S(0.04), M4(0, 0.13, 0.0)]]), "#f7f3ea", 90, { brush: 0.06 });
+  const wool = instanced(mergeShapes([[S(0.06, 0), M4(0, 0.09, 0)], [S(0.05, 0), M4(0.03, 0.1, 0.04)], [S(0.05, 0), M4(-0.03, 0.1, -0.04)], // small balls: detail 0
+    [S(0.045, 0), M4(0.03, 0.08, -0.04)], [S(0.045, 0), M4(-0.03, 0.08, 0.04)], [S(0.04, 0), M4(0, 0.13, 0.0)]]), "#f7f3ea", 90, { brush: 0.06 });
   const sheepDark = instanced(mergeShapes([[S(0.032), M4(0, 0.1, 0.085, 0.9, 1, 1.2)], leg(0.03, 0.035, 0.06), leg(-0.03, 0.035, 0.06), leg(0.03, -0.035, 0.06), leg(-0.03, -0.035, 0.06),
     [S(0.012), M4(0.03, 0.12, 0.08)], [S(0.012), M4(-0.03, 0.12, 0.08)]]), "#4a4246", 90);
   // A deer: body, neck, head, legs, a white tail and small antlers.
@@ -862,7 +863,12 @@ const animals = (() => {
 
 const am = new THREE.Matrix4();
 function updateAnimals(dt) {
+  // Performance: animals nobody can see wait still. Whole earth: the far side is hidden.
+  // Close view: only about 7 units around the camera are on screen (0.75 = cos of 0.72 rad).
+  const facing = camera.position.clone().normalize();
+  const minDot = cam.blend > 0.5 ? 0.75 : -0.1;
   for (const a of animals.list) {
+    if (a.dir.dot(facing) < minDot) continue;
     if (a.pause > 0) { a.pause -= dt; }
     else {
       a.head += (Math.random() - 0.5) * dt * (a.kind === "fish" ? 3 : 2.2);
