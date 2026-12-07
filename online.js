@@ -56,6 +56,7 @@ function onMessage(msg) {
     const f = vec3(msg.face);
     other.targetFace = f ? other.dir.clone().fromArray(f) : null;
     other.remoteMoving = !!msg.moving;
+    other.trying = !!msg.trying; // holds a walk key (stands up from sitting, even at the water's edge)
     other.lastHeard = performance.now();
     // rowing direction (for the host's boat)
     if (Array.isArray(msg.row) && msg.row.length === 3 && msg.row.every(Number.isFinite)) {
@@ -133,7 +134,7 @@ setInterval(() => {
   const me = calm.travelers[calm.net.me];
   const r = calm.room.active ? calm.room.pos[calm.net.me] : null;
   const bi = me.boat != null ? me.boat : -1, b = bi >= 0 ? calm.boats[bi] : null;
-  send({ type: "pos", dir: me.dir.toArray(), face: me.face.toArray(), moving: me.moving,
+  send({ type: "pos", dir: me.dir.toArray(), face: me.face.toArray(), moving: me.moving, trying: !!me.trying,
          row: me.row ? me.row.toArray() : null,
          boat: b && calm.net.mode === "host" ? [bi, ...b.dir.toArray(), ...b.face.toArray(), b.speed] : null,
          room: r ? [r.x, r.y, calm.room.face[calm.net.me]] : null });

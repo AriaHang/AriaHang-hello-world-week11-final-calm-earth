@@ -1155,6 +1155,7 @@ function walk(t, dt) {
   if (t.input && performance.now() - t.input.time < 300) { x += t.input.x; y += t.input.y; } // touch joystick
   const len = Math.hypot(x, y);
   t.moving = false;
+  t.trying = len >= 0.1; // a walk key is held (even if the sea stops you): used to stand up (7h)
   if (len < 0.1) return;
   if (len > 1) { x /= len; y /= len; }
 
@@ -1212,7 +1213,8 @@ function placeTraveler(t) {
   }
   const n = t.dir;
   t.body.position.copy(n).multiplyScalar(surfaceRadius(n));
-  const fwd = t.face.lengthSq() > 0 ? t.face.clone() : new THREE.Vector3().crossVectors(n, Y_AXIS).normalize();
+  const sitting = sit.on;  // sitting by the water together (7h): both face the water
+  const fwd = sitting ? sit.seaDir.clone() : t.face.lengthSq() > 0 ? t.face.clone() : new THREE.Vector3().crossVectors(n, Y_AXIS).normalize();
   fwd.addScaledVector(n, -fwd.dot(n)).normalize();
   const side = new THREE.Vector3().crossVectors(n, fwd).normalize();
   t.body.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(side, n, fwd));
@@ -1225,6 +1227,11 @@ function placeTraveler(t) {
   L.armL.rotation.x += (-swing * 0.8 - L.armL.rotation.x) * 0.3;
   L.armR.rotation.x += (swing * 0.8 - L.armR.rotation.x) * 0.3;
   t.body.position.addScaledVector(n, bob);
+  if (sitting) { // legs forward, arms resting, the body lower (on the ground)
+    L.legL.rotation.x = L.legR.rotation.x = -1.4;
+    L.armL.rotation.x = L.armR.rotation.x = -0.4;
+    t.body.position.addScaledVector(n, -0.17 * PEOPLE * sit.k);
+  }
 }
 
 // ---------------------------------------------------------------------
@@ -2150,6 +2157,55 @@ function resetBoats() {
 }
 
 // ---------------------------------------------------------------------
+// 7h. Sit by the water together (Dec 6, a quiet "point of interest" moment).
+// When both stand still by the sea or a lake, close to each other, for 2
+// seconds, they sit down and look at the water; the camera moves slowly
+// behind them. When one of them walks, both stand up.
+// Online: no new message. Both computers know where both travelers are and
+// whether they walk, so each one decides the same thing by itself.
+// ---------------------------------------------------------------------
+
+const SIT_STILL = 2;      // seconds standing still together before sitting
+const SHORE = 1.2;        // "by the water" = land less than this many degrees from the coast
+const sit = { on: false, still: 0, k: 0, seaDir: new THREE.Vector3(), told: false };
+const byWater = (dir) => { const i = landAt(dir); return i.land && i.coast < SHORE; };
+
+function waterDirection(at) { // which way is the water from here? (average of the nearby water spots)
+  const east = new THREE.Vector3().crossVectors(Y_AXIS, at).normalize();
+  if (east.lengthSq() < 0.1) east.set(1, 0, 0);
+  const north = new THREE.Vector3().crossVectors(at, east);
+  const sum = new THREE.Vector3();
+  for (let k = 0; k < 16; k++) {
+    const a = (k / 16) * Math.PI * 2;
+    const way = east.clone().multiplyScalar(Math.cos(a)).addScaledVector(north, Math.sin(a));
+    for (const r of [0.2, 0.4, 0.7]) {
+      const p = at.clone().addScaledVector(way, r / R).normalize();
+      if (!landAt(p).land) { sum.add(way); break; }
+    }
+  }
+  return sum.lengthSq() > 1e-6 ? sum.normalize() : north;
+}
+
+function updateSit(dt) {
+  const [a, b] = travelers;
+  const together = !room.active && a.boat == null && b.boat == null && !a.flight && !b.flight
+    && distOnPlanet(a.dir, b.dir) < TOGETHER && byWater(a.dir) && byWater(b.dir);
+  if (together && !sit.told && !sit.on) { sit.told = true; showPrompt("By the water. Stand still together to sit.", 5); }
+  if (!together || a.moving || b.moving || a.trying || b.trying) {
+    if (sit.on) { sit.on = false; }
+    sit.still = 0;
+    return;
+  }
+  sit.still += dt;
+  if (!sit.on && sit.still > SIT_STILL) {
+    const mid = a.dir.clone().add(b.dir).normalize();
+    sit.seaDir.copy(waterDirection(mid));
+    sit.on = true;
+    showPrompt("You sit by the water together. Walk to stand up.", 5);
+  }
+}
+
+// ---------------------------------------------------------------------
 // 7g. Signs: one look for every "do it together" place (Dec 6, teacher
 // feedback: gentle prompts when you come close).
 // When someone comes near a door, a boat or the stones, a small sign floats
@@ -2459,6 +2515,12 @@ function updateCamera(dt) {
   // Looking down at about 50°: you see the horizon, and trees rarely hide the travelers.
   const nearPos = ground.clone().addScaledVector(cam.focus, d * 0.78).addScaledVector(cam.north, -d * 0.66);
   const nearLook = ground.clone().addScaledVector(cam.north, 1.1 * PEOPLE);
+  // Sitting by the water (7h): the camera moves behind the two, lower and a bit farther, looking out at the water.
+  sit.k += ((sit.on ? 1 : 0) - sit.k) * (reduceMotion ? 1 : 1 - Math.exp(-dt * 0.8)); // slow and calm
+  if (sit.k > 0.001) {
+    nearPos.lerp(ground.clone().addScaledVector(cam.focus, d * 0.66).addScaledVector(sit.seaDir, -d * 0.62), sit.k);
+    nearLook.lerp(ground.clone().addScaledVector(sit.seaDir, 1.2), sit.k);
+  }
 
   camera.position.lerpVectors(farPos, nearPos, s);
   // Depth range: the smaller the gap between "near" and "far", the less two close
@@ -2647,6 +2709,7 @@ function loop(now) {
   travelers.forEach((t) => walk(t, dt));
   keepApart();
   updateBoats(dt);
+  updateSit(dt);
   updateCamera(dt);
   travelers.forEach(placeTraveler);
   growFlowers();
