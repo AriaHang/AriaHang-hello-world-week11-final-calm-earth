@@ -38,7 +38,9 @@ It is for **me and my friends** (my "community", as Bruno suggested), especially
 | Actions: jump, spin, dance, high five | 4 5 6 7 | U I O P | 4 5 6 7 / ☺ button (second row) |
 | Say hello to an animal (sheep, deer, duck) near you | click it | click it | click or tap it |
 | Chat (quick phrases or your own words) | C | C | C / 💬 button |
-| Hats (wardrobe) | H | H | H / 👒 button |
+| Wardrobe: hair, hair color, skin, coat, hats | H | H | H / 👒 button |
+| Fish (by the water; again when the float dips) | F | / | F |
+| Album | B | B | B / 📖 button |
 | Treasure map | Q | Q | Q / 🗺 button (Esc closes) |
 | Sit by the water | stand still by the water with your friend for 2 s | | |
 | Start over | R | R | R |
@@ -79,6 +81,13 @@ Also working:
 - **A treasure map** (Q) that unfolds: where you both are, the stones, the landmarks (red X), houses, docks, and a "BEEN HERE" stamp on each continent you visited.
 - **Rooms have more details:** curtains, a hanging lamp, chairs, cups and flowers on the table, pictures, a shelf, shoes by the door in your two colors, and one thing that fits the place (a ceiling fan, firewood, a hanging plant...).
 - **An opening:** the camera flies in to the earth and the title fades in.
+
+**New on Dec 7 (my own ideas, after my first play test):**
+- **Animals of each continent:** panda (Asia), koala and kangaroo (Oceania), giraffe and elephant (Africa), moose (North America), llama and capybara (South America), penguin (Antarctica). You can say hello to all of them.
+- **An album** (B): the first time you meet a kind of animal or catch a kind of fish, it gets a page with a small photo of that moment, where it was and the date. There is no total and no "complete" on purpose.
+- **Fishing** (F): by the water, cast, wait for the float to dip, press again. The fish depends on the place (koi, salmon, cod, clownfish, piranha, catfish, pufferfish, sardine, and a rare golden fish). If your friend fishes close by, fish bite twice as fast.
+- **How you look** (H): hair style, hair color, skin and coat color, plus the hats. No "boy / girl" choice: any mix is fine.
+- **Seasons are easier to see:** blossom trees in spring, deep green in summer, red and gold in autumn, snow falling in winter, and "Spring has come to Europe." when the season changes.
 - **Clearer controls:** a single click no longer switches the view (Space or double-click does), so clicks are free for animals. Time-lapse has one speed (6 hours a second was too fast).
 
 ### Not done yet (planned)
@@ -86,6 +95,8 @@ Also working:
 | Planned | When |
 |---|---|
 | Fixes from my own play test of the Dec 7 version | Dec 7 – 14 |
+| Cutting trees to build a cabin (if ever, a light version: build it together, no collecting) | Later (a resource loop would be a task system) |
+| Decorating your house | Later |
 | Fruit trees (maybe a small "point of interest") | Later |
 | Playing alone with a computer friend who walks with you (all "together" rules stay the same) | Later |
 | Two players on one iPad (two joysticks) | Later (two devices online already work) |
@@ -204,6 +215,9 @@ What the game remembers, and what the two computers send to each other. Everythi
 | **bird flock** (12) | `center`, `flying` (time in the air), `from`, `to` | Each computer by itself (not sent) | `world.js`, `groundBirds` |
 | **landmark** (6) | `dir`, `kind`, `told` (seen it) | Fixed | `world.js`, `LANDMARKS` |
 | **visited** | continents you have been to (for the map stamps) | Each computer | `world.js`, section 7k |
+| **album** (Dec 7) | pages: `kind`, `name`, `place`, `date`, `photo` (a small picture) | Each computer; the friend's catches and hellos add pages too | `world.js`, `album`, `addToAlbum()` |
+| **fishing** (per traveler) | `phase` (wait, bite, done), `until`, `spot` (the float) | Each computer for its own traveler | `world.js`, section 7l |
+| **look** (per traveler) | `hair`, `hairColor`, `skin`, `coat` (numbers) | Each computer for its own traveler | `world.js`, `setLook()` |
 
 The world itself (land, trees, houses, animals) is **not** stored. It is made the same way every time from the land map (`earth-data.js`) and a fixed random seed, so both computers build the same earth.
 
@@ -211,10 +225,11 @@ The world itself (land, trees, houses, animals) is **not** stored. It is made th
 
 | Message | When | What is inside |
 |---|---|---|
-| `pos` | 15 times a second | my traveler: `dir`, `face`, `moving`, `trying` (a walk key is held, to stand up from sitting), `hat`, my place in a room, my rowing direction; from the host also the boat (`dir`, `face`, `speed`) |
+| `pos` | 15 times a second | my traveler: `dir`, `face`, `moving`, `trying` (a walk key is held, to stand up from sitting), `hat`, `look` (four numbers: hair, hair color, skin, coat), my place in a room, my rowing direction; from the host also the boat (`dir`, `face`, `speed`) |
 | `pet` | I said hello to an animal | the animal's number |
 | `emote` | I chose an emote | 0, 1 or 2 |
 | `act` | I chose an action | 0–3 (jump, spin, dance, high five) |
+| `fish` | I cast, caught a fish, or stopped | `cast`, `got` (and which fish), or `stop` |
 | `say` | I sent a chat message | the text (cut to 60 letters; at most 4 are accepted in 3 seconds) |
 | `board` / `unboard` | both get on / off a boat | which boat, and (getting off) where each person lands |
 | `flower` | the host grows a flower | `dir`, `size`, `color`, `biome` |
@@ -262,6 +277,11 @@ The table above is what would be saved: flowers, the tree, visited and rested ho
 | Dec 6 | Landmarks, color mood and things in the air per continent | Each continent should feel different, like the maps in a racing game. Only nature and plain buildings, no copies of famous buildings. |
 | Dec 6 | Treasure map on Q (not Tab) | A map helps people find the landmarks and houses. Tab stays for keyboard users moving between buttons. |
 | Dec 6 | Opening fly-in | The earth takes a few seconds to build; an opening makes the start feel intentional. |
+| Dec 7 | Animals of each continent + an album without a total | A reason to visit every continent that fits "cozy" (like a museum in Animal Crossing), without a checklist. A total like "12/30" would feel like a task. |
+| Dec 7 | Fishing, faster with a friend | A calm thing to do by the water; the friend makes it better, not required. |
+| Dec 7 | Looks without a gender choice | People can show who they are with any mix of hair and colors; a two-way choice leaves people out and adds nothing here. |
+| Dec 7 | Clearer seasons (seasons were already there) | The real-time seasons were hard to notice. Blossom, falling snow and leaves make them visible. |
+| Dec 7 | Not now: cutting trees to build a cabin, decorating houses | Collecting wood is a resource loop, which is the "task system" my teacher asked me to avoid, and it is the biggest change. Kept for later. |
 | Dec 6 | Not now: a computer friend for single play, iPad for two on one screen, sleeping for a reward | "Sleep → get an item" feels like Minecraft and turns the house into a task. Single play and iPad are bigger changes; I keep them for later. |
 | Nov 30 | Painted style "between" NAIAD and soft 3D: color steps, brush and paper grain, soft shadows, smooth ground, coast foam, new colors from my references; rounder travelers with eyes and scarves; fluffy sheep, deer, ducks, koi, lily pads, grass | I liked the painted feel of my references, not a "3D model" look, and the house colors were too strong. A painted look also leads back to my strength: hand-drawn textures next. |
 | Nov 30 | Middle scale: travelers at 55%, camera at about 50°; people now have arms, legs and a backpack; houses have a two-sided roof, door, windows and chimney; gentle coasts instead of cliffs | The 35% version was too small and too top-down; the first version too big and too flat. I asked for the middle. |
@@ -308,6 +328,7 @@ The table above is what would be saved: flowers, the tree, visited and rested ho
 - The color mood is a CSS layer over the whole picture; it also tints the travelers a little.
 - After the landmarks were added the random world changed a little: 15 visitable houses (was 16), and the nearest house is about 1.3 units from the start.
 - Animals and birds are not sent online, so the two screens can show them in slightly different places.
+- The album is not saved: it is empty again after a reload.
 - More things I found in my own play test will be added here.
 
 ### Still to check
@@ -371,7 +392,12 @@ Some commit titles were left as the default "Add files via upload" by mistake. G
 | `08eb03f` | main | Landmarks, color mood and things in the air per continent | Each continent should feel different |
 | `5577d09` | main | Treasure map | My idea: a map that unfolds |
 | `5becc5f` | main | Opening fly-in and title | My idea: an opening |
-| (this) | main | README: Dec 6–7 changes, how the world is built, new data and messages, privacy, known issues | Documentation for Dec 7 |
+| `e2365cb` | main | README: Dec 6–7 changes, how the world is built, new data and messages, privacy, known issues | Documentation for Dec 7 |
+| `48b002e` | main | Animals of each continent, and an album | My idea: animals per continent, a museum |
+| `0d1d832` | main | Fishing | My idea |
+| `dc0fff8` | main | Wardrobe: hair, hair color, skin, coat | My idea: choose how you look |
+| `4c96d26` | main | Seasons easier to see | Seasons were there but hard to notice |
+| (this) | main | README: Dec 7 features | Documentation |
 
 (Earlier commits on `main` are the November 23 proposal.)
 
