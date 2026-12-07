@@ -21,19 +21,21 @@ body {
 
 .loading { position: fixed; inset: 0; display: grid; place-content: center; text-align: center; margin: 0; color: var(--soft); z-index: 1; }
 .loading p { margin: 4px; }
-.loading-title { font-size: 34px; color: var(--text); letter-spacing: 0.04em; }
+.loading-title { font-family: "Dancing Script", "Brush Script MT", cursive; font-size: 48px; font-weight: 600; color: var(--text); }
 .loading-sub { font-size: 16px; animation: breathe 2.2s ease-in-out infinite; }
 @keyframes breathe { 50% { opacity: 0.35; } }
-/* The opening title (world.js: intro) */
+/* The opening title (world.js: intro). Dancing Script (SIL Open Font License), kept in
+   lib/fonts so it works offline and no font request goes to another server. */
+@font-face { font-family: "Dancing Script"; font-weight: 600; font-display: swap; src: url("lib/fonts/dancing-script-latin-600-normal.woff2") format("woff2"); }
 .intro {
   position: fixed; inset: 0; z-index: 8; display: grid; place-content: center; text-align: center;
   pointer-events: none; opacity: 0; transition: opacity 1.6s ease;
   background: radial-gradient(ellipse at center, rgba(10,20,30,0) 30%, rgba(10,20,30,0.45) 100%);
 }
 .intro.show { opacity: 1; }
-.intro.gone { opacity: 0; transition: opacity 1s ease; }
+.intro.gone { opacity: 0; transition: opacity 1.8s ease; }
 .intro[hidden] { display: none; }
-.intro h2 { margin: 0; font-size: clamp(40px, 8vw, 76px); font-weight: 400; letter-spacing: 0.05em; color: #fffaf0; text-shadow: 0 2px 18px rgba(0,0,0,0.35); }
+.intro h2 { margin: 0; font-family: "Dancing Script", "Brush Script MT", cursive; font-size: clamp(56px, 11vw, 112px); font-weight: 600; letter-spacing: 0.01em; color: #fffaf0; text-shadow: 0 2px 18px rgba(0,0,0,0.35); }
 .intro p { margin: 8px 0 0; font-size: 18px; color: #f3ede0; text-shadow: 0 1px 8px rgba(0,0,0,0.4); }
 .intro .intro-go { margin-top: 36px; font-size: 15px; opacity: 0.85; animation: breathe 2.4s ease-in-out infinite 2s; }
 @media (prefers-reduced-motion: reduce) { .loading-sub, .intro .intro-go { animation: none; } }

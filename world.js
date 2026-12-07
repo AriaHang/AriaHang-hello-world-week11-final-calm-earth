@@ -3324,7 +3324,7 @@ function updateDaylight(s) {
   hemi.color.set(mixHex("#5d74b0", "#e8f4ff", THREE.MathUtils.lerp(0.25, day, s)));
   hemi.position.copy(camera.position);
   lantern.intensity = s * (1 - day) * 1.4;
-  fill.intensity = THREE.MathUtils.lerp(0.3, 0.26 + 0.12 * (1 - day), s); // a little more at night, so night is blue, not black
+  fill.intensity = THREE.MathUtils.lerp(0.42, 0.26 + 0.12 * (1 - day), s); // a little more at night, so night is blue, not black
   lantern.position.copy(travelers[0].body.position).add(travelers[1].body.position).multiplyScalar(0.5).addScaledVector(here, 0.6);
   stars.material.opacity = Math.max(0.7 * (1 - s), 0.8 * (1 - day) * s);
   // Sky behind the planet (the page background).
@@ -3471,6 +3471,7 @@ function updateCamera(dt) {
   // Far: high above, looking at the planet center.
   // Opening (Dec 6): at the start the camera flies in from far away, turning a little.
   intro.t += dt;
+  if (!intro.done && intro.t > INTRO_FLY + 2.5) endIntro(); // the title fades away by itself
   const fly = reduceMotion ? 0 : Math.pow(1 - Math.min(intro.t / INTRO_FLY, 1), 3); // 1 -> 0, slowing down at the end
   const farPos = cam.focus.clone().multiplyScalar(R * 3.4 * (1 + fly * 3.5)).applyAxisAngle(Y_AXIS, fly * 0.9);
   const farLook = new THREE.Vector3(0, 0, 0);
