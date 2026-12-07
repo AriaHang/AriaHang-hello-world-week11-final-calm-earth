@@ -1664,6 +1664,7 @@ function buildRoom(door) {
   const g = new THREE.Group();
   const W = ROOM.w, D = ROOM.d, H = ROOM.h;
   room.obstacles = [];
+  room.fire = null; room.fan = null;
   // floor, back wall, side walls (the front is open, like a doll's house, so the camera can see in)
   g.add(box(W, 0.04, D, st.floor, 0, -0.02, 0));
   g.add(box(W, H, 0.05, st.wall, 0, H / 2, -D / 2));
@@ -1682,11 +1683,9 @@ function buildRoom(door) {
   g.add(box(1.2, 0.01, 0.9, st.rug, 0.1, 0.006, 0.1));
   g.add(box(0.5, 0.04, 0.4, "#8a6a4a", 0.1, 0.27, 0.1));
   [[-0.12, -0.08], [0.32, -0.08], [-0.12, 0.28], [0.32, 0.28]].forEach(([x, z]) => g.add(box(0.03, 0.27, 0.03, "#7a5a3e", x, 0.135, z)));
-  const lampLight = new THREE.PointLight("#ffd9a0", 0.3, 3);
-  lampLight.position.set(0.1, 0.5, 0.1);
+  const lampLight = new THREE.PointLight("#ffd9a0", 0.35, 3);
+  lampLight.position.set(0.1, 0.62, 0.1); // the hanging lamp above the table (see addRoomDetails)
   g.add(lampLight);
-  const shade = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.08, 10, 1, true), new THREE.MeshBasicMaterial({ color: "#ffe7b8", side: THREE.DoubleSide }));
-  shade.position.set(0.1, 0.38, 0.1); g.add(shade);
   room.obstacles.push({ x: 0.1, z: 0.1, r: 0.33 });
   g.add(box(0.7, 0.16, 1.0, "#f4efe6", W / 2 - 0.45, 0.08, -D / 2 + 0.6));      // bed
   g.add(box(0.7, 0.06, 0.3, "#d9c7e0", W / 2 - 0.45, 0.19, -D / 2 + 0.25));     // pillow end
@@ -1714,6 +1713,7 @@ function buildRoom(door) {
     ["#c86f5a", "#5e7f9a", "#d9b35a", "#7d8a5a"].forEach((c, k) => g.add(box(0.08, 0.16, 0.14, c, -W / 2 + 0.3 + k * 0.1, 0.5, -D / 2 + 0.14)));
   }
   room.obstacles.push({ x: room.sofa.x, z: room.sofa.y - 0.4, r: 0.32 });
+  addRoomDetails(g, st, door.biome);
   // the picture: only after you rested here together
   const pic = new THREE.Group();
   pic.add(box(0.36, 0.28, 0.02, "#6b4a34", 0, 0, 0));
@@ -1728,6 +1728,102 @@ function buildRoom(door) {
   roomScene.add(g);
   room.group = g;
 }
+// Small things that make a room feel lived in (Dec 6: "more detail in the rooms").
+// All simple shapes, like the rest of the world. Colors follow the room style.
+const WARM = ["jungle", "savanna", "desert", "mediterranean"];
+function addRoomDetails(g, st, biome) {
+  const W = ROOM.w, D = ROOM.d, H = ROOM.h;
+  const back = -D / 2 + 0.03, left = -W / 2 + 0.03, right = W / 2 - 0.03;
+  const cyl = (rt, rb, h, color, x, y, z, seg = 10) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), lam(color)); m.position.set(x, y, z); g.add(m); return m; };
+  const ball = (r, color, x, y, z) => { const m = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), lam(color)); m.position.set(x, y, z); g.add(m); return m; };
+  const glow = (r, color, x, y, z) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), new THREE.MeshBasicMaterial({ color })); m.position.set(x, y, z); g.add(m); return m; };
+
+  // Window: curtains on both sides, a little plant on the sill.
+  [-0.3 - 0.42, -0.3 + 0.42].forEach((x) => g.add(box(0.13, 0.52, 0.025, st.rug, x, 0.6, back + 0.04)));
+  g.add(box(0.9, 0.025, 0.03, "#8a6a4a", -0.3, 0.86, back + 0.05));             // curtain rod
+  cyl(0.03, 0.024, 0.05, "#c47a4a", -0.12, 0.44, back + 0.07);                   // sill pot
+  ball(0.04, "#5e9a5a", -0.12, 0.49, back + 0.07);
+
+  // A hanging lamp above the table (it glows).
+  g.add(box(0.008, 0.25, 0.008, "#3f3328", 0.1, H - 0.125, 0.1));               // cord
+  const shade = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.08, 12, 1, true), lam("#f2c25c"));
+  shade.material.side = THREE.DoubleSide; shade.position.set(0.1, H - 0.28, 0.1); g.add(shade);
+  glow(0.025, "#fff1c8", 0.1, H - 0.31, 0.1);
+
+  // On the table: a vase of flowers, two cups, a bowl of fruit.
+  cyl(0.025, 0.03, 0.08, "#9cb6c8", 0.0, 0.33, 0.05);
+  [["#f2a7b8", -0.02, 0.0], ["#f3d36b", 0.02, 0.01], ["#ffffff", 0.0, -0.02]].forEach(([c, dx, dz]) => ball(0.02, c, 0.0 + dx, 0.39, 0.05 + dz));
+  cyl(0.018, 0.015, 0.035, "#f4efe6", 0.25, 0.307, 0.2); cyl(0.018, 0.015, 0.035, "#f4efe6", -0.06, 0.307, 0.22);
+  cyl(0.06, 0.035, 0.03, "#c9a27c", 0.24, 0.305, -0.0);
+  [["#e8735a", 0.22, -0.01], ["#f3d36b", 0.26, 0.01], ["#9bb592", 0.24, 0.02]].forEach(([c, x, z]) => ball(0.018, c, x, 0.33, z));
+
+  // Two chairs at the table.
+  [[-0.32, 1], [0.52, -1]].forEach(([x, side]) => {
+    g.add(box(0.2, 0.03, 0.2, "#9a7a5a", x, 0.17, 0.1));
+    g.add(box(0.03, 0.24, 0.2, "#8a6a4a", x - side * 0.09, 0.3, 0.1));
+    [[-0.08, -0.08], [0.08, -0.08], [-0.08, 0.08], [0.08, 0.08]].forEach(([dx, dz]) => g.add(box(0.02, 0.16, 0.02, "#7a5a3e", x + dx, 0.08, 0.1 + dz)));
+    room.obstacles.push({ x, z: 0.1, r: 0.14 });
+  });
+
+  // Bed: a blanket, and a little table with a lamp next to it.
+  g.add(box(0.72, 0.02, 0.6, st.rug, W / 2 - 0.45, 0.17, -D / 2 + 0.78));
+  g.add(box(0.2, 0.2, 0.2, "#9a7a5a", W / 2 - 0.92, 0.1, -D / 2 + 0.2));
+  cyl(0.012, 0.02, 0.1, "#5b4636", W / 2 - 0.92, 0.25, -D / 2 + 0.2);
+  const bl = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.05, 10, 1, true), lam("#f4e3c0")); bl.material.side = THREE.DoubleSide;
+  bl.position.set(W / 2 - 0.92, 0.32, -D / 2 + 0.2); g.add(bl);
+  glow(0.015, "#fff1c8", W / 2 - 0.92, 0.3, -D / 2 + 0.2);
+
+  // Sofa cushions.
+  [room.sofa.x - 0.25, room.sofa.x + 0.25].forEach((x, k) => g.add(box(0.16, 0.14, 0.05, k ? "#f3d36b" : st.rug, x, 0.28, room.sofa.y - 0.18 - 0.3)));
+
+  // Right wall: a shelf with jars and a few books.
+  g.add(box(0.08, 0.025, 0.6, "#8a6a4a", right - 0.04, 0.6, 0.45));
+  [["#9cb6c8", 0.25], ["#e0a98c", 0.36], ["#c9b6e8", 0.47]].forEach(([c, z]) => cyl(0.025, 0.025, 0.07, c, right - 0.05, 0.65, z));
+  [["#c86f5a", 0.6], ["#5e7f9a", 0.63], ["#d9b35a", 0.66]].forEach(([c, z]) => g.add(box(0.06, 0.12, 0.025, c, right - 0.05, 0.67, z)));
+
+  // Left wall: two small pictures of landscapes.
+  [[-0.35, "#bfe3f2", "#9bb592"], [-0.75, "#f6d6b8", "#7fb3ad"]].forEach(([z, sky, land]) => {
+    g.add(box(0.02, 0.24, 0.3, "#6b4a34", left + 0.01, 0.62, z));
+    g.add(box(0.012, 0.12, 0.25, sky, left + 0.022, 0.65, z));
+    g.add(box(0.012, 0.07, 0.25, land, left + 0.022, 0.555, z));
+  });
+
+  // By the door: a coat hook with a scarf, and two pairs of shoes on the mat.
+  g.add(box(0.03, 0.03, 0.3, "#6b4a34", left + 0.02, 0.72, 0.85));
+  g.add(box(0.02, 0.3, 0.07, st.rug, left + 0.04, 0.56, 0.8));
+  [[0.3, travelers[0].color], [0.46, travelers[1].color]].forEach(([z, c]) => {
+    g.add(box(0.1, 0.035, 0.05, c, left + 0.2, 0.02, z)); g.add(box(0.1, 0.035, 0.05, c, left + 0.2, 0.02, z + 0.07));
+  });
+
+  // Something that fits the place.
+  if (WARM.includes(biome)) { // a slow ceiling fan
+    const fan = new THREE.Group();
+    fan.add(new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.05, 8), lam("#8a6a4a")));
+    for (let k = 0; k < 4; k++) {
+      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.008, 0.07), lam("#c9a27c"));
+      blade.position.set(Math.cos(k * Math.PI / 2) * 0.17, -0.02, Math.sin(k * Math.PI / 2) * 0.17);
+      blade.rotation.y = -k * Math.PI / 2;
+      fan.add(blade);
+    }
+    fan.position.set(W / 2 - 0.45, H - 0.08, -D / 2 + 0.7);
+    g.add(fan); room.fan = fan;
+  }
+  if (st.extra === "fire") { // firewood next to the fireplace, a knitted blanket on the sofa
+    for (let k = 0; k < 5; k++) { const log = cyl(0.03, 0.03, 0.2, "#8a6a4a", -W / 2 + 0.9, 0.03 + Math.floor(k / 3) * 0.055, -D / 2 + 0.12 + (k % 3) * 0.065, 7); log.rotation.x = Math.PI / 2; }
+    g.add(box(0.3, 0.02, 0.28, "#c86f5a", room.sofa.x + 0.2, 0.2, room.sofa.y - 0.38));
+  } else if (st.extra === "plants") { // a plant hanging from the ceiling
+    g.add(box(0.006, 0.2, 0.006, "#3f3328", -0.95, H - 0.1, 0.5));
+    cyl(0.06, 0.04, 0.07, "#b8684e", -0.95, H - 0.22, 0.5);
+    [[0, 0], [0.04, 0.03], [-0.04, -0.02]].forEach(([dx, dz], k) => ball(0.045, "#4f9a55", -0.95 + dx, H - 0.26 - k * 0.04, 0.5 + dz));
+  } else if (st.extra === "pots") { // a woven basket with a blanket
+    cyl(0.1, 0.08, 0.12, "#d9b35a", -W / 2 + 0.35, 0.06, -0.2);
+    g.add(box(0.14, 0.04, 0.14, st.rug, -W / 2 + 0.35, 0.13, -0.2));
+  } else { // books: a globe on the shelf, a pile of books on the floor
+    ball(0.06, "#7fb3ad", -W / 2 + 0.65, 0.78, -D / 2 + 0.12);
+    [["#c86f5a", 0.02], ["#5e7f9a", 0.05], ["#d9b35a", 0.08]].forEach(([c, y]) => g.add(box(0.18, 0.03, 0.13, c, -W / 2 + 0.95, y, -D / 2 + 0.2)));
+  }
+}
+
 roomScene.background = new THREE.Color("#3a312b");
 roomScene.add(new THREE.HemisphereLight(0xfff4e6, 0x6a5a4a, 0.42));
 const roomSun = new THREE.DirectionalLight(0xfff0d6, 0.4); roomSun.position.set(-1, 2, 2); roomScene.add(roomSun);
@@ -1853,6 +1949,7 @@ function updateRoom(dt) {
   if (atExit && !room.toldExit) { showPrompt(net.mode === "local" ? "Press E or Enter to go out." : "Press E to go out.", 3); room.toldExit = true; }
   if (!atExit) room.toldExit = false;
   if (room.fire) room.fire.scale.y = 1 + Math.sin(clock * 12) * 0.12;
+  if (room.fan) room.fan.rotation.y += 0.02; // the ceiling fan turns slowly
 }
 
 function restTogether(fromNetwork) {
