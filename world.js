@@ -2830,6 +2830,11 @@ const AIR = {
   "South America": { kind: "wing", colors: ["#5ab0e8", "#f3d36b", "#f08a4b"], size: 0.13, fall: -0.01, glow: false },
   "Oceania": { kind: "dot", colors: ["#ffffff", "#bfe8ff"], size: 0.05, fall: 0.0, glow: true, blink: true },
 };
+const SEASON_AIR = {
+  winter: { kind: "dot", colors: ["#ffffff", "#eef6ff"], size: 0.06, fall: 0.25, glow: false },
+  spring: { kind: "petal", colors: ["#f6c2cf", "#ffffff", "#f2a7b8"], size: 0.09, fall: 0.12, glow: false },
+  autumn: { kind: "petal", colors: ["#e8735a", "#f3b13c", "#c9502f"], size: 0.12, fall: 0.22, glow: false },
+};
 const AIR_N = 70, AIR_BOX = 3.2;
 const air = (() => {
   const shapes = {};
@@ -2861,17 +2866,19 @@ function updateContinent(dt) {
   // 1. mood color (CSS fades it)
   const mood = close && MOODS[name] ? MOODS[name] : "transparent";
   if (moodEl && moodEl.dataset.mood !== mood) { moodEl.dataset.mood = mood; moodEl.style.backgroundColor = mood; }
-  // 2. things in the air
-  const cfg = AIR[name];
+  // 2. things in the air: where there are seasons, winter brings snow, spring petals, autumn leaves
+  const lat = toLatLon(cam.focus).lat, sNow = seasonAt(lat);
+  const airKey = Math.abs(lat) >= 30 && SEASON_AIR[sNow] ? sNow : name;
+  const cfg = SEASON_AIR[airKey] || AIR[airKey];
   air.mat.opacity += ((close && cfg ? 0.9 : 0) - air.mat.opacity) * Math.min(dt * 1.5, 1);
   air.points.visible = air.mat.opacity > 0.02;
-  if (cfg && air.name !== name) { // a new continent: new shape and colors
-    air.name = name;
+  if (cfg && air.name !== airKey) { // a new continent or season: new shape and colors
+    air.name = airKey;
     air.mat.map = air.shapes[cfg.kind]; air.mat.size = cfg.size;
     air.mat.blending = cfg.glow ? THREE.AdditiveBlending : THREE.NormalBlending; air.mat.needsUpdate = true;
   }
-  if (air.points.visible && AIR[air.name]) {
-    const c = AIR[air.name], n = cam.focus;
+  if (air.points.visible && (SEASON_AIR[air.name] || AIR[air.name])) {
+    const c = SEASON_AIR[air.name] || AIR[air.name], n = cam.focus;
     const east = new THREE.Vector3().crossVectors(Y_AXIS, n).normalize(); if (east.lengthSq() < 0.1) east.set(1, 0, 0);
     const north = new THREE.Vector3().crossVectors(n, east);
     const base = n.clone().multiplyScalar(cam.groundR);
@@ -3314,6 +3321,14 @@ function updateDaylight(s) {
 // bare in winter. Near the equator, they stay green.
 const AUTUMN = [C("#d98a3d"), C("#c9622f"), C("#e0b04a"), C("#b8743a")];
 const BARE = C("#b09d88");
+const BLOSSOM = [C("#f6c9d6"), C("#fbe3ea"), C("#f2b3c6")]; // spring: some trees flower (Dec 7, "make seasons clearer")
+// The season at a latitude now: "winter", "spring", "summer", "autumn", or "warm" near the equator.
+function seasonAt(lat) {
+  if (Math.abs(lat) < 23) return "warm";
+  const month = new Date(gameNow()).getUTCMonth(), local = lat >= 0 ? month : (month + 6) % 12;
+  return ["winter", "winter", "spring", "spring", "spring", "summer", "summer", "summer", "autumn", "autumn", "autumn", "winter"][local];
+}
+const SEASON_ICON = { winter: "\u2744\uFE0F", spring: "\u{1F338}", summer: "\u2600\uFE0F", autumn: "\u{1F342}", warm: "\u{1F334}" };
 function updateTrees() {
   const month = new Date(gameNow()).getUTCMonth();               // 0 = January
   if (season.key === "m" + month) return;                       // only when the month changes
@@ -3326,7 +3341,8 @@ function updateTrees() {
     if (Math.abs(t.lat) > 25) {
       if (local === 11 || local <= 1) { col = BARE; shrink = 0.72; }          // winter: bare
       else if (local >= 8 && local <= 10) col = AUTUMN[k % AUTUMN.length];    // autumn
-      else if (local >= 2 && local <= 4) col = t.col.clone().lerp(C("#b9dc7a"), 0.4); // spring: fresh
+      else if (local >= 2 && local <= 4) col = k % 3 === 0 ? BLOSSOM[k % BLOSSOM.length] : t.col.clone().lerp(C("#b9dc7a"), 0.4); // spring: blossom or fresh green
+      else if (local >= 5 && local <= 7) col = t.col.clone().lerp(C("#3f8a45"), 0.25); // summer: a deeper green
     }
     bushMesh.setColorAt(t.i, col);
     t.base.decompose(p, q, sc);
@@ -3340,7 +3356,7 @@ function updateTrees() {
 // (one hour for every 15° of longitude), and the season there.
 const clockEl = document.getElementById("clock");
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-let clockText = "";
+let clockText = "", lastSeason = null;
 function updateClock() {
   const d = new Date(gameNow());
   const me = travelers[net.mode === "local" ? 0 : net.me];
@@ -3349,7 +3365,9 @@ function updateClock() {
   const utcH = d.getUTCHours() + d.getUTCMinutes() / 60;
   const localH = ((utcH + lon / 15) % 24 + 24) % 24;
   const local = lat >= 0 ? d.getUTCMonth() : (d.getUTCMonth() + 6) % 12;
-  const seasonName = Math.abs(lat) < 23 ? "warm all year" : ["winter", "winter", "spring", "spring", "spring", "summer", "summer", "summer", "autumn", "autumn", "autumn", "winter"][local];
+  const here = seasonAt(lat), seasonName = `${SEASON_ICON[here]} ${here === "warm" ? "warm all year" : here}`;
+  if (lastSeason && here !== lastSeason.name && here !== "warm" && lastSeason.at === landAt(me.dir).name) showPrompt(`${here[0].toUpperCase() + here.slice(1)} has come to ${lastSeason.at}.`, 4);
+  lastSeason = { name: here, at: landAt(me.dir).name };
   const sunUp = me.dir.dot(sunDir) > 0 ? "day" : "night";
   const fast = timeState.rate ? ` · time-lapse ×${timeState.rate / 3600}h` : timeState.offset > 60000 || timeState.offset < -60000 ? " · not now" : "";
   const text = `Here: ${pad(localH)}:${pad((localH % 1) * 60)} · ${sunUp} · ${seasonName}\nUTC ${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}, ${pad(utcH)}:${pad(d.getUTCMinutes())}${fast}`;
