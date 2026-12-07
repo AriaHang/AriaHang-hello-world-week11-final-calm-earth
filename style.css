@@ -328,3 +328,14 @@ body.bright .bag-panel { background: rgba(255, 250, 240, 0.97); color: #2f2a24; 
 .help-panel ul { margin: 0; padding-left: 20px; }
 .help-panel li { margin: 3px 0; }
 .help-panel kbd { color: #2f2a24; background: #fff; border: 1px solid #c8b48a; }
+/* "Press Space to enter the earth": shown after the title, until you go in the first time */
+.intro-go kbd, .enter-hint kbd { color: #2f2a24; background: #fffaf0; border: 1px solid #c8b48a; }
+.enter-hint {
+  position: fixed; z-index: 5; left: 50%; transform: translateX(-50%); margin: 0;
+  bottom: calc(230px + env(safe-area-inset-bottom, 0px)); /* above the other hints */
+  padding: 10px 20px; border-radius: 999px; font-size: 17px; color: #fffaf0;
+  background: rgba(15, 36, 48, 0.75); border: 1px solid var(--chip-line);
+  animation: breathe 2.4s ease-in-out infinite; pointer-events: none;
+}
+.enter-hint[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) { .enter-hint { animation: none; } }

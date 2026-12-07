@@ -1985,7 +1985,9 @@ function updateArrows() {
 
 // A short message for the call / wonder (separate from the one-time hint).
 const promptEl = document.getElementById("prompt");
+let heldPrompt = null; // while the opening title shows, a prompt waits (it would cover the title)
 function showPrompt(text, seconds) {
+  if (window.introShowing) { heldPrompt = [text, seconds]; return; }
   promptEl.textContent = text;
   promptEl.classList.add("show");
   clearTimeout(showPrompt.t);
@@ -3489,6 +3491,7 @@ const cam = {
 };
 
 function toggleView() {
+  if (enterHint) enterHint.hidden = true; // you found the way in
   cam.near = !cam.near;
   viewBtn.textContent = cam.near ? "See the whole earth" : "Look closer";
 }
@@ -3510,9 +3513,18 @@ canvas.addEventListener("dblclick", (e) => { e.preventDefault(); toggleView(); }
 const INTRO_FLY = 4.5; // seconds
 const intro = { t: 0, done: false };
 const introEl = document.getElementById("intro");
+const enterHint = document.getElementById("enterHint");
+window.introShowing = !!introEl;
 function endIntro() {
   if (intro.done || !introEl) return;
   intro.done = true;
+  window.introShowing = false;
+  if (heldPrompt) { const [t, sec] = heldPrompt; heldPrompt = null; setTimeout(() => showPrompt(t, sec), 1200); }
+  // Until you step in the first time, a small line stays: "Press Space to enter the earth".
+  if (enterHint && !cam.near) {
+    if (window.matchMedia("(pointer: coarse)").matches) enterHint.textContent = "Tap \u201CLook closer\u201D to enter the earth";
+    enterHint.hidden = false;
+  }
   introEl.classList.add("gone");
   setTimeout(() => { introEl.hidden = true; }, 1200);
 }
