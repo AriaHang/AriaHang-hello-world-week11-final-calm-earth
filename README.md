@@ -319,6 +319,24 @@ The table above is what would be saved: flowers, the tree, visited and rested ho
 | Nov 30 | Middle scale: travelers at 55%, camera at about 50°; people now have arms, legs and a backpack; houses have a two-sided roof, door, windows and chimney; gentle coasts instead of cliffs | The 35% version was too small and too top-down; the first version too big and too flat. I asked for the middle. |
 | Nov 30 | Travelers made much smaller (35%), with slower walking; flowers much smaller; air glow only in the whole-earth view | After the visual pass, people looked too big next to houses, and flowers were as big as trees. Making people smaller works like a bigger earth, so a continent takes longer to cross (my friend's "too small"), without making the planet heavier to draw. A colored circle under each traveler shows where you are under trees. |
 
+### Feedback from class (Nov 30) → one change at a time
+
+My classmates and my teacher looked at my system diagram and gave me ideas. I changed one thing at a time, tested it, and committed it. "Result" is what I checked; most were checked by test scripts and screenshots, and by my own play test on Dec 7, **not yet by new players**.
+
+| Feedback (from) | What I changed | Result | Commit |
+|---|---|---|---|
+| Day and night, time zones, seasons (classmates) | Sun, night lights and seasons follow the real clock; later blossom, falling snow and leaves | Same place looks different in Jan, Apr, Jul, Oct (screenshots) | real-earth branch, `4c96d26` |
+| Houses overlap and repeat (teacher) | A spacing rule for houses, fewer villages | 53 overlapping pairs → 0; 107 → 62 houses | `7758a00` |
+| Flicker on coasts (z-fighting) (teacher) | Camera depth range changes with the view; sea floor lower at coasts | Still to check on a real screen (my software test cannot show flicker) | `925b2f4` |
+| Performance, too many polygons (teacher) | Simpler small shapes; hidden animals wait | 1.08 M → 0.77 M triangles | `dd6eb35` |
+| Make houses you can enter clear; gentle prompts (teacher) | Yellow doors, a bigger lantern; one sign style "Go in together 1/2" | Sign shows 1/2 and 2/2 (screenshots) | `69118a9`, `579163f` |
+| Points of interest, not tasks (teacher) | Birds that fly away, sitting by the water, saying hello to animals | Each works alone and online (test scripts) | `69d9174`, `c1061a4`, `b1fe0bb` |
+| Talk to your friend: emotes, chat, "follow me" (teacher) | Emotes, actions, high five, chat with quick phrases | Works online; chat limits work | `6ac1b0f`, `3b6c0ae`, `8946531` |
+| Clothes, a map, an opening, each continent different (classmates) | Hats in houses, looks, treasure map, opening fly-in, landmarks and color moods | Screenshots | `6d55551`, `dc0fff8`, `5577d09`, `5becc5f`, `08eb03f` |
+| Fishing; a museum of animals; animals per continent (classmates) | Fishing; an album with photos; panda, koala, kangaroo and more | 9 animals and fish go into the album (test) | `0d1d832`, `48b002e` |
+| Cut trees and build a cabin (classmates) | **Not done (decision):** it is a resource and task loop | In the planned list as "maybe a light version later" | — |
+| Fruit trees (classmates) | Not done yet | In the planned list | — |
+
 ### Observation (Nov 29, night)
 
 **Setup.** I asked a friend (F) to help me test and play together with me. We played online on our own devices. I did not tell F that F could stop at any time; I will say this next time. I did not give one clear task; I said "let's play and try it".
