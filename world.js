@@ -707,7 +707,7 @@ function buildThings() {
   roofGeo.rotateZ(Math.PI / 2); roofGeo.rotateX(-Math.PI / 2); roofGeo.scale(1, 0.72, 1.12);
   const wall = instanced(new THREE.BoxGeometry(0.32, 0.22, 0.28), "#ffffff", 400);
   const roof = instanced(roofGeo, "#ffffff", 400);
-  const door = instanced(new THREE.BoxGeometry(0.07, 0.13, 0.012), "#6f9e98", 400);
+  const door = instanced(new THREE.BoxGeometry(0.07, 0.13, 0.012), "#ffffff", 400); // color per house: plain wood, or warm yellow if you can go in (set in 7d)
   const win = new THREE.InstancedMesh(new THREE.BoxGeometry(0.06, 0.055, 0.012), addNightLight(new THREE.MeshBasicMaterial({ color: "#ffffff" }), "0.70, 0.78, 0.80", "1.0, 0.86, 0.52"), 800);
   win.count = 0; scene.add(win);
   const chim = instanced(new THREE.BoxGeometry(0.05, 0.12, 0.05), "#c99a86", 400);
@@ -757,7 +757,7 @@ function buildThings() {
       placeOnSurface(m, at, -0.02, sc, yaw);
       addInstance(wall, m, T(0, 0.11, 0), wallCols[Math.floor(worldRandom() * wallCols.length)]);
       addInstance(roof, m, T(0, 0.3, 0), roofCols[Math.floor(worldRandom() * roofCols.length)]);
-      addInstance(door, m, T(0, 0.065, 0.141));
+      addInstance(door, m, T(0, 0.065, 0.141), C("#7a6450")); // plain wooden door
       addInstance(win, m, T(-0.095, 0.13, 0.141)); addInstance(win, m, T(0.095, 0.13, 0.141));
       addInstance(chim, m, T(0.09, 0.38, -0.05));
       houses.push({ dir: at, yaw, scale: sc, name: landAt(at).name, biome: landAt(at).biome });
@@ -800,9 +800,9 @@ function buildThings() {
     clouds.add(c);
   }
   scene.add(clouds);
-  return { clouds, cloudMat, lampMat, villages, houses, bush, deciduous };
+  return { clouds, cloudMat, lampMat, villages, houses, bush, deciduous, door };
 }
-const { clouds, cloudMat, lampMat, villages, houses, bush: bushMesh, deciduous } = buildThings();
+const { clouds, cloudMat, lampMat, villages, houses, bush: bushMesh, deciduous, door: doorMesh } = buildThings();
 
 // Small animals that wander (sheep in meadows, deer in forests) and birds
 // that circle in the sky. They are only for the feel of the world, so each
@@ -1484,13 +1484,27 @@ const doors = (() => {
 })();
 
 // A warm lantern on a post by each door you can enter, so you can spot them.
-const lanternMat = addNightLight(new THREE.MeshBasicMaterial({ color: "#ffffff" }), "0.80, 0.72, 0.55", "1.0, 0.84, 0.48");
+// Houses you can visit look different (Dec 6, teacher feedback: make them easy to spot):
+// a warm yellow door, a bigger lantern that glows also by day, and a small door sign
+// floating above the roof when you are close.
+doors.forEach((d) => doorMesh.setColorAt(houses.indexOf(d.house), C("#f2c25c"))); // door instance i belongs to house i
+doorMesh.instanceColor.needsUpdate = true;
+const lanternMat = addNightLight(new THREE.MeshBasicMaterial({ color: "#ffffff" }), "1.0, 0.86, 0.55", "1.0, 0.84, 0.48");
+const MARK_NEAR = 3; // the sign shows when someone is closer than this (close view only)
+const markTexture = (() => { // a round sign with a little arched door in it
+  const c = document.createElement("canvas"); c.width = c.height = 64;
+  const g = c.getContext("2d");
+  g.fillStyle = "rgba(255, 248, 230, 0.95)"; g.beginPath(); g.arc(32, 32, 28, 0, Math.PI * 2); g.fill();
+  g.fillStyle = "#e0a23c"; g.beginPath(); g.moveTo(22, 48); g.lineTo(22, 30); g.arc(32, 30, 10, Math.PI, 0); g.lineTo(42, 48); g.closePath(); g.fill();
+  g.fillStyle = "#fff8e6"; g.beginPath(); g.arc(37, 39, 2, 0, Math.PI * 2); g.fill(); // door knob
+  return new THREE.CanvasTexture(c);
+})();
 const potMeshes = [];
 doors.forEach((d) => {
   const g = new THREE.Group();
   const post = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.015, 0.32, 5), paint({ color: "#5b4636" }));
   post.position.set(0.2, 0.16, 0.18);
-  const lantern = new THREE.Mesh(new THREE.OctahedronGeometry(0.04, 0), lanternMat);
+  const lantern = new THREE.Mesh(new THREE.OctahedronGeometry(0.06, 0), lanternMat); // 1.5x bigger than before
   lantern.position.set(0.2, 0.34, 0.18);
   const pot = new THREE.Group(); // appears after you visited together
   const potBase = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.03, 0.05, 7), paint({ color: "#b8684e" }));
@@ -1502,6 +1516,12 @@ doors.forEach((d) => {
   g.position.copy(d.p); g.quaternion.copy(d.q); g.scale.setScalar(d.house.scale);
   scene.add(g);
   d.pot = pot;
+  // the floating sign: drawn on top, always facing the camera, hidden until you are close
+  const mark = new THREE.Sprite(new THREE.SpriteMaterial({ map: markTexture, transparent: true, opacity: 0, depthTest: false }));
+  mark.scale.set(0.22, 0.22, 1); mark.renderOrder = 8; mark.visible = false;
+  scene.add(mark);
+  d.mark = mark;
+  d.markBase = d.house.dir.clone().multiplyScalar(surfaceRadius(d.house.dir) + 0.6 * d.house.scale); // just above the roof
 });
 
 // ---- the room (one scene, rebuilt for each house in its local style)
@@ -1751,6 +1771,15 @@ function updateDoorHint() {
   }
   toldDoor = d;
   lanternMat.color.setScalar(0.94 + Math.sin(clock * 2) * 0.06);
+  // Door signs: fade in when someone is near (close view only), and float gently.
+  for (const door of doors) {
+    const near = Math.min(...travelers.map((t) => distOnPlanet(t.dir, door.house.dir)));
+    const goal = cam.blend > 0.5 && near < MARK_NEAR ? 1 : 0;
+    const mat = door.mark.material;
+    mat.opacity += (goal - mat.opacity) * 0.08;
+    door.mark.visible = mat.opacity > 0.02;
+    if (door.mark.visible) door.mark.position.copy(door.markBase).addScaledVector(door.house.dir, Math.sin(clock * 1.8) * 0.04);
+  }
 }
 
 // ---------------------------------------------------------------------
