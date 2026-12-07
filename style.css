@@ -220,3 +220,21 @@ kbd {
 .map-panel::before { top: -7px; } .map-panel::after { bottom: -7px; }
 #mapClose { color: #3f3328; background: #efe2c4; border-color: #b8995f; }
 @media (prefers-reduced-motion: reduce) { .map-panel { transition: none; } }
+/* The album (world.js: album; online.js fills it) */
+.album-panel {
+  position: fixed; z-index: 7; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  width: min(760px, calc(100% - 32px)); max-height: calc(100% - 120px); overflow: auto;
+  padding: 18px 20px; border-radius: 12px; background: #f4ead6; color: #3f3328;
+  box-shadow: 0 18px 50px rgba(0,0,0,0.35), inset 0 0 0 3px #d8c39a;
+  display: flex; flex-direction: column; gap: 12px;
+}
+.album-panel[hidden] { display: none; }
+.album-panel h2 { margin: 0; font-weight: 400; font-style: italic; font-size: 24px; }
+.album-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; }
+.album-card { margin: 0; padding: 8px 8px 10px; background: #fffdf7; box-shadow: 0 2px 6px rgba(0,0,0,0.15); transform: rotate(-1deg); }
+.album-card:nth-child(even) { transform: rotate(1.2deg); }
+.album-card img, .album-card .no-photo { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; display: block; background: #e8dcc2; }
+.album-card figcaption { margin-top: 6px; font-size: 13px; line-height: 1.35; }
+.album-card strong { display: block; font-size: 15px; }
+.album-empty { margin: 0; opacity: 0.8; }
+#albumClose { align-self: center; color: #3f3328; background: #efe2c4; border-color: #b8995f; }

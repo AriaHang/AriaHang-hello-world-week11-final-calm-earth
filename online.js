@@ -387,3 +387,30 @@ let sayTimes = []; // when the friend's last messages came (to ignore flooding)
 // ---------- treasure map buttons ----------
 $("mapBtn").addEventListener("click", () => calm.toggleMap());
 $("mapClose").addEventListener("click", () => calm.toggleMap(false));
+
+// ---------- album ----------
+{
+  const btn = $("albumBtn"), panel = $("albumPanel"), list = $("albumList");
+  const fill = () => {
+    list.textContent = "";
+    if (!calm.album.length) {
+      const p = document.createElement("p"); p.className = "album-empty";
+      p.textContent = "Say hello to animals together (click one near you) to fill this album.";
+      list.appendChild(p); return;
+    }
+    calm.album.forEach((page) => {
+      const fig = document.createElement("figure"); fig.className = "album-card";
+      if (page.photo) { const img = document.createElement("img"); img.src = page.photo; img.alt = `${page.name}, when you met`; fig.appendChild(img); }
+      else { const d = document.createElement("div"); d.className = "no-photo"; fig.appendChild(d); }
+      const cap = document.createElement("figcaption");
+      const name = document.createElement("strong"); name.textContent = page.name;
+      cap.appendChild(name); cap.append(`Met in ${page.place} · ${page.date}`);
+      fig.appendChild(cap); list.appendChild(fig);
+    });
+  };
+  const open = (show) => { panel.hidden = !show; btn.setAttribute("aria-expanded", String(show)); if (show) fill(); };
+  calm.openAlbum = () => open(panel.hidden);
+  btn.addEventListener("click", () => open(panel.hidden));
+  $("albumClose").addEventListener("click", () => open(false));
+}
+window.addEventListener("keydown", (e) => { if (e.key === "Escape") { $("albumPanel").hidden = true; $("albumBtn").setAttribute("aria-expanded", "false"); } });

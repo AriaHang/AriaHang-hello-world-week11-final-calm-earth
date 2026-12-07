@@ -861,6 +861,58 @@ const animals = (() => {
   list.filter((a) => a.kind === "fish").forEach((a) => fish.setColorAt(a.i, fishCols[a.i % fishCols.length]));
   fish.instanceColor.needsUpdate = true;
 
+  // Animals of each continent (Dec 7): you can say hello to them, and they go in the album.
+  // Each kind is two or three instanced parts (one color each). +z is the front.
+  const cyl = (r, h, x, y, z, rx = 0) => [new THREE.CylinderGeometry(r, r, h, 6), M4(x, y, z).multiply(new THREE.Matrix4().makeRotationX(rx))];
+  const legs4 = (x, z, r, h) => [cyl(r, h, x, h / 2, z), cyl(r, h, -x, h / 2, z), cyl(r, h, x, h / 2, -z), cyl(r, h, -x, h / 2, -z)];
+  const kind = (parts) => parts.map(([shapes, color, max]) => { const m = instanced(mergeShapes(shapes), color, max); m.castShadow = true; return m; });
+  const panda = kind([
+    [[[S(0.06), M4(0, 0.08, 0, 1, 0.9, 1.3)], [S(0.045), M4(0, 0.13, 0.08)]], "#f6f3ec", 10],
+    [[[S(0.016), M4(0.032, 0.17, 0.08)], [S(0.016), M4(-0.032, 0.17, 0.08)], [S(0.013), M4(0.018, 0.135, 0.118)], [S(0.013), M4(-0.018, 0.135, 0.118)],
+      [S(0.03), M4(0, 0.085, 0.0, 1.35, 0.55, 0.6)], ...legs4(0.035, 0.045, 0.02, 0.06)], "#2f2b2c", 10]]);
+  const koala = kind([
+    [[[S(0.042), M4(0, 0.06, 0, 1, 1.1, 0.95)], [S(0.036), M4(0, 0.115, 0.03)], [S(0.02), M4(0.034, 0.145, 0.03)], [S(0.02), M4(-0.034, 0.145, 0.03)]], "#9c9ca4", 10],
+    [[[S(0.012), M4(0.034, 0.145, 0.04)], [S(0.012), M4(-0.034, 0.145, 0.04)], [S(0.025), M4(0, 0.06, 0.03, 0.8, 1, 0.5)]], "#e9e6e0", 10],
+    [[[S(0.011), M4(0, 0.11, 0.066, 1, 1.2, 1)]], "#3a3436", 10]]);
+  const kangaroo = kind([
+    [[[S(0.045), M4(0, 0.09, 0, 0.9, 1.3, 1)], [S(0.024), M4(0, 0.175, 0.035, 1, 1, 1.4)], cyl(0.012, 0.12, 0, 0.05, -0.08, 1.1),
+      [new THREE.BoxGeometry(0.02, 0.015, 0.06), M4(0.025, 0.008, 0.02)], [new THREE.BoxGeometry(0.02, 0.015, 0.06), M4(-0.025, 0.008, 0.02)],
+      [new THREE.ConeGeometry(0.01, 0.035, 5), M4(0.012, 0.205, 0.025)], [new THREE.ConeGeometry(0.01, 0.035, 5), M4(-0.012, 0.205, 0.025)]], "#c98d5a", 12],
+    [[[S(0.028), M4(0, 0.085, 0.03, 0.9, 1.3, 0.6)], [S(0.007), M4(0, 0.172, 0.07)]], "#ead0b0", 12]]);
+  const giraffe = kind([
+    [[[S(0.05), M4(0, 0.16, 0, 0.9, 0.8, 1.5)], cyl(0.015, 0.2, 0, 0.27, 0.07, 0.35), [S(0.022), M4(0, 0.37, 0.11, 1, 1, 1.5)], ...legs4(0.028, 0.05, 0.01, 0.14)], "#e9c45e", 10],
+    [[[S(0.012), M4(0.03, 0.18, 0.02)], [S(0.012), M4(-0.035, 0.17, -0.03)], [S(0.012), M4(0.02, 0.2, -0.05)], [S(0.011), M4(-0.02, 0.2, 0.04)], [S(0.01), M4(0, 0.25, 0.06)],
+      cyl(0.004, 0.03, 0.01, 0.4, 0.1), cyl(0.004, 0.03, -0.01, 0.4, 0.1)], "#9a5f34", 10]]);
+  const elephant = kind([
+    [[[S(0.08), M4(0, 0.13, 0, 1, 0.9, 1.3)], [S(0.05), M4(0, 0.15, 0.1)], cyl(0.012, 0.11, 0, 0.08, 0.145), ...legs4(0.045, 0.05, 0.025, 0.09)], "#9c9ca6", 10],
+    [[[S(0.045), M4(0.055, 0.155, 0.085, 0.22, 1, 1)], [S(0.045), M4(-0.055, 0.155, 0.085, 0.22, 1, 1)]], "#8a8a96", 10],
+    [[[new THREE.ConeGeometry(0.006, 0.04, 5), M4(0.02, 0.11, 0.14).multiply(new THREE.Matrix4().makeRotationX(2.2))], [new THREE.ConeGeometry(0.006, 0.04, 5), M4(-0.02, 0.11, 0.14).multiply(new THREE.Matrix4().makeRotationX(2.2))]], "#f4efe2", 10]]);
+  const moose = kind([
+    [[[S(0.06), M4(0, 0.13, 0, 0.9, 0.85, 1.5)], [S(0.03), M4(0, 0.17, 0.1, 1, 1, 1.6)], ...legs4(0.03, 0.05, 0.011, 0.1)], "#6b4a35", 12],
+    [[[S(0.035), M4(0.045, 0.22, 0.09, 1.4, 0.25, 0.9)], [S(0.035), M4(-0.045, 0.22, 0.09, 1.4, 0.25, 0.9)]], "#dcc79c", 12]]);
+  const llama = kind([
+    [[[S(0.05), M4(0, 0.12, 0, 0.9, 0.9, 1.3)], cyl(0.018, 0.12, 0, 0.2, 0.05), [S(0.024), M4(0, 0.27, 0.07, 1, 1, 1.4)],
+      [new THREE.ConeGeometry(0.008, 0.03, 5), M4(0.012, 0.3, 0.06)], [new THREE.ConeGeometry(0.008, 0.03, 5), M4(-0.012, 0.3, 0.06)], ...legs4(0.028, 0.04, 0.011, 0.09)], "#efe3cc", 12],
+    [[[S(0.006), M4(0.012, 0.275, 0.1)], [S(0.006), M4(-0.012, 0.275, 0.1)], [new THREE.BoxGeometry(0.09, 0.03, 0.06), M4(0, 0.165, 0.0)]], "#c9573f", 12]]);
+  const capybara = kind([
+    [[[S(0.05), M4(0, 0.06, 0, 1, 0.85, 1.55)], [S(0.032), M4(0, 0.075, 0.08, 1, 1, 1.4)], ...legs4(0.03, 0.045, 0.012, 0.03)], "#9a6b45", 12],
+    [[[S(0.01), M4(0, 0.075, 0.125)], [S(0.009), M4(0.02, 0.105, 0.06)], [S(0.009), M4(-0.02, 0.105, 0.06)]], "#4a3426", 12]]);
+  const penguin = kind([
+    [[[S(0.035), M4(0, 0.07, 0, 1, 1.6, 0.9)], [S(0.025), M4(0, 0.14, 0)]], "#2f3238", 16],
+    [[[S(0.03), M4(0, 0.07, 0.013, 0.8, 1.4, 0.7)]], "#f6f3ec", 16],
+    [[[new THREE.ConeGeometry(0.007, 0.022, 5), M4(0, 0.14, 0.03).multiply(new THREE.Matrix4().makeRotationX(Math.PI / 2))], [S(0.01), M4(0.012, 0.005, 0.01)], [S(0.01), M4(-0.012, 0.005, 0.01)]], "#f0a040", 16]]);
+  const on = (names, biomes, extra = () => true) => (info) => info.land && names.includes(info.name) && biomes.includes(info.biome) && info.coast > 0.5 && info.mount < 0.5 && extra(info);
+  add("panda", on(["Asia"], ["forest", "meadow", "mediterranean"], (i) => i.lat > 22 && i.lat < 42 && i.lon > 95 && i.lon < 122), 8, panda, 0.05, 0, 1.2);
+  add("koala", on(["Oceania"], ["forest", "mediterranean", "savanna", "meadow"]), 8, koala, 0.03, 0, 1.1);
+  add("kangaroo", on(["Oceania"], ["savanna", "desert", "grassland", "mediterranean"]), 10, kangaroo, 0.3, 0, 1.3);
+  add("giraffe", on(["Africa"], ["savanna"]), 8, giraffe, 0.15, 0, 1.5);
+  add("elephant", on(["Africa"], ["savanna", "grassland"]), 8, elephant, 0.08, 0, 1.6);
+  add("moose", on(["North America"], ["taiga", "forest"]), 10, moose, 0.12, 0, 1.4);
+  add("llama", on(["South America"], ["grassland", "desert", "mediterranean", "tundra", "meadow"]), 10, llama, 0.12, 0, 1.2);
+  add("capybara", on(["South America"], ["wetland", "jungle", "savanna"]), 10, capybara, 0.05, 0, 1.2);
+  add("penguin", (info) => info.land && info.lat < -62 && info.coast > 0.2 && info.coast < 2.5, 14, penguin, 0.05, 0, 1.2);
+  const wild = [...panda, ...koala, ...kangaroo, ...giraffe, ...elephant, ...moose, ...llama, ...capybara, ...penguin];
+
   const birdMat = new THREE.MeshBasicMaterial({ color: "#f4f1ea", side: THREE.DoubleSide });
   const wingGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0.06), new THREE.Vector3(-0.22, 0.04, -0.04), new THREE.Vector3(0, 0, -0.02),
     new THREE.Vector3(0, 0, 0.06), new THREE.Vector3(0, 0, -0.02), new THREE.Vector3(0.22, 0.04, -0.04)]);
@@ -871,7 +923,7 @@ const animals = (() => {
     for (let b = 0; b < 5; b++) { const bird = new THREE.Mesh(wingGeo, birdMat); scene.add(bird); birds.push(bird); }
     flocks.push({ center, axis: randomDir(worldRandom).cross(center).normalize(), speed: 0.05 + worldRandom() * 0.05, birds, phase: worldRandom() * 6 });
   }
-  return { list, meshes: [wool, sheepDark, deerBody, deerLight, duckBody, duckHead, duckBeak, fish], flocks };
+  return { list, meshes: [wool, sheepDark, deerBody, deerLight, duckBody, duckHead, duckBeak, fish, ...wild], flocks };
 })();
 
 // Little birds on the ground (Dec 6, a small "point of interest" moment):
@@ -1013,7 +1065,9 @@ function updateAnimals(dt) {
     const onWater = a.kind === "duck" || a.kind === "fish";
     const p = n.clone().multiplyScalar(onWater ? R + a.lift : surfaceRadius(n));
     const basis = new THREE.Matrix4().makeBasis(side, n, fwd).setPosition(p);
-    const bob = a.kind === "duck" ? Math.sin(clock * 2 + a.i) * 0.006 : (a.pause > 0 || onWater ? 0 : Math.abs(Math.sin(clock * 10 + a.i)) * 0.01);
+    const bob = a.kind === "duck" ? Math.sin(clock * 2 + a.i) * 0.006
+      : a.kind === "kangaroo" && a.pause <= 0 ? Math.abs(Math.sin(clock * 6 + a.i)) * 0.06   // kangaroos hop
+      : (a.pause > 0 || onWater ? 0 : Math.abs(Math.sin(clock * 10 + a.i)) * 0.01);
     const swim = a.kind === "fish" ? new THREE.Matrix4().makeRotationY(Math.sin(clock * 8 + a.i) * 0.25) : new THREE.Matrix4();
     const mtx = basis.multiply(T(0, bob, 0)).multiply(swim).multiply(new THREE.Matrix4().makeScale(a.size, a.size, a.size));
     a.parts.forEach((mesh) => mesh.setMatrixAt(a.i, mtx));
@@ -1340,6 +1394,7 @@ window.addEventListener("keydown", (e) => {
   if (e.code === "KeyC" && calm.openChat) { e.preventDefault(); calm.openChat(); }
   if (e.code === "KeyH" && calm.openWardrobe) calm.openWardrobe();
   if (e.code === "KeyQ") toggleMap();
+  if (e.code === "KeyB" && calm.openAlbum) calm.openAlbum();
   if (e.code === "Escape") toggleMap(false);
   const e1 = ["Digit1", "Digit2", "Digit3"].indexOf(e.code), e2 = ["Digit8", "Digit9", "Digit0"].indexOf(e.code);
   if (e1 >= 0) emote(net.mode === "local" ? 0 : net.me, e1);
@@ -2565,7 +2620,7 @@ function updateSit(dt) {
 // ---------------------------------------------------------------------
 
 const PET_REACH = 1.2; // how near your traveler must be (world units)
-const PET_MESHES = [animals.meshes[0], animals.meshes[2], animals.meshes[4]]; // sheep wool, deer body, duck body
+const PET_MESHES = animals.meshes.filter((m) => m !== animals.meshes[7]); // every animal part except the koi fish
 const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
 const hearts = [];
@@ -2588,7 +2643,7 @@ function animalUnder(e) { // which animal is under the mouse / finger? (or null)
   raycaster.setFromCamera(pointer, camera);
   const hit = raycaster.intersectObjects(PET_MESHES, false)[0];
   if (!hit || hit.instanceId == null) return null;
-  return animals.list.find((a) => a.parts[0] === hit.object && a.i === hit.instanceId) || null;
+  return animals.list.find((a) => a.parts.includes(hit.object) && a.i === hit.instanceId) || null;
 }
 function petter(a) { // who says hello: online, me; on one screen, the traveler nearest to the animal
   if (net.mode !== "local") return net.me;
@@ -2609,9 +2664,39 @@ function hoverWorld(e) { // a hand cursor over an animal you can reach
   canvas.style.cursor = a && distOnPlanet(travelers[petter(a)].dir, a.dir) <= PET_REACH ? "pointer" : "";
 }
 
+// The album (Dec 7): the first time you say hello to a kind of animal, it gets a
+// page with a small photo of that moment, where you met, and the date. There is
+// no total and no "complete": it is a memory, not a task. Not saved on reload.
+const ANIMAL_NAMES = { sheep: "Sheep", deer: "Deer", duck: "Duck", panda: "Panda", koala: "Koala", kangaroo: "Kangaroo", giraffe: "Giraffe",
+  elephant: "Elephant", moose: "Moose", llama: "Llama", capybara: "Capybara", penguin: "Penguin" };
+const album = []; // { kind, name, place, date, photo }
+let pendingPhoto = null; // the animal to photograph right after the next picture is drawn
+function addToAlbum(kind, dir, name = ANIMAL_NAMES[kind] || kind) {
+  if (album.some((p) => p.kind === kind)) return false;
+  const place = landAt(dir).name;
+  const date = new Date(Date.now() + timeState.offset).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  album.push({ kind, name, place, date, photo: null });
+  pendingPhoto = { kind, dir: dir.clone() };
+  showPrompt(`A new page in your album: ${name}. (B to open)`, 4);
+  return true;
+}
+function takePhoto() { // crop a small picture around the animal from what was just drawn
+  const page = album.find((p) => p.kind === pendingPhoto.kind);
+  const at = pendingPhoto.dir.clone().multiplyScalar(surfaceRadius(pendingPhoto.dir) + 0.08).project(camera);
+  pendingPhoto = null;
+  if (!page || room.active) return;
+  const src = renderer.domElement, w = src.width, h = src.height;
+  const cw = Math.round(Math.min(w, h) * 0.45), ch = Math.round(cw * 0.75);
+  const x = THREE.MathUtils.clamp((at.x + 1) / 2 * w - cw / 2, 0, w - cw), y = THREE.MathUtils.clamp((1 - at.y) / 2 * h - ch / 2, 0, h - ch);
+  const c = document.createElement("canvas"); c.width = 240; c.height = 180;
+  c.getContext("2d").drawImage(src, x, y, cw, ch, 0, 0, 240, 180);
+  try { page.photo = c.toDataURL("image/jpeg", 0.8); } catch (e) { page.photo = null; }
+}
+
 function petAnimal(index, who, fromNetwork) {
   const a = animals.list[index], t = travelers[who];
   if (!a || !t) return;
+  addToAlbum(a.kind, a.dir);
   const toward = (from, to) => to.clone().sub(from).addScaledVector(from, -to.clone().sub(from).dot(from)).normalize();
   a.pause = 3;                      // stop for a moment...
   a.fwd = toward(a.dir, t.dir);     // ...and look at you
@@ -3429,6 +3514,7 @@ function loop(now) {
   updateAnimals(dt);
   waterTime.value = clock;
   renderer.render(scene, camera);
+  if (pendingPhoto) takePhoto(); // right after drawing, while the picture is still there
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
@@ -3437,4 +3523,4 @@ document.getElementById("loading").classList.add("done"); // the earth is ready
 // For testing in the browser console.
 window.calm = { travelers, flowers, cam, sound, toggleView, net, addFlower, startOver, toast: null,
   wonder, triggerWonder, callOut, callKey, offer, doors, room, enterRoom, leaveRoom, restTogether,
-  timeState, setTime, sunDir, season, boats, docks, getOn, getOff, nearShore, petAnimal, animalCount: animals.list.length, emote, say, chat, CHAT_MAX, act, HATS, wardrobe, wear, LANDMARKS, toggleMap, visited };
+  timeState, setTime, sunDir, season, boats, docks, getOn, getOff, nearShore, petAnimal, animalCount: animals.list.length, emote, say, chat, CHAT_MAX, act, HATS, wardrobe, wear, LANDMARKS, toggleMap, visited, album, addToAlbum };

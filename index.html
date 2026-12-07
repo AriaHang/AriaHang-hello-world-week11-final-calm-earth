@@ -69,10 +69,16 @@
     <button id="chatBtn" class="round-btn" type="button" aria-label="Chat" aria-expanded="false">&#x1F4AC;</button>
     <button id="wardBtn" class="round-btn" type="button" aria-label="Wardrobe" aria-expanded="false">&#x1F452;</button>
     <button id="mapBtn" class="round-btn" type="button" aria-label="Map" aria-expanded="false">&#x1F5FA;</button>
+    <button id="albumBtn" class="round-btn" type="button" aria-label="Album" aria-expanded="false">&#x1F4D6;</button>
   </div>
   <section id="mapPanel" class="map-panel" hidden aria-label="Treasure map">
     <canvas id="mapCanvas" width="960" height="480" role="img" aria-label="A paper map of the earth: you, your friend, the stones, the landmarks, houses and docks"></canvas>
     <button id="mapClose" type="button">Fold the map</button>
+  </section>
+  <section id="albumPanel" class="album-panel" hidden aria-label="Our album">
+    <h2>Our album</h2>
+    <div id="albumList" class="album-list"></div>
+    <button id="albumClose" type="button">Close</button>
   </section>
   <section id="wardPanel" class="chat-panel" hidden aria-label="Wardrobe">
     <div id="wardWho" class="chat-who" hidden>
@@ -103,7 +109,7 @@
     <span>Door and boat: both stand there, one presses the key</span>
     <span><kbd>Space</kbd> or double-click: look closer / whole earth</span>
     <span><kbd>T</kbd> time-lapse · <kbd>Shift</kbd>+<kbd>T</kbd> next month · <kbd>N</kbd> now</span>
-    <span><kbd>C</kbd> chat · <kbd>H</kbd> hats · <kbd>Q</kbd> map</span>
+    <span><kbd>C</kbd> chat · <kbd>H</kbd> hats · <kbd>Q</kbd> map · <kbd>B</kbd> album</span>
     <span>Emotes: <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> (traveler 2: <kbd>8</kbd><kbd>9</kbd><kbd>0</kbd>)</span>
     <span>Actions: <kbd>4</kbd>–<kbd>7</kbd> jump, spin, dance, high five (traveler 2: <kbd>U</kbd><kbd>I</kbd><kbd>O</kbd><kbd>P</kbd>)</span>
     <span><kbd>R</kbd> start over</span>
