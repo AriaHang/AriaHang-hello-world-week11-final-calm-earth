@@ -183,11 +183,43 @@ flowchart LR
 |---|---|---|---|
 | Input | Keys, click/tap (animals), touch joystick, buttons (Call, emotes, chat, hats, map) | Device (keyboard, mouse, touch screen) → browser | Built |
 | Processing | Walking on the sphere, camera, "together" rule, flowers, stones, calling, flying, houses and rooms, boats, signs, birds, sitting, animals, emotes, actions and high five, chat, hats, landmarks, map | Browser (`world.js`) | Built |
-| Change | Positions, flowers, tree, who may fly | Browser memory (lost when you reload) | Built; saving is planned |
-| Output | 3D picture, sound, hints, friend arrows | Browser → screen and speakers | Built |
-| Online sync | Sends positions (15 times a second), new flowers, calls, start over | Browser ↔ browser (WebRTC). PeerJS server only to connect | Built |
+| Change | Positions, flowers, tree, who may fly, rooms, hats and looks, album, fishing | Browser memory (lost when you reload) | Built; saving is planned |
+| Output | 3D picture, sound, signs, hints, speech bubbles, friend arrows, map, album | Browser → screen and speakers | Built |
+| Online sync | Sends positions (15 times a second) with look and hat, new flowers, calls, emotes, actions, chat, fishing, start over | Browser ↔ browser (WebRTC). PeerJS server only to connect | Built |
 | Hosting | Gives the files to browsers | GitHub Pages (server) | Built |
-| Journal, NPCs, more wonders, saving | — | Browser | Planned |
+| Saving, a computer friend for one player, journal | — | Browser (saving might need a server) | Planned |
+
+### Photo of the system diagram from class (Nov 30)
+
+[Photo to add: `docs/system-diagram-class.jpg`, with my classmates' notes]
+
+### How it works (in words)
+
+**Input.** Each player uses the keyboard (W A S D or the arrow keys to walk, E or Enter to act), a mouse click or a tap (to say hello to an animal), or buttons on the screen (emotes, chat, hats, map, album). On a phone there is a joystick on the screen.
+
+**Processing.** All the rules run in the **browser**, in `world.js`. It moves each traveler on the sphere, checks the "together" rule (close to each other, and both doing the same thing), grows flowers, opens doors, rows boats, decides when a fish bites, and moves the camera. `online.js` sends and checks the messages between two players.
+
+**What changes.** The positions of the two travelers, the flowers, the big tree, which houses you visited, your hats and looks, and your album. All of this is kept **in the browser's memory**, so it is gone when you reload.
+
+**Output.** A 3D picture (WebGL), soft sounds made in code (Web Audio), small signs ("Go in together 1/2"), speech bubbles, a paper map and the album, on the **screen and speakers** of each device.
+
+**Where each part runs.** The game runs in each player's **browser**. **GitHub Pages** (a server) only sends the files. When two people play online, their browsers talk **directly** (WebRTC); a **PeerJS server** only helps them find each other. Both computers build the **same earth** from the same random seed, so the earth itself is never sent. There is **no AI** in the game.
+
+**How it will work (planned).** Saving the earth between visits (in the browser first; a server would need accounts and a privacy plan), and a "computer friend" who walks with you when you play alone, so all the "together" rules can stay.
+
+**中文：怎么运作**
+
+**输入：** 每个玩家用键盘（W A S D 或方向键走路，E 或 Enter 互动）、鼠标点击或手指点一下（和动物打招呼），或屏幕上的按钮（表情、聊天、帽子、地图、相册）。手机上有屏幕摇杆。
+
+**处理：** 所有规则都在**浏览器**里的 `world.js` 运行：在球面上移动旅人，检查“一起”的规则（两人靠近、并且都在做同一件事），长花、开门、划船、决定鱼什么时候咬钩、移动镜头。`online.js` 负责两个玩家之间发送和检查消息。
+
+**什么会变化：** 两个旅人的位置、花、大树、去过的房子、帽子和外观、相册。这些都只存在**浏览器的内存**里，刷新页面就没了。
+
+**输出：** 3D 画面（WebGL）、代码生成的柔和声音（Web Audio）、小提示牌（“Go in together 1/2”）、对话气泡、纸地图和相册，显示在每台设备的**屏幕和扬声器**上。
+
+**每部分在哪里运行：** 游戏在每个玩家的**浏览器**里运行。**GitHub Pages**（服务器）只负责把文件发给浏览器。两人联机时，两个浏览器**直接**通信（WebRTC），**PeerJS 服务器**只帮它们找到对方。两台电脑用同一个随机种子生成**同一个地球**，所以地球本身不需要传输。游戏里**没有 AI**。
+
+**以后会怎么运作（计划中）：** 保存地球（先存在浏览器里；存到服务器需要账号和隐私方案），以及一个人玩时有一个“电脑控制的同伴”陪你走，这样所有“一起”的规则都能保留。
 
 **AI:** AI (Claude) was used **only while making** this project (planning, code, writing help). **There is no AI inside the game.** Nothing is sent to an AI service while you play.
 
