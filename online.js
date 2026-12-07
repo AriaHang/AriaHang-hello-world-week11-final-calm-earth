@@ -78,7 +78,7 @@ function onMessage(msg) {
   } else if (msg.type === "sync" && calm.net.mode === "guest") {
     calm.startOver(true);
     if (msg.wonder) calm.triggerWonder(true);
-    if (msg.time) { const off = Number(msg.time.offset), rate = Number(msg.time.rate); if (Number.isFinite(off) && Math.abs(off) < 3.2e10 && [0, 3600, 21600].includes(rate)) calm.setTime(off, rate); }
+    if (msg.time) { const off = Number(msg.time.offset), rate = Number(msg.time.rate); if (Number.isFinite(off) && Math.abs(off) < 3.2e10 && [0, 3600].includes(rate)) calm.setTime(off, rate); }
     (Array.isArray(msg.flowers) ? msg.flowers.slice(0, 700) : []).forEach((f) => addSafeFlower(f, true));
   } else if (msg.type === "reset") {
     calm.startOver(true);
@@ -106,7 +106,7 @@ function onMessage(msg) {
     }
   } else if (msg.type === "time") {
     const off = Number(msg.offset), rate = Number(msg.rate);
-    if (Number.isFinite(off) && Math.abs(off) < 3.2e10 && [0, 3600, 21600].includes(rate)) calm.setTime(off, rate);
+    if (Number.isFinite(off) && Math.abs(off) < 3.2e10 && [0, 3600].includes(rate)) calm.setTime(off, rate);
   } else if (msg.type === "call") {
     calm.callOut(calm.net.me === 0 ? 1 : 0, true); // the friend called
   } else if (msg.type === "wonder" && calm.net.mode === "guest") {

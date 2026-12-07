@@ -2069,7 +2069,7 @@ function resetBoats() {
 // ---------------------------------------------------------------------
 
 const timeState = { offset: 0, rate: 0 };          // offset in ms from the real clock; rate = extra game-seconds per second
-const RATES = [0, 3600, 6 * 3600];                  // off, 1 hour per second, 6 hours per second
+const RATES = [0, 3600];                            // off, 1 hour per second (6 h/s was too fast, removed Dec 6)
 function gameNow() { return Date.now() + timeState.offset; }
 const sunDir = new THREE.Vector3(1, 0, 0);
 const season = { winterN: 0, doy: 0, key: "" };     // winterN: 1 = deep northern winter, -1 = northern summer
@@ -2228,7 +2228,7 @@ function timeKey(e) {
   else return;
   season.key = "";                                                                        // re-check trees
   if (calm.onTime) calm.onTime(timeState.offset, timeState.rate);
-  showPrompt(timeState.rate ? `Time-lapse: ${timeState.rate / 3600} hour${timeState.rate > 3600 ? "s" : ""} every second. Press T again to change, N for now.`
+  showPrompt(timeState.rate ? `Time-lapse: ${timeState.rate / 3600} hour${timeState.rate > 3600 ? "s" : ""} every second. Press T again to stop, N for now.`
     : e.code === "KeyN" ? "Back to the real time now." : e.shiftKey ? "One month later." : "Time-lapse off.", 3);
 }
 function setTime(offset, rate) { timeState.offset = offset; timeState.rate = rate; season.key = ""; }

@@ -31,7 +31,7 @@ It is for **me and my friends** (my "community", as Bruno suggested), especially
 | Get on / off a boat (by the boat, or near a shore) | E | Enter | E or Enter / Call button |
 | (Door and boat: both stand there, then **one** of you presses the key.) | | | |
 | Row (in a boat) | W A S D | Arrow keys | Either set of keys / joystick |
-| Time-lapse (1 h/s, 6 h/s, off) | T | T | T |
+| Time-lapse on / off (1 hour every second) | T | T | T |
 | Jump to next month | Shift + T | Shift + T | Shift + T |
 | Back to the real time now | N | N | N |
 | Start over | R | R | R |
