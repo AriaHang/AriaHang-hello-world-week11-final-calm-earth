@@ -1043,6 +1043,62 @@ function makeLabel(text, color) { // a number that always faces the camera
   return sprite;
 }
 
+// Hats (Dec 6, wardrobe). Each continent has one, hanging on the coat hook in
+// its houses: go in together to find it. Chosen by climate, not traditional dress.
+// Sizes are in "body" units: the head is a ball of radius 0.165 at height 0.7.
+const HATS = [
+  { id: "beanie", name: "Your own hat", from: null },
+  { id: "flowers", name: "Flower crown", from: "Europe" },
+  { id: "rain", name: "Rain hat", from: "Asia" },
+  { id: "sun", name: "Straw sun hat", from: "Africa" },
+  { id: "knit", name: "Striped knit hat", from: "North America" },
+  { id: "leaf", name: "Leaf hat", from: "South America" },
+  { id: "bucket", name: "Bucket hat", from: "Oceania" },
+];
+const wardrobe = { found: new Set(["beanie"]) };
+function makeHat(id, color) {
+  const g = new THREE.Group();
+  const put = (geo, col, x, y, z) => { const m = new THREE.Mesh(geo, paint({ color: col })); m.position.set(x, y, z); m.castShadow = true; g.add(m); return m; };
+  const dome = (r, col, y) => put(new THREE.SphereGeometry(r, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.48), col, 0, y, -0.005);
+  if (id === "flowers") {
+    put(new THREE.TorusGeometry(0.15, 0.018, 6, 20), "#6f9a55", 0, 0.82, 0).rotation.x = Math.PI / 2;
+    ["#f2a7b8", "#f3d36b", "#ffffff", "#c9b6e8", "#f2a7b8", "#f3d36b", "#ffffff"].forEach((c, k) => {
+      const a = (k / 7) * Math.PI * 2; put(new THREE.IcosahedronGeometry(0.03, 0), c, Math.cos(a) * 0.15, 0.83, Math.sin(a) * 0.15);
+    });
+  } else if (id === "rain") {
+    dome(0.18, "#f2c94c", 0.72);
+    put(new THREE.CylinderGeometry(0.27, 0.27, 0.015, 20), "#f2c94c", 0, 0.74, -0.03).rotation.x = -0.15;
+  } else if (id === "sun") {
+    put(new THREE.CylinderGeometry(0.32, 0.32, 0.015, 24), "#e8c98a", 0, 0.8, 0);
+    put(new THREE.CylinderGeometry(0.13, 0.155, 0.11, 16), "#e8c98a", 0, 0.86, 0);
+    put(new THREE.CylinderGeometry(0.157, 0.157, 0.03, 16), "#d9937a", 0, 0.83, 0);
+  } else if (id === "knit") {
+    dome(0.175, "#d9534f", 0.74);
+    put(new THREE.CylinderGeometry(0.18, 0.18, 0.06, 18), "#f6efe2", 0, 0.77, -0.005);
+    put(new THREE.CylinderGeometry(0.168, 0.172, 0.03, 18), "#f6efe2", 0, 0.84, -0.005);
+    put(new THREE.SphereGeometry(0.07, 10, 8), "#f6efe2", 0, 0.94, -0.01);
+  } else if (id === "leaf") {
+    put(new THREE.SphereGeometry(0.2, 14, 8), "#4f9a55", 0, 0.9, 0).scale.set(1.6, 0.22, 1.25);
+    put(new THREE.CylinderGeometry(0.012, 0.016, 0.12, 6), "#6b8e3a", 0, 0.98, 0);
+  } else if (id === "bucket") {
+    put(new THREE.CylinderGeometry(0.15, 0.172, 0.12, 18), "#9cc9e0", 0, 0.85, 0);
+    put(new THREE.CylinderGeometry(0.172, 0.25, 0.05, 20, 1, true), "#8bbbd4", 0, 0.78, 0).material.side = THREE.DoubleSide;
+  } else { // "beanie": the hat you start with, in your color, with a pom-pom
+    dome(0.172, color, 0.72);
+    put(new THREE.SphereGeometry(0.05, 10, 8), "#f6efe2", 0, 0.9, -0.01);
+  }
+  return g;
+}
+function wear(i, id) {
+  const t = travelers[i];
+  if (!t || !HATS.some((h) => h.id === id) || t.hatId === id) return;
+  t.inner.remove(t.hat);
+  t.hat.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } });
+  t.hat = makeHat(id, t.color);
+  t.inner.add(t.hat);
+  t.hatId = id; // online: sent with the position, so the friend sees it
+}
+
 function makeTraveler(name, color, startDir, keys) {
   const body = new THREE.Group();
   const cloth = paint({ color, brush: 0.1 });
@@ -1071,8 +1127,8 @@ function makeTraveler(name, color, startDir, keys) {
   const blush = new THREE.MeshBasicMaterial({ color: "#f2a3a0", transparent: true, opacity: 0.6 });
   add(new THREE.Mesh(new THREE.SphereGeometry(0.02, 8, 6), blush), -0.09, 0.66, 0.135).scale.set(1.3, 0.7, 0.4);
   add(new THREE.Mesh(new THREE.SphereGeometry(0.02, 8, 6), blush), 0.09, 0.66, 0.135).scale.set(1.3, 0.7, 0.4);
-  add(new THREE.Mesh(new THREE.SphereGeometry(0.172, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.48), cloth), 0, 0.72, -0.005); // hat
-  add(new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8), paint({ color: "#f6efe2" })), 0, 0.9, -0.01);               // pom-pom
+  const hat = makeHat("beanie", color); // the hat can change (wardrobe, see below)
+  body.add(hat);
   const pack = add(new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 10), bag), 0, 0.4, -0.18);
   pack.scale.set(1, 1.1, 0.6);
   body.userData.limbs = { legL, legR, armL, armR };
@@ -1090,7 +1146,7 @@ function makeTraveler(name, color, startDir, keys) {
   holder.add(body, label, spot);
   holder.userData = { label, spot };
   scene.add(holder);
-  return { name, color, body: holder, inner: body, limbs: body.userData.limbs, dir: startDir.clone().normalize(), face: new THREE.Vector3(), keys, moving: false, start: startDir.clone().normalize() };
+  return { name, color, hat, hatId: "beanie", body: holder, inner: body, limbs: body.userData.limbs, dir: startDir.clone().normalize(), face: new THREE.Vector3(), keys, moving: false, start: startDir.clone().normalize() };
 }
 
 const travelers = [
@@ -1270,6 +1326,7 @@ window.addEventListener("keydown", (e) => {
   if (e.code === "KeyR") startOver();
   if (e.code === "KeyM") toggleSound();
   if (e.code === "KeyC" && calm.openChat) { e.preventDefault(); calm.openChat(); }
+  if (e.code === "KeyH" && calm.openWardrobe) calm.openWardrobe();
   const e1 = ["Digit1", "Digit2", "Digit3"].indexOf(e.code), e2 = ["Digit8", "Digit9", "Digit0"].indexOf(e.code);
   if (e1 >= 0) emote(net.mode === "local" ? 0 : net.me, e1);
   if (e2 >= 0) emote(net.mode === "local" ? 1 : net.me, e2);
@@ -1831,7 +1888,8 @@ function buildRoom(door) {
   const g = new THREE.Group();
   const W = ROOM.w, D = ROOM.d, H = ROOM.h;
   room.obstacles = [];
-  room.fire = null; room.fan = null;
+  room.fire = null; room.fan = null; room.hatItem = null;
+  room.door = door;
   // floor, back wall, side walls (the front is open, like a doll's house, so the camera can see in)
   g.add(box(W, 0.04, D, st.floor, 0, -0.02, 0));
   g.add(box(W, H, 0.05, st.wall, 0, H / 2, -D / 2));
@@ -1957,7 +2015,15 @@ function addRoomDetails(g, st, biome) {
 
   // By the door: a coat hook with a scarf, and two pairs of shoes on the mat.
   g.add(box(0.03, 0.03, 0.3, "#6b4a34", left + 0.02, 0.72, 0.85));
-  g.add(box(0.02, 0.3, 0.07, st.rug, left + 0.04, 0.56, 0.8));
+  const hatHere = HATS.find((h) => h.from === room.door.name);
+  if (hatHere && !wardrobe.found.has(hatHere.id)) { // this continent's hat hangs here until you find it
+    const hat = makeHat(hatHere.id, "#ffffff");
+    hat.scale.setScalar(PEOPLE * 1.3); hat.position.set(left + 0.1, 0.62 - 0.8 * PEOPLE * 1.3, 0.85);
+    g.add(hat);
+    room.hatItem = { id: hatHere.id, mesh: hat };
+  } else {
+    g.add(box(0.02, 0.3, 0.07, st.rug, left + 0.04, 0.56, 0.8)); // a scarf
+  }
   [[0.3, travelers[0].color], [0.46, travelers[1].color]].forEach(([z, c]) => {
     g.add(box(0.1, 0.035, 0.05, c, left + 0.2, 0.02, z)); g.add(box(0.1, 0.035, 0.05, c, left + 0.2, 0.02, z + 0.07));
   });
@@ -2085,6 +2151,7 @@ function walkInRoom(i, dt) {
   }
 }
 
+const HOOK = new THREE.Vector2(-ROOM.w / 2 + 0.2, 0.85); // where the coat hook is (room x, z)
 function updateRoom(dt) {
   [0, 1].forEach((i) => walkInRoom(i, dt));
   // keep the two from standing inside each other
@@ -2115,6 +2182,14 @@ function updateRoom(dt) {
   const atExit = mine.some((i) => room.pos[i].distanceTo(room.exit) < 0.35);
   if (atExit && !room.toldExit) { showPrompt(net.mode === "local" ? "Press E or Enter to go out." : "Press E to go out.", 3); room.toldExit = true; }
   if (!atExit) room.toldExit = false;
+  // The hat on the coat hook: walk to it to take it (it is for both of you).
+  if (room.hatItem && room.pos.some((p) => p.distanceTo(HOOK) < 0.4)) {
+    const h = HATS.find((x) => x.id === room.hatItem.id);
+    wardrobe.found.add(h.id);
+    room.group.remove(room.hatItem.mesh); room.hatItem = null;
+    playChord();
+    showPrompt(`You found a ${h.name.toLowerCase()} together! Press H to try it on.`, 5);
+  }
   if (room.fire) room.fire.scale.y = 1 + Math.sin(clock * 12) * 0.12;
   if (room.fan) room.fan.rotation.y += 0.02; // the ceiling fan turns slowly
 }
@@ -3084,4 +3159,4 @@ document.getElementById("loading").classList.add("done"); // the earth is ready
 // For testing in the browser console.
 window.calm = { travelers, flowers, cam, sound, toggleView, net, addFlower, startOver, toast: null,
   wonder, triggerWonder, callOut, callKey, offer, doors, room, enterRoom, leaveRoom, restTogether,
-  timeState, setTime, sunDir, season, boats, docks, getOn, getOff, nearShore, petAnimal, animalCount: animals.list.length, emote, say, chat, CHAT_MAX, act };
+  timeState, setTime, sunDir, season, boats, docks, getOn, getOff, nearShore, petAnimal, animalCount: animals.list.length, emote, say, chat, CHAT_MAX, act, HATS, wardrobe, wear };

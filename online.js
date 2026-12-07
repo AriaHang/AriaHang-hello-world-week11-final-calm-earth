@@ -56,7 +56,8 @@ function onMessage(msg) {
     const f = vec3(msg.face);
     other.targetFace = f ? other.dir.clone().fromArray(f) : null;
     other.remoteMoving = !!msg.moving;
-    other.trying = !!msg.trying; // holds a walk key (stands up from sitting, even at the water's edge)
+    other.trying = !!msg.trying;
+    if (typeof msg.hat === "string" && msg.hat !== other.hatId) calm.wear(calm.net.me === 0 ? 1 : 0, msg.hat); // wear() checks the name // holds a walk key (stands up from sitting, even at the water's edge)
     other.lastHeard = performance.now();
     // rowing direction (for the host's boat)
     if (Array.isArray(msg.row) && msg.row.length === 3 && msg.row.every(Number.isFinite)) {
@@ -148,7 +149,7 @@ setInterval(() => {
   const me = calm.travelers[calm.net.me];
   const r = calm.room.active ? calm.room.pos[calm.net.me] : null;
   const bi = me.boat != null ? me.boat : -1, b = bi >= 0 ? calm.boats[bi] : null;
-  send({ type: "pos", dir: me.dir.toArray(), face: me.face.toArray(), moving: me.moving, trying: !!me.trying,
+  send({ type: "pos", dir: me.dir.toArray(), face: me.face.toArray(), moving: me.moving, trying: !!me.trying, hat: me.hatId,
          row: me.row ? me.row.toArray() : null,
          boat: b && calm.net.mode === "host" ? [bi, ...b.dir.toArray(), ...b.face.toArray(), b.speed] : null,
          room: r ? [r.x, r.y, calm.room.face[calm.net.me]] : null });
@@ -348,5 +349,37 @@ let sayTimes = []; // when the friend's last messages came (to ignore flooding)
   who.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => {
     speaker = Number(b.dataset.who);
     who.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+  }));
+}
+
+// ---------- wardrobe (hats) ----------
+{
+  const btn = $("wardBtn"), panel = $("wardPanel"), list = $("wardList"), who = $("wardWho");
+  let wearer = 0; // on one screen: who wears it
+  const fill = () => {
+    list.textContent = "";
+    const t = calm.travelers[calm.net.mode === "local" ? wearer : calm.net.me];
+    calm.HATS.forEach((h) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      const have = calm.wardrobe.found.has(h.id);
+      b.textContent = have ? h.name : `? (a house in ${h.from})`;
+      b.disabled = !have;
+      b.setAttribute("aria-pressed", String(t.hatId === h.id));
+      b.addEventListener("click", () => { calm.wear(calm.net.mode === "local" ? wearer : calm.net.me, h.id); fill(); });
+      list.appendChild(b);
+    });
+  };
+  const open = (show) => {
+    panel.hidden = !show; btn.setAttribute("aria-expanded", String(show));
+    who.hidden = calm.net.mode !== "local";
+    if (show) { $("chatPanel").hidden = true; fill(); }
+  };
+  calm.openWardrobe = () => open(panel.hidden);
+  btn.addEventListener("click", () => open(panel.hidden));
+  who.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => {
+    wearer = Number(b.dataset.who);
+    who.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+    fill();
   }));
 }

@@ -108,6 +108,8 @@ body.bright .chat-panel { background: rgba(255, 250, 240, 0.97); color: #2f2a24;
 .chat-panel[hidden] { display: none; }
 .chat-quick { display: flex; flex-wrap: wrap; gap: 6px; }
 .chat-quick button, .chat-who button { padding: 4px 10px; font-size: 13px; }
+.chat-quick button:disabled { opacity: 0.45; cursor: default; }
+.chat-quick button[aria-pressed="true"] { outline: 2px solid currentColor; }
 .chat-who button[aria-pressed="true"] { outline: 2px solid currentColor; }
 .chat-form { display: flex; gap: 6px; }
 .chat-form input { flex: 1; min-width: 0; padding: 6px 10px; border-radius: 10px; border: 1px solid var(--chip-line); font: inherit; background: #fffaf0; color: #2f2a24; }
