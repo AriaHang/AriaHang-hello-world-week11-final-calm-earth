@@ -1797,7 +1797,9 @@ function triggerWonder(instant) {
 
 const FAR_FOR_FLIGHT = 8;    // only when this far apart (world units; the planet is ~31 around half)
 const ANSWER_TIME = 10;      // seconds to answer a call
-const FLIGHT_TIME = 1.6;     // seconds in the air
+const FLIGHT_TIME = 2.0;     // seconds in the air
+const FLIGHT_CROUCH = 0.35;  // first, a little crouch (Dec 7: flying like in party games)
+const FLIGHT_LAND = 0.5;     // then, after landing, a squash and bounce
 const FLIGHT_REST = 45;      // seconds before you can fly again
 const offer = { to: -1, until: 0 }; // who may fly now, and until when
 
@@ -1871,7 +1873,10 @@ function startFlight(i) {
 
 function fly(t) {
   const f = t.flight;
-  const k = Math.min((clock - f.start) / FLIGHT_TIME, 1);
+  const el = clock - f.start;
+  t.moving = false;
+  if (el < FLIGHT_CROUCH) { t.lift = 0; return; } // crouching, ready to jump
+  const k = Math.min((el - FLIGHT_CROUCH) / FLIGHT_TIME, 1);
   const e = k * k * (3 - 2 * k); // smooth start and end
   // Move along the surface (a great circle), and up in an arc.
   const ang = f.from.angleTo(f.to);
@@ -1880,9 +1885,62 @@ function fly(t) {
     t.dir.copy(f.from).applyAxisAngle(axis, ang * e).normalize();
     t.face.crossVectors(axis, t.dir).normalize();
   }
-  t.lift = Math.sin(Math.PI * k) * Math.min(3, ang * R * 0.25);
-  t.moving = false;
-  if (k >= 1) { t.flight = null; t.lift = 0; }
+  t.lift = Math.sin(Math.PI * k) * Math.min(4, ang * R * 0.3); // a high, round arc
+  if (k >= 1) { t.flight = null; t.lift = 0; t.landing = clock; landingPuff(t); }
+}
+
+// How flying looks (Dec 7, like party games): crouch, curl into a ball and roll
+// through the air with a trail of colored stars, then land with a squash and a
+// little puff of dust. Runs after the other body moves each frame.
+const TRAIL_COLORS = ["#ffd36b", "#ff9fbf", "#9fd8ff", "#bff29a"];
+let lastTrail = 0;
+function flightLook() {
+  for (const t of travelers) {
+    const inner = t.inner, L = t.limbs, f = t.flight;
+    const inAir = f ? clock - f.start >= FLIGHT_CROUCH : (isRemote(t) && t.lift > 0.05); // the friend's flight: from the height they send
+    if (f && !inAir) { // crouch: squash down
+      const s = (clock - f.start) / FLIGHT_CROUCH;
+      inner.scale.set(PEOPLE * (1 + 0.22 * s), PEOPLE * (1 - 0.32 * s), PEOPLE * (1 + 0.22 * s));
+      inner.rotation.x = 0;
+      L.armL.rotation.x = L.armR.rotation.x = 0.6 * s;
+    } else if (inAir) { // a ball, rolling forward
+      inner.scale.setScalar(PEOPLE * 0.9);
+      const th = (clock * 11) % (Math.PI * 2), c = 0.42 * PEOPLE * 0.9; // spin around the middle of the body, not the feet
+      inner.rotation.x = th;
+      inner.position.set(0, c - c * Math.cos(th), -c * Math.sin(th));
+      L.armL.rotation.x = L.armR.rotation.x = -2.4; L.legL.rotation.x = L.legR.rotation.x = -1.6;
+      if (clock - lastTrail > 0.035) { // a trail of stars
+        lastTrail = clock;
+        const at = t.body.getWorldPosition(new THREE.Vector3()).addScaledVector(t.dir, 0.4 * PEOPLE);
+        spark(at, TRAIL_COLORS[Math.floor(clock * 20) % TRAIL_COLORS.length], 0.05 + Math.random() * 0.03, 0.08, true);
+      }
+    } else if (t.landing && clock - t.landing < FLIGHT_LAND) { // land: squash and bounce back
+      const u = (clock - t.landing) / FLIGHT_LAND;
+      const y = 1 - 0.38 * Math.exp(-5 * u) * Math.cos(11 * u);
+      inner.scale.set(PEOPLE / Math.sqrt(y), PEOPLE * y, PEOPLE / Math.sqrt(y));
+      inner.rotation.x = 0;
+    } else if (!room.active && inner.scale.y !== PEOPLE) {
+      inner.scale.setScalar(PEOPLE); inner.rotation.x = 0; inner.position.z = 0;
+    } else if (!room.active) { inner.rotation.x = 0; inner.position.z = 0; }
+  }
+}
+function spark(at, color, size, speed, glow) { // one small sprite that drifts and fades (uses the sparkles list)
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: sparkTexture, color, transparent: true, depthTest: false, blending: glow ? THREE.AdditiveBlending : THREE.NormalBlending }));
+  s.scale.setScalar(size); s.renderOrder = 12; s.position.copy(at);
+  scene.add(s);
+  sparkles.push({ s, v: new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(speed), born: clock, parent: scene });
+}
+function landingPuff(t) { // a ring of dust where you land
+  const n = t.dir, at = n.clone().multiplyScalar(surfaceRadius(n) + 0.03);
+  const east = new THREE.Vector3().crossVectors(Y_AXIS, n).normalize(), north = new THREE.Vector3().crossVectors(n, east);
+  for (let k = 0; k < 12; k++) {
+    const a = (k / 12) * Math.PI * 2;
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: sparkTexture, color: "#f3ead8", transparent: true, depthTest: false }));
+    s.scale.setScalar(0.09); s.renderOrder = 12; s.position.copy(at);
+    scene.add(s);
+    sparkles.push({ s, v: east.clone().multiplyScalar(Math.cos(a) * 0.35).addScaledVector(north, Math.sin(a) * 0.35).addScaledVector(n, 0.05), born: clock, parent: scene });
+  }
+  if (sound.on && sound.ctx) { tone(392, 0, 0.25, 0.05, "triangle"); tone(523.25, 0.08, 0.3, 0.04, "triangle"); } // a soft "boing"
 }
 
 // An arrow at the screen edge that points to a traveler you can't see.
@@ -3706,6 +3764,7 @@ function loop(now) {
   updateHearts(dt);
   updateBubbles();
   updateActions(dt);
+  flightLook();
   updateFishing();
   updateContinent(dt);
   clouds.rotation.y += dt * 0.01;

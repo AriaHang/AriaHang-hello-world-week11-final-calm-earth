@@ -57,6 +57,7 @@ function onMessage(msg) {
     other.targetFace = f ? other.dir.clone().fromArray(f) : null;
     other.remoteMoving = !!msg.moving;
     other.trying = !!msg.trying;
+    other.lift = Number.isFinite(msg.lift) ? Math.min(Math.max(msg.lift, 0), 5) : 0; // the friend flying: how high
     if (typeof msg.hat === "string" && msg.hat !== other.hatId) calm.wear(calm.net.me === 0 ? 1 : 0, msg.hat); // wear() checks the name
     if (typeof msg.look === "string" && msg.look !== calm.lookCode(other.look)) { // the friend's hair, skin and coat (setLook() checks the numbers)
       const [hair, hairColor, skin, coat] = msg.look.split(",").map(Number);
@@ -159,7 +160,7 @@ setInterval(() => {
   const me = calm.travelers[calm.net.me];
   const r = calm.room.active ? calm.room.pos[calm.net.me] : null;
   const bi = me.boat != null ? me.boat : -1, b = bi >= 0 ? calm.boats[bi] : null;
-  send({ type: "pos", dir: me.dir.toArray(), face: me.face.toArray(), moving: me.moving, trying: !!me.trying, hat: me.hatId, look: calm.lookCode(me.look),
+  send({ type: "pos", dir: me.dir.toArray(), face: me.face.toArray(), moving: me.moving, trying: !!me.trying, hat: me.hatId, lift: +(me.lift || 0).toFixed(2), look: calm.lookCode(me.look),
          row: me.row ? me.row.toArray() : null,
          boat: b && calm.net.mode === "host" ? [bi, ...b.dir.toArray(), ...b.face.toArray(), b.speed] : null,
          room: r ? [r.x, r.y, calm.room.face[calm.net.me]] : null });

@@ -89,6 +89,7 @@ Also working:
 - **Fishing** (F): by the water, cast, wait for the float to dip, press again. The fish depends on the place (koi, salmon, cod, clownfish, piranha, catfish, pufferfish, sardine, and a rare golden fish). If your friend fishes close by, fish bite twice as fast.
 - **How you look** (H): hair style, hair color, skin and coat color, plus the hats. No "boy / girl" choice: any mix is fine.
 - **A party-game layout** (after my own play test): a chat bar at the bottom, the chat list on the left (it fades after 12 s), and a bag button on the right with emotes, actions, wardrobe, map, album and the key help. Chat no longer sits above your head; emote bubbles are short (1.5 s) and the two players' bubbles grow away from each other, so they never cover each other.
+- **Flying to a friend looks like a party game:** you crouch, curl into a ball and roll through the air with a trail of colored stars, then land with a squash, a bounce and a little puff of dust (a soft "boing"). Online, the friend sees the arc too.
 - **Smaller people, houses and animals** (about 75%), and a slower walk, so hills and the land feel bigger; the camera comes closer by itself.
 - **Softer shadows and less haze:** a soft violet fill light, so shadows and night are not black; the continent color mood is half as strong.
 - **Seasons are easier to see:** blossom trees in spring, deep green in summer, red and gold in autumn, snow falling in winter, and "Spring has come to Europe." when the season changes.
@@ -267,7 +268,7 @@ The world itself (land, trees, houses, animals) is **not** stored. It is made th
 
 | Message | When | What is inside |
 |---|---|---|
-| `pos` | 15 times a second | my traveler: `dir`, `face`, `moving`, `trying` (a walk key is held, to stand up from sitting), `hat`, `look` (four numbers: hair, hair color, skin, coat), my place in a room, my rowing direction; from the host also the boat (`dir`, `face`, `speed`) |
+| `pos` | 15 times a second | my traveler: `dir`, `face`, `moving`, `trying` (a walk key is held, to stand up from sitting), `hat`, `lift` (how high I am when flying), `look` (four numbers: hair, hair color, skin, coat), my place in a room, my rowing direction; from the host also the boat (`dir`, `face`, `speed`) |
 | `pet` | I said hello to an animal | the animal's number |
 | `emote` | I chose an emote | 0, 1 or 2 |
 | `act` | I chose an action | 0–3 (jump, spin, dance, high five) |
