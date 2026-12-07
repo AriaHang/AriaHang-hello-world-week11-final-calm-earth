@@ -1485,20 +1485,11 @@ const doors = (() => {
 
 // A warm lantern on a post by each door you can enter, so you can spot them.
 // Houses you can visit look different (Dec 6, teacher feedback: make them easy to spot):
-// a warm yellow door, a bigger lantern that glows also by day, and a small door sign
-// floating above the roof when you are close.
+// a warm yellow door, a bigger lantern that glows also by day, and a sign above the
+// roof when you are close (the sign is made in 7g, like the boat and stone signs).
 doors.forEach((d) => doorMesh.setColorAt(houses.indexOf(d.house), C("#f2c25c"))); // door instance i belongs to house i
 doorMesh.instanceColor.needsUpdate = true;
 const lanternMat = addNightLight(new THREE.MeshBasicMaterial({ color: "#ffffff" }), "1.0, 0.86, 0.55", "1.0, 0.84, 0.48");
-const MARK_NEAR = 3; // the sign shows when someone is closer than this (close view only)
-const markTexture = (() => { // a round sign with a little arched door in it
-  const c = document.createElement("canvas"); c.width = c.height = 64;
-  const g = c.getContext("2d");
-  g.fillStyle = "rgba(255, 248, 230, 0.95)"; g.beginPath(); g.arc(32, 32, 28, 0, Math.PI * 2); g.fill();
-  g.fillStyle = "#e0a23c"; g.beginPath(); g.moveTo(22, 48); g.lineTo(22, 30); g.arc(32, 30, 10, Math.PI, 0); g.lineTo(42, 48); g.closePath(); g.fill();
-  g.fillStyle = "#fff8e6"; g.beginPath(); g.arc(37, 39, 2, 0, Math.PI * 2); g.fill(); // door knob
-  return new THREE.CanvasTexture(c);
-})();
 const potMeshes = [];
 doors.forEach((d) => {
   const g = new THREE.Group();
@@ -1516,12 +1507,7 @@ doors.forEach((d) => {
   g.position.copy(d.p); g.quaternion.copy(d.q); g.scale.setScalar(d.house.scale);
   scene.add(g);
   d.pot = pot;
-  // the floating sign: drawn on top, always facing the camera, hidden until you are close
-  const mark = new THREE.Sprite(new THREE.SpriteMaterial({ map: markTexture, transparent: true, opacity: 0, depthTest: false }));
-  mark.scale.set(0.22, 0.22, 1); mark.renderOrder = 8; mark.visible = false;
-  scene.add(mark);
-  d.mark = mark;
-  d.markBase = d.house.dir.clone().multiplyScalar(surfaceRadius(d.house.dir) + 0.6 * d.house.scale); // just above the roof
+  d.signAt = d.house.dir.clone().multiplyScalar(surfaceRadius(d.house.dir) + 0.6 * d.house.scale); // just above the roof
 });
 
 // ---- the room (one scene, rebuilt for each house in its local style)
@@ -1766,20 +1752,10 @@ function updateDoorHint() {
   const mine = net.mode === "local" ? travelers : [travelers[net.me]];
   const d = mine.map(nearestDoor).find(Boolean) || null;
   if (d && d !== toldDoor) {
-    const key = net.mode === "local" ? "E or Enter" : (window.matchMedia("(pointer: coarse)").matches ? "Call" : "E");
-    showPrompt(`A house you can visit. Stand at the door together, then press ${key}.`, 4);
+    showPrompt("A house you can visit.", 3);
   }
   toldDoor = d;
   lanternMat.color.setScalar(0.94 + Math.sin(clock * 2) * 0.06);
-  // Door signs: fade in when someone is near (close view only), and float gently.
-  for (const door of doors) {
-    const near = Math.min(...travelers.map((t) => distOnPlanet(t.dir, door.house.dir)));
-    const goal = cam.blend > 0.5 && near < MARK_NEAR ? 1 : 0;
-    const mat = door.mark.material;
-    mat.opacity += (goal - mat.opacity) * 0.08;
-    door.mark.visible = mat.opacity > 0.02;
-    if (door.mark.visible) door.mark.position.copy(door.markBase).addScaledVector(door.house.dir, Math.sin(clock * 1.8) * 0.04);
-  }
 }
 
 // ---------------------------------------------------------------------
@@ -2049,7 +2025,7 @@ function updateBoatHint() {
   const mine = net.mode === "local" ? travelers : [travelers[net.me]];
   const bi = mine.map(nearestBoat).find((x) => x >= 0);
   if (bi != null && bi >= 0 && bi !== toldBoat) {
-    showPrompt(`A boat. Stand by it together, then press ${net.mode === "local" ? "E or Enter" : "E"}.`, 4);
+    showPrompt("A boat to cross the sea.", 3);
   }
   toldBoat = bi != null ? bi : -1;
 }
@@ -2059,6 +2035,91 @@ function resetBoats() {
   boats.forEach((b) => scene.remove(b.mesh.group));
   boats.length = 0;
   docks.forEach((d, i) => { d.boat = addBoat(d.moor, new THREE.Vector3().crossVectors(d.shore, d.seaDir).normalize(), i); });
+}
+
+// ---------------------------------------------------------------------
+// 7g. Signs: one look for every "do it together" place (Dec 6, teacher
+// feedback: gentle prompts when you come close).
+// When someone comes near a door, a boat or the stones, a small sign floats
+// above it: the key to press, what happens, and how many of you are there
+// (1/2 or 2/2). With 2/2 the sign turns warm: now you can do it.
+// ---------------------------------------------------------------------
+
+const SIGN_SHOW = { door: 3, boat: 1.5, stones: 1.5 }; // how near someone must be to see the sign
+const signs = new Map(); // thing (door, boat, or the stones) -> its sign
+
+function makeSign() {
+  const canvas = document.createElement("canvas"); canvas.width = 440; canvas.height = 80;
+  const tex = new THREE.CanvasTexture(canvas);
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, opacity: 0, depthTest: false }));
+  sprite.scale.set(0.33, 0.06, 1); // same size on screen, near or far (like the 1 / 2 labels)
+  sprite.material.sizeAttenuation = false;
+  sprite.renderOrder = 11; sprite.visible = false;
+  scene.add(sprite);
+  return { sprite, canvas, tex, drawn: "" };
+}
+
+// Draw the sign only when its words change (drawing text every frame is slow).
+function drawSign(sign, key, text, count) {
+  const id = key + "|" + text + "|" + count;
+  if (sign.drawn === id) return;
+  sign.drawn = id;
+  const g = sign.canvas.getContext("2d"), W = 440, H = 80, ready = count === 2;
+  g.clearRect(0, 0, W, H);
+  g.fillStyle = ready ? "rgba(255, 228, 160, 0.97)" : "rgba(255, 250, 238, 0.92)";
+  g.beginPath(); g.roundRect ? g.roundRect(4, 8, W - 8, H - 16, 30) : g.rect(4, 8, W - 8, H - 16); g.fill();
+  let x = 22;
+  g.font = "bold 26px Georgia, serif"; g.textBaseline = "middle";
+  if (key) { // the key, in a small box
+    const kw = g.measureText(key).width + 20;
+    g.fillStyle = "#5b4636"; g.beginPath(); g.roundRect ? g.roundRect(x, 20, kw, 40, 8) : g.rect(x, 20, kw, 40); g.fill();
+    g.fillStyle = "#fffaf0"; g.fillText(key, x + 10, 41);
+    x += kw + 12;
+  }
+  g.fillStyle = "#3f3328"; g.font = "24px Georgia, serif";
+  g.fillText(text, x, 41);
+  g.fillStyle = ready ? "#b5651d" : "#8a7a6a"; g.font = "bold 24px Georgia, serif"; g.textAlign = "right";
+  g.fillText(count + "/2", W - 22, 41); g.textAlign = "left";
+  sign.tex.needsUpdate = true;
+}
+
+function showSign(thing, at, show, key, text, count) {
+  let sign = signs.get(thing);
+  if (!sign) { if (!show) return; sign = makeSign(); signs.set(thing, sign); }
+  const mat = sign.sprite.material;
+  mat.opacity += ((show ? (count === 2 ? 1 : 0.8) : 0) - mat.opacity) * 0.2;
+  sign.sprite.visible = mat.opacity > 0.02;
+  if (!sign.sprite.visible) return;
+  drawSign(sign, key, text, count);
+  sign.sprite.position.copy(at).addScaledVector(at.clone().normalize(), Math.sin(clock * 1.8) * 0.03); // floats gently
+}
+
+function updateSigns() {
+  const close = cam.blend > 0.5 && !room.active;   // signs only in the close view, outside
+  const sailing = travelers.some((t) => t.boat != null);
+  const key = net.mode === "local" ? "E / Enter" : (window.matchMedia("(pointer: coarse)").matches ? "Call" : "E");
+  const nearest = (dir) => Math.min(...travelers.map((t) => distOnPlanet(t.dir, dir)));
+  const howMany = (dir, reach) => travelers.filter((t) => distOnPlanet(t.dir, dir) < reach).length;
+
+  // Only the nearest door and the nearest boat get a sign, so there are never many at once.
+  let nd = null;
+  for (const d of doors) if (!nd || nearest(d.house.dir) < nearest(nd.house.dir)) nd = d;
+  for (const d of doors) {
+    showSign(d, d.signAt, close && d === nd && nearest(d.house.dir) < SIGN_SHOW.door, key, "Go in together", howMany(d.dir, DOOR_REACH));
+  }
+  let nb = null;
+  for (const b of boats) if (!nb || nearest(b.dir) < nearest(nb.dir)) nb = b;
+  for (const b of boats) {
+    const at = b.dir.clone().multiplyScalar(R + 0.45);
+    showSign(b, at, close && !sailing && b === nb && nearest(b.dir) < SIGN_SHOW.boat, key, "Get on together", howMany(b.dir, BOARD_REACH));
+  }
+  for (const [thing, sign] of signs) { // boats can be removed (start over): remove their signs too
+    if (thing.mesh && !boats.includes(thing)) { scene.remove(sign.sprite); signs.delete(thing); }
+  }
+  const mid = STONES[0].clone().add(STONES[1]).normalize();
+  const onStones = [0, 1].filter((i) => travelers.some((t) => onStone(t, i))).length;
+  showSign(wonder, mid.clone().multiplyScalar(surfaceRadius(mid) + 0.6), close && !wonder.done && nearest(mid) < SIGN_SHOW.stones + 0.5,
+    "", "Stand on both stones", onStones);
 }
 
 // ---------------------------------------------------------------------
@@ -2486,6 +2547,7 @@ function loop(now) {
   updateArrows();
   updateDoorHint();
   updateBoatHint();
+  updateSigns();
   clouds.rotation.y += dt * 0.01;
   updateAnimals(dt);
   waterTime.value = clock;
