@@ -3166,6 +3166,21 @@ canvas.addEventListener("pointerup", (e) => {
 canvas.addEventListener("pointermove", (e) => hoverWorld(e));
 canvas.addEventListener("dblclick", (e) => { e.preventDefault(); toggleView(); });
 
+// The opening: the camera flies in (updateCamera), the title fades in, and the
+// first key or click lets the title go. Nothing is blocked while it shows.
+const INTRO_FLY = 4.5; // seconds
+const intro = { t: 0, done: false };
+const introEl = document.getElementById("intro");
+function endIntro() {
+  if (intro.done || !introEl) return;
+  intro.done = true;
+  introEl.classList.add("gone");
+  setTimeout(() => { introEl.hidden = true; }, 1200);
+}
+window.addEventListener("keydown", endIntro);
+window.addEventListener("pointerdown", endIntro);
+if (introEl) { introEl.hidden = false; requestAnimationFrame(() => introEl.classList.add("show")); }
+
 function updateCamera(dt) {
   const [a, b] = travelers;
   let target = a.dir.clone().add(b.dir);
@@ -3183,7 +3198,10 @@ function updateCamera(dt) {
   const s = cam.blend * cam.blend * (3 - 2 * cam.blend); // smooth step
 
   // Far: high above, looking at the planet center.
-  const farPos = cam.focus.clone().multiplyScalar(R * 3.4);
+  // Opening (Dec 6): at the start the camera flies in from far away, turning a little.
+  intro.t += dt;
+  const fly = reduceMotion ? 0 : Math.pow(1 - Math.min(intro.t / INTRO_FLY, 1), 3); // 1 -> 0, slowing down at the end
+  const farPos = cam.focus.clone().multiplyScalar(R * 3.4 * (1 + fly * 3.5)).applyAxisAngle(Y_AXIS, fly * 0.9);
   const farLook = new THREE.Vector3(0, 0, 0);
   // Near: behind and above the travelers, looking down at an angle.
   // It moves back when the two are far apart, so both stay on screen.
