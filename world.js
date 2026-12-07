@@ -1107,8 +1107,8 @@ function makeLabel(text, color) { // a number that always faces the camera
   g.fillStyle = color; g.beginPath(); g.arc(32, 32, 26, 0, Math.PI * 2); g.fill();
   g.fillStyle = "#ffffff"; g.font = "bold 34px Georgia, serif"; g.textAlign = "center"; g.textBaseline = "middle";
   g.fillText(text, 32, 34);
-  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), sizeAttenuation: false, depthTest: false }));
-  sprite.scale.set(0.035, 0.035, 1);
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), sizeAttenuation: false, depthTest: false, transparent: true, opacity: 0.85 }));
+  sprite.scale.set(0.026, 0.026, 1); // smaller and a little see-through (Dec 7: less on top of the people)
   sprite.renderOrder = 10;
   return sprite;
 }
@@ -1279,16 +1279,21 @@ function say(t, text, seconds = 3) {
     t.bubble = { canvas, sprite, until: 0 };
   }
   const { canvas, sprite } = t.bubble, g = canvas.getContext("2d");
-  const font = "26px Georgia, serif";
+  const plain = !/[A-Za-z]/.test(text); // only an emoji or "!": no frame, just the sign floating (Dec 7)
+  const font = plain ? "44px Georgia, serif" : "26px Georgia, serif";
   g.font = font;
   const w = Math.min(Math.ceil(g.measureText(text).width) + 44, 900);
   canvas.width = w; canvas.height = 76; // (resizing clears the canvas)
   g.font = font; g.textBaseline = "middle"; g.textAlign = "center";
   g.fillStyle = "rgba(255, 250, 240, 0.96)"; g.strokeStyle = t.color; g.lineWidth = 4;
+  if (plain) { // just the sign, with a soft shadow so it reads on any ground
+    g.shadowColor = "rgba(0,0,0,0.35)"; g.shadowBlur = 6; g.fillStyle = "#3f3328"; g.fillText(text, w / 2, 36); g.shadowBlur = 0;
+  } else {
   g.beginPath(); g.roundRect ? g.roundRect(3, 3, w - 6, 56, 24) : g.rect(3, 3, w - 6, 56); g.fill(); g.stroke();
   const tx = t === travelers[0] ? w * 0.88 : w * 0.12; // the tail points down at the head
   g.beginPath(); g.moveTo(tx - 9, 57); g.lineTo(tx, 72); g.lineTo(tx + 9, 57); g.fill(); // the little tail
   g.fillStyle = "#3f3328"; g.fillText(text, w / 2, 32);
+  }
   sprite.material.map.dispose(); sprite.material.map = new THREE.CanvasTexture(canvas);
   sprite.scale.set(0.05 * w / 76, 0.05, 1); // same size on screen, near or far
   sprite.material.opacity = 1; sprite.visible = true;
@@ -3148,38 +3153,40 @@ function updateFishing() {
 const SIGN_SHOW = { door: 3, boat: 1.5, stones: 1.5 }; // how near someone must be to see the sign
 const signs = new Map(); // thing (door, boat, or the stones) -> its sign
 
+// Dec 7 (my play test): the long signs were too loud. Now a small round badge,
+// like a game character you can talk to: "?" when someone is near, and a
+// warm glowing key ("E") when you are both there and can do it.
 function makeSign() {
-  const canvas = document.createElement("canvas"); canvas.width = 440; canvas.height = 80;
+  const canvas = document.createElement("canvas"); canvas.width = canvas.height = 96;
   const tex = new THREE.CanvasTexture(canvas);
   const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, opacity: 0, depthTest: false }));
-  sprite.scale.set(0.33, 0.06, 1); // same size on screen, near or far (like the 1 / 2 labels)
+  sprite.scale.set(0.045, 0.045, 1); // same size on screen, near or far
   sprite.material.sizeAttenuation = false;
   sprite.renderOrder = 11; sprite.visible = false;
   scene.add(sprite);
   return { sprite, canvas, tex, drawn: "" };
 }
 
-// Draw the sign only when its words change (drawing text every frame is slow).
+// Draw the badge only when it changes (drawing every frame is slow).
+// (text and count stay as the inputs, so the rules in updateSigns() did not change.)
 function drawSign(sign, key, text, count) {
-  const id = key + "|" + text + "|" + count;
+  const ready = count === 2, mark = ready ? (key ? key.split(" ")[0] : "\u2605") : "?";
+  const id = mark + ready;
   if (sign.drawn === id) return;
   sign.drawn = id;
-  const g = sign.canvas.getContext("2d"), W = 440, H = 80, ready = count === 2;
-  g.clearRect(0, 0, W, H);
-  g.fillStyle = ready ? "rgba(255, 228, 160, 0.97)" : "rgba(255, 250, 238, 0.92)";
-  g.beginPath(); g.roundRect ? g.roundRect(4, 8, W - 8, H - 16, 30) : g.rect(4, 8, W - 8, H - 16); g.fill();
-  let x = 22;
-  g.font = "bold 26px Georgia, serif"; g.textBaseline = "middle";
-  if (key) { // the key, in a small box
-    const kw = g.measureText(key).width + 20;
-    g.fillStyle = "#5b4636"; g.beginPath(); g.roundRect ? g.roundRect(x, 20, kw, 40, 8) : g.rect(x, 20, kw, 40); g.fill();
-    g.fillStyle = "#fffaf0"; g.fillText(key, x + 10, 41);
-    x += kw + 12;
+  const g = sign.canvas.getContext("2d");
+  g.clearRect(0, 0, 96, 96);
+  if (ready) { // a soft glow around it
+    const glow = g.createRadialGradient(48, 48, 20, 48, 48, 48);
+    glow.addColorStop(0, "rgba(255, 214, 120, 0.9)"); glow.addColorStop(1, "rgba(255, 214, 120, 0)");
+    g.fillStyle = glow; g.fillRect(0, 0, 96, 96);
   }
-  g.fillStyle = "#3f3328"; g.font = "24px Georgia, serif";
-  g.fillText(text, x, 41);
-  g.fillStyle = ready ? "#b5651d" : "#8a7a6a"; g.font = "bold 24px Georgia, serif"; g.textAlign = "right";
-  g.fillText(count + "/2", W - 22, 41); g.textAlign = "left";
+  g.fillStyle = ready ? "#f2b84b" : "rgba(255, 250, 238, 0.95)";
+  g.strokeStyle = ready ? "#fff3d6" : "#c99a4a"; g.lineWidth = 4;
+  g.beginPath(); g.arc(48, 48, 30, 0, Math.PI * 2); g.fill(); g.stroke();
+  g.fillStyle = ready ? "#3f2a10" : "#b5781e";
+  g.font = "bold 36px Georgia, serif"; g.textAlign = "center"; g.textBaseline = "middle";
+  g.fillText(mark, 48, 50);
   sign.tex.needsUpdate = true;
 }
 
@@ -3187,17 +3194,19 @@ function showSign(thing, at, show, key, text, count) {
   let sign = signs.get(thing);
   if (!sign) { if (!show) return; sign = makeSign(); signs.set(thing, sign); }
   const mat = sign.sprite.material;
-  mat.opacity += ((show ? (count === 2 ? 1 : 0.8) : 0) - mat.opacity) * 0.2;
+  mat.opacity += ((show ? (count === 2 ? 1 : 0.85) : 0) - mat.opacity) * 0.2;
   sign.sprite.visible = mat.opacity > 0.02;
   if (!sign.sprite.visible) return;
   drawSign(sign, key, text, count);
   sign.sprite.position.copy(at).addScaledVector(at.clone().normalize(), Math.sin(clock * 1.8) * 0.03); // floats gently
+  const pulse = count === 2 ? 1 + Math.sin(clock * 4) * 0.08 : 1; // the ready key breathes a little
+  sign.sprite.scale.set(0.045 * pulse, 0.045 * pulse, 1);
 }
 
 function updateSigns() {
   const close = cam.blend > 0.5 && !room.active;   // signs only in the close view, outside
   const sailing = travelers.some((t) => t.boat != null);
-  const key = net.mode === "local" ? "E / Enter" : (window.matchMedia("(pointer: coarse)").matches ? "Call" : "E");
+  const key = window.matchMedia("(pointer: coarse)").matches ? "\u261D" : "E"; // E (Enter works too on one screen); a finger on touch screens
   const nearest = (dir) => Math.min(...travelers.map((t) => distOnPlanet(t.dir, dir)));
   const howMany = (dir, reach) => travelers.filter((t) => distOnPlanet(t.dir, dir) < reach).length;
 

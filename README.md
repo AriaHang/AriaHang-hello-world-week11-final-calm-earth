@@ -71,7 +71,7 @@ Also working:
 - **Houses no longer overlap**, and there are fewer of them (107 → 62), so villages look less repeated.
 - **Less flicker** (z-fighting) on coasts and rivers, and **about 29% fewer triangles** (1.08 M → 0.77 M) so it runs more smoothly.
 - **Houses you can visit are easy to spot:** a warm yellow door and a bigger lantern that glows by day too.
-- **One kind of sign** for every "together" place: near a door, a boat or the stones, a small sign shows the key, what happens ("Go in together") and how many of you are there (1/2, 2/2). At 2/2 it turns warm.
+- **One kind of sign** for every "together" place: near a door, a boat or the stones, a small round badge floats above it, like a game character you can talk to: "?" when someone is near, and a warm glowing "E" when you are both there and can do it. (Dec 7: it was a long label with "1/2, 2/2"; in my play test it felt too loud.)
 - **Small moments instead of tasks:**
   - **Little birds** peck on the ground and fly away when you come close, then land somewhere nearby.
   - **Sit by the water:** stand still together by the sea or a lake, and you both sit down and look out at the water. Walk to stand up.
