@@ -177,3 +177,10 @@ kbd {
   .top-right { flex-wrap: wrap; justify-content: flex-end; max-width: 60%; }
   .bottom { font-size: 12px; }
 }
+/* Each continent's color mood: a soft layer over the world (see world.js 7j) */
+.mood {
+  position: fixed; inset: 0; z-index: 1; pointer-events: none;
+  background-color: transparent; mix-blend-mode: soft-light; opacity: 0.55;
+  transition: background-color 3s ease;
+}
+@media (prefers-reduced-motion: reduce) { .mood { transition: none; } }

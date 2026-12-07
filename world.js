@@ -538,7 +538,19 @@ function placeOnSurface(matrix, n, lift, scale, yaw) {
 // A clearing kept free (no houses, trees or rocks) around the together stones,
 // so they are easy to see. (Bug fix: a house once stood right on top of them.)
 const CLEARING = { dir: fromLatLon(51.3, 12), r: 0.45 };
-function inClearing(n) { return n.angleTo(CLEARING.dir) * R < CLEARING.r; }
+// One big natural landmark per continent (Dec 6, "each continent feels different").
+// Built in 7j; listed here so trees and houses keep away from them.
+const LANDMARKS = [
+  { name: "Europe", kind: "windmill", lat: 48.5, lon: 31.0, r: 0.8, text: "A windmill on a quiet hill." },
+  { name: "Asia", kind: "blossom", lat: 31.0, lon: 112.0, r: 1.0, text: "A grove of blossom trees." },
+  { name: "Africa", kind: "baobab", lat: -16.0, lon: 28.0, r: 0.8, text: "A giant baobab tree, older than anyone remembers." },
+  { name: "North America", kind: "redwood", lat: 45.0, lon: -116.0, r: 0.8, text: "A redwood so tall it touches the clouds." },
+  { name: "South America", kind: "waterfall", lat: -25.6, lon: -54.4, r: 0.9, text: "A waterfall in the green forest." },
+  { name: "Oceania", kind: "redrock", lat: -25.3, lon: 131.0, r: 1.5, text: "A great red rock in the quiet desert." },
+].map((l) => ({ ...l, dir: fromLatLon(l.lat, l.lon) }));
+function inClearing(n) {
+  return n.angleTo(CLEARING.dir) * R < CLEARING.r || LANDMARKS.some((l) => n.angleTo(l.dir) * R < l.r);
+}
 
 // Where the boat docks are (built in 7f). Listed here so houses can keep away from them.
 const DOCK_PLACES = [ // [name, lat, lon]: near real crossings
@@ -719,7 +731,7 @@ function buildThings() {
   const villages = [], houses = [];
   // Villages per continent (so every continent has some), plus one near the start.
   // (Dec 6: fewer villages than before, so the world feels less repeated.)
-  const QUOTA = [["Europe", 4], ["Asia", 6], ["Africa", 4], ["North America", 4], ["South America", 3], ["Oceania", 3]];
+  const QUOTA = [["Europe", 5], ["Asia", 6], ["Africa", 4], ["North America", 4], ["South America", 3], ["Oceania", 3]];
   // No overlapping houses: a new house must keep this much space from every house
   // already placed (about one house of empty ground between two houses).
   const HOUSE_GAP = 0.3; // times (scale A + scale B); a house is about 0.24 x scale wide from its center
@@ -2620,6 +2632,147 @@ function updateHearts(dt) {
 }
 
 // ---------------------------------------------------------------------
+// 7j. Each continent feels different (Dec 6, like the maps in a racing game):
+// a big landmark, a light color mood, and things floating in the air.
+// ---------------------------------------------------------------------
+
+function buildLandmark(l) {
+  const g = new THREE.Group();
+  const put = (geo, color, x, y, z, flat = true) => { const m = new THREE.Mesh(geo, paint({ color, flatShading: flat })); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; g.add(m); return m; };
+  if (l.kind === "windmill") {
+    put(new THREE.SphereGeometry(1, 16, 10), "#9bc47a", 0, -0.62, 0).scale.set(1, 0.7, 1);         // the hill
+    put(new THREE.CylinderGeometry(0.16, 0.24, 0.9, 10), "#f4ecdd", 0, 0.45, 0);
+    put(new THREE.ConeGeometry(0.24, 0.3, 10), "#9a6a4a", 0, 1.05, 0);
+    const sails = new THREE.Group(); sails.position.set(0, 0.85, 0.24);
+    for (let k = 0; k < 4; k++) {
+      const arm = new THREE.Group(); arm.rotation.z = k * Math.PI / 2;
+      const s = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.62, 0.012), paint({ color: "#efe4cf" })); s.position.y = 0.34; arm.add(s);
+      sails.add(arm);
+    }
+    g.add(sails); l.spin = sails;
+  } else if (l.kind === "blossom") {
+    [[0, 0, 1.2], [0.6, 0.3, 0.9], [-0.55, 0.25, 1.0], [0.2, -0.6, 0.85], [-0.4, -0.5, 0.95]].forEach(([x, z, s]) => {
+      put(new THREE.CylinderGeometry(0.04 * s, 0.07 * s, 0.6 * s, 7), "#7a5a4a", x, 0.3 * s, z);
+      [["#f6c2cf", 0, 0.75, 0, 0.32], ["#f2a7b8", 0.18, 0.66, 0.08, 0.24], ["#fbe0e6", -0.16, 0.7, -0.06, 0.25]].forEach(([c, dx, dy, dz, r]) =>
+        put(new THREE.IcosahedronGeometry(r * s, 0), c, x + dx * s, dy * s, z + dz * s));
+    });
+  } else if (l.kind === "baobab") {
+    put(new THREE.CylinderGeometry(0.3, 0.42, 1.05, 10), "#b8916b", 0, 0.52, 0);           // a fat, short trunk
+    for (let k = 0; k < 6; k++) {
+      const a = (k / 6) * Math.PI * 2, br = put(new THREE.CylinderGeometry(0.04, 0.09, 0.6, 6), "#a98262", Math.cos(a) * 0.3, 1.2, Math.sin(a) * 0.3);
+      br.rotation.set(Math.sin(a) * 0.9, 0, -Math.cos(a) * 0.9);                           // branches spread out
+      put(new THREE.IcosahedronGeometry(0.24, 0), "#7f9a55", Math.cos(a) * 0.6, 1.42, Math.sin(a) * 0.6).scale.y = 0.55;
+    }
+  } else if (l.kind === "redwood") {
+    put(new THREE.CylinderGeometry(0.12, 0.24, 2.6, 9), "#8a4f3a", 0, 1.3, 0);
+    [[0.75, 1.3, 0.7], [0.62, 1.8, 0.6], [0.48, 2.25, 0.5], [0.32, 2.65, 0.45]].forEach(([r, y, h]) => put(new THREE.ConeGeometry(r, h, 9), "#2f5d43", 0, y, 0));
+  } else if (l.kind === "waterfall") {
+    put(new THREE.BoxGeometry(1.5, 1.0, 0.6), "#9aa58a", 0, 0.5, -0.3);
+    put(new THREE.BoxGeometry(1.6, 0.12, 0.7), "#5e7d4a", 0, 1.04, -0.3);                           // green on top
+    const canvas = document.createElement("canvas"); canvas.width = 32; canvas.height = 128;
+    const c = canvas.getContext("2d");
+    for (let y = 0; y < 128; y += 8) { c.fillStyle = y % 16 ? "rgba(255,255,255,0.95)" : "rgba(170,220,240,0.9)"; c.fillRect(0, y, 32, 8); }
+    const tex = new THREE.CanvasTexture(canvas); tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(1, 3);
+    const fall = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 1.0), new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.9 }));
+    fall.position.set(0, 0.52, 0.02); g.add(fall); l.flow = tex;
+    const pool = new THREE.Mesh(new THREE.CircleGeometry(0.55, 20), new THREE.MeshBasicMaterial({ color: "#9fd8ea" }));
+    pool.rotation.x = -Math.PI / 2; pool.position.set(0, 0.03, 0.35); g.add(pool);
+  } else if (l.kind === "redrock") {
+    put(new THREE.SphereGeometry(1, 18, 10), "#c4643c", 0, 0.0, 0, false).scale.set(1.25, 0.34, 0.7);
+  }
+  const m = new THREE.Matrix4(); placeOnSurface(m, l.dir, -0.02, 1, 0.5);
+  g.applyMatrix4(m);
+  scene.add(g);
+  l.group = g;
+}
+LANDMARKS.forEach(buildLandmark);
+
+// Color mood: a soft colored layer over the world (CSS, so it costs nothing), close view only.
+const MOODS = { "Europe": "#ffd6e0", "Asia": "#f3c4e8", "Africa": "#ffb347", "North America": "#f08a4b", "South America": "#7fd18b", "Oceania": "#7fc8f0" };
+const moodEl = document.getElementById("mood");
+
+// Things in the air, around the camera: petals, fireflies, dust, leaves, butterflies, sparkles.
+const AIR = {
+  "Europe": { kind: "petal", colors: ["#f6c2cf", "#ffffff", "#f2a7b8"], size: 0.09, fall: 0.12, glow: false },
+  "Asia": { kind: "dot", colors: ["#fff3a0", "#ffe27a"], size: 0.07, fall: -0.02, glow: true, blink: true },
+  "Africa": { kind: "dot", colors: ["#f6d08a", "#f1b86a"], size: 0.04, fall: 0.0, glow: true },
+  "North America": { kind: "petal", colors: ["#e8735a", "#f3b13c", "#c9502f"], size: 0.12, fall: 0.22, glow: false },
+  "South America": { kind: "wing", colors: ["#5ab0e8", "#f3d36b", "#f08a4b"], size: 0.13, fall: -0.01, glow: false },
+  "Oceania": { kind: "dot", colors: ["#ffffff", "#bfe8ff"], size: 0.05, fall: 0.0, glow: true, blink: true },
+};
+const AIR_N = 70, AIR_BOX = 3.2;
+const air = (() => {
+  const shapes = {};
+  const draw = (kind) => {
+    const c = document.createElement("canvas"); c.width = c.height = 32; const g = c.getContext("2d");
+    g.fillStyle = "#ffffff";
+    if (kind === "petal") { g.beginPath(); g.ellipse(16, 16, 13, 7, 0.6, 0, Math.PI * 2); g.fill(); }
+    else if (kind === "wing") { g.beginPath(); g.ellipse(9, 14, 8, 11, -0.4, 0, Math.PI * 2); g.ellipse(23, 14, 8, 11, 0.4, 0, Math.PI * 2); g.fill(); }
+    else { const grd = g.createRadialGradient(16, 16, 0, 16, 16, 16); grd.addColorStop(0, "rgba(255,255,255,1)"); grd.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = grd; g.fillRect(0, 0, 32, 32); }
+    return new THREE.CanvasTexture(c);
+  };
+  ["petal", "wing", "dot"].forEach((k) => { shapes[k] = draw(k); });
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(AIR_N * 3), 3));
+  geo.setAttribute("color", new THREE.BufferAttribute(new Float32Array(AIR_N * 3), 3));
+  const mat = new THREE.PointsMaterial({ size: 0.1, vertexColors: true, transparent: true, depthWrite: false, map: shapes.dot, opacity: 0 });
+  const points = new THREE.Points(geo, mat);
+  points.frustumCulled = false;
+  scene.add(points);
+  const p = []; // each particle: x, y, z around the camera focus (east, up, north), and a phase
+  for (let i = 0; i < AIR_N; i++) p.push({ x: (Math.random() - 0.5) * 2 * AIR_BOX, y: Math.random() * 2, z: (Math.random() - 0.5) * 2 * AIR_BOX, ph: Math.random() * 6.28, c: Math.random() });
+  return { points, geo, mat, p, shapes, name: "" };
+})();
+
+let toldLandmark = null;
+function updateContinent(dt) {
+  const name = landAt(cam.focus).name, close = cam.blend > 0.6 && !room.active;
+  // 1. mood color (CSS fades it)
+  const mood = close && MOODS[name] ? MOODS[name] : "transparent";
+  if (moodEl && moodEl.dataset.mood !== mood) { moodEl.dataset.mood = mood; moodEl.style.backgroundColor = mood; }
+  // 2. things in the air
+  const cfg = AIR[name];
+  air.mat.opacity += ((close && cfg ? 0.9 : 0) - air.mat.opacity) * Math.min(dt * 1.5, 1);
+  air.points.visible = air.mat.opacity > 0.02;
+  if (cfg && air.name !== name) { // a new continent: new shape and colors
+    air.name = name;
+    air.mat.map = air.shapes[cfg.kind]; air.mat.size = cfg.size;
+    air.mat.blending = cfg.glow ? THREE.AdditiveBlending : THREE.NormalBlending; air.mat.needsUpdate = true;
+  }
+  if (air.points.visible && AIR[air.name]) {
+    const c = AIR[air.name], n = cam.focus;
+    const east = new THREE.Vector3().crossVectors(Y_AXIS, n).normalize(); if (east.lengthSq() < 0.1) east.set(1, 0, 0);
+    const north = new THREE.Vector3().crossVectors(n, east);
+    const base = n.clone().multiplyScalar(cam.groundR);
+    const pos = air.geo.attributes.position.array, col = air.geo.attributes.color.array, tmp = new THREE.Color();
+    air.p.forEach((q, i) => {
+      q.ph += dt;
+      q.y -= c.fall * dt;
+      q.x += Math.sin(q.ph * 0.9) * dt * 0.15 + (c.kind === "wing" ? Math.sin(q.ph * 3) * dt * 0.3 : 0);
+      q.z += Math.cos(q.ph * 0.7) * dt * 0.12;
+      if (c.kind === "wing" || c.kind === "dot") q.y += Math.sin(q.ph * 2) * dt * 0.08;
+      if (q.y < 0) q.y += 2; if (q.y > 2) q.y -= 2;
+      if (q.x > AIR_BOX) q.x -= 2 * AIR_BOX; if (q.x < -AIR_BOX) q.x += 2 * AIR_BOX;
+      if (q.z > AIR_BOX) q.z -= 2 * AIR_BOX; if (q.z < -AIR_BOX) q.z += 2 * AIR_BOX;
+      const w = base.clone().addScaledVector(east, q.x).addScaledVector(north, q.z).addScaledVector(n, q.y + 0.1);
+      pos[i * 3] = w.x; pos[i * 3 + 1] = w.y; pos[i * 3 + 2] = w.z;
+      tmp.set(c.colors[Math.floor(q.c * c.colors.length)]);
+      if (c.blink) tmp.multiplyScalar(0.35 + 0.65 * Math.max(0, Math.sin(q.ph * 2.2 + i)));
+      col[i * 3] = tmp.r; col[i * 3 + 1] = tmp.g; col[i * 3 + 2] = tmp.b;
+    });
+    air.geo.attributes.position.needsUpdate = true; air.geo.attributes.color.needsUpdate = true;
+  }
+  // 3. landmarks: moving parts, and a few words the first time you come near
+  for (const l of LANDMARKS) {
+    if (l.spin) l.spin.rotation.z += dt * 0.6;
+    if (l.flow) l.flow.offset.y -= dt * 1.2;
+  }
+  const near = LANDMARKS.find((l) => travelers.some((t) => distOnPlanet(t.dir, l.dir) < l.r + 0.8));
+  if (near && near !== toldLandmark && !near.told) { near.told = true; showPrompt(near.text, 5); }
+  toldLandmark = near || null;
+}
+
+// ---------------------------------------------------------------------
 // 7g. Signs: one look for every "do it together" place (Dec 6, teacher
 // feedback: gentle prompts when you come close).
 // When someone comes near a door, a boat or the stones, a small sign floats
@@ -3147,6 +3300,7 @@ function loop(now) {
   updateHearts(dt);
   updateBubbles();
   updateActions(dt);
+  updateContinent(dt);
   clouds.rotation.y += dt * 0.01;
   updateAnimals(dt);
   waterTime.value = clock;
@@ -3159,4 +3313,4 @@ document.getElementById("loading").classList.add("done"); // the earth is ready
 // For testing in the browser console.
 window.calm = { travelers, flowers, cam, sound, toggleView, net, addFlower, startOver, toast: null,
   wonder, triggerWonder, callOut, callKey, offer, doors, room, enterRoom, leaveRoom, restTogether,
-  timeState, setTime, sunDir, season, boats, docks, getOn, getOff, nearShore, petAnimal, animalCount: animals.list.length, emote, say, chat, CHAT_MAX, act, HATS, wardrobe, wear };
+  timeState, setTime, sunDir, season, boats, docks, getOn, getOff, nearShore, petAnimal, animalCount: animals.list.length, emote, say, chat, CHAT_MAX, act, HATS, wardrobe, wear, LANDMARKS };
