@@ -249,8 +249,11 @@ function stampLine(points, radius, write) {
     }
   }
 }
-RIDGES.forEach(([str, width, pts]) => stampLine(pts, width, (i, d) => {
-  const k = 1 - d / width, v = str * k * k * (3 - 2 * k); // smooth falloff
+// Dec 7: ridges are wider (x2) and peaks lower (see surfaceRadius), so slopes are
+// walkable hills, not walls (the steepest slope in the Alps was about 81 degrees).
+const RIDGE_WIDEN = 2.0;
+RIDGES.forEach(([str, width, pts]) => stampLine(pts, width * RIDGE_WIDEN, (i, d) => {
+  const k = 1 - d / (width * RIDGE_WIDEN), v = str * k * k * (3 - 2 * k); // smooth falloff
   if (v > MOUNT_MAP[i]) MOUNT_MAP[i] = v;
 }));
 RIVERS.forEach(([, pts]) => stampLine(pts, 1.6, (i, d) => { if (d < RIVER_MAP[i]) RIVER_MAP[i] = d; }));
@@ -302,7 +305,7 @@ function landAt(n) {
   const land = coast > 0;
   const value = coast / 6;                                         // 0 at the coast, 1 = far inland
   const ridge = gridAt(MOUNT_MAP, lat, lon);
-  const mount = land ? Math.min(1, ridge * (0.7 + fbm(n, 16) * 0.6)) : 0; // noise makes single peaks
+  const mount = land ? Math.min(1, ridge * (0.75 + fbm(n, 6) * 0.5)) : 0; // broad noise: round peaks, not spikes
   const river = land ? gridAt(RIVER_MAP, lat, lon) : 2;                     // degrees to the nearest big river
   const alat = Math.abs(lat);
   // 12 kinds of land (biome). The order matters: the first rule that fits wins.
@@ -335,7 +338,7 @@ function surfaceRadius(n) { // how far the ground is from the center
   const rise = THREE.MathUtils.smoothstep(info.coast, 0, 2.2);
   const hills = Math.max((fbm(n, 11) - 0.4) * 0.12, 0) * rise;
   const ice = info.biome === "snow" && (info.lat < -62 || info.lat > 64) ? THREE.MathUtils.smoothstep(info.coast, 0.5, 10) * 0.45 : 0; // ice domes
-  return R + 0.03 + rise * 0.15 + Math.min(info.value, 1) * 0.08 + hills + info.mount * 1.1 + ice;
+  return R + 0.03 + rise * 0.15 + Math.min(info.value, 1) * 0.08 + hills + info.mount * 0.65 + ice; // mountains up to 0.65 (was 1.1)
 }
 
 // ---------------------------------------------------------------------
@@ -1521,12 +1524,27 @@ function walk(t, dt) {
   const fwd = camUp.clone().addScaledVector(n, -camUp.dot(n)).normalize();
   const move = right.multiplyScalar(x).addScaledVector(fwd, y);
   const axis = new THREE.Vector3().crossVectors(n, move).normalize();
-  const next = n.clone().applyAxisAngle(axis, (SPEED * Math.min(len, 1) * dt) / R).normalize();
-  if (landAt(next).value < 0.06) return; // the sea (and the beach edge) stops you, for now
-  t.dir.copy(next);
-  t.face.copy(move).normalize();
+  const step = (SPEED * Math.min(len, 1) * dt) / R;
+  // Dec 7: mountains. Uphill is slower the steeper it is; where it is too steep
+  // (about 55 degrees), try a little to the left or right, so you walk around it.
+  const here = surfaceRadius(n);
+  const tryDir = (turn) => {
+    const m = move.clone().applyAxisAngle(n, turn).normalize();
+    const nx = n.clone().applyAxisAngle(new THREE.Vector3().crossVectors(n, m).normalize(), step).normalize();
+    if (landAt(nx).value < 0.06) return null; // the sea (and the beach edge) stops you
+    const slope = (surfaceRadius(nx) - here) / (step * R);
+    return slope > TOO_STEEP ? null : { nx, m, slope };
+  };
+  let go = null;
+  for (const turn of [0, 0.6, -0.6, 1.1, -1.1]) { go = tryDir(turn); if (go) break; }
+  if (!go) { if (!toldSteep && landAt(n).land) { toldSteep = true; showPrompt("Too steep here. Walk around the mountain.", 3); } return; }
+  const slow = go.slope > 0.4 ? Math.max(0.35, 1 - (go.slope - 0.4) * 0.6) : 1; // climbing is slow
+  t.dir.copy(n.clone().applyAxisAngle(new THREE.Vector3().crossVectors(n, go.m).normalize(), step * slow).normalize());
+  t.face.copy(go.m);
   t.moving = true;
 }
+const TOO_STEEP = 1.4; // rise / run (about 55 degrees)
+let toldSteep = false;
 
 // The other computer tells us where its traveler is (about 15 times a
 // second). In between, we glide toward that spot so it looks smooth.
