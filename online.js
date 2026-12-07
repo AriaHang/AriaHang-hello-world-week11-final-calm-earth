@@ -346,7 +346,9 @@ const closeBag = () => { $("bagPanel").hidden = true; $("bagBtn").setAttribute("
     else if (b.dataset.open === "keys") $("keysPanel").hidden = !$("keysPanel").hidden;
     open(false);
   }));
-  $("keysClose").addEventListener("click", () => { $("keysPanel").hidden = true; });
+  const help = (show) => { $("keysPanel").hidden = !show; $("helpBtn").setAttribute("aria-expanded", String(show)); if (show) $("keysClose").focus(); };
+  $("keysClose").addEventListener("click", () => help(false));
+  $("helpBtn").addEventListener("click", () => help($("keysPanel").hidden)); // Settings: how to play
 }
 
 // ---------- chat bar (bottom) and quick phrases ----------

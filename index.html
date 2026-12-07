@@ -26,6 +26,7 @@
     <button id="viewBtn" type="button">Look closer</button>
     <button id="soundBtn" type="button" aria-pressed="true">Sound on</button>
     <button id="joinBtn" type="button" aria-expanded="false" aria-controls="joinPanel">Play with a friend</button>
+    <button id="helpBtn" type="button" aria-expanded="false" aria-controls="keysPanel" aria-label="Settings and how to play">&#x2699;&#xFE0F; Settings</button>
   </div>
 
   <section id="joinPanel" class="join" hidden aria-label="Play with a friend">
@@ -75,18 +76,54 @@
       <button type="button" data-open="ward">&#x1F452;<span>Wardrobe</span></button>
       <button type="button" data-open="map">&#x1F5FA;&#xFE0F;<span>Map</span></button>
       <button type="button" data-open="album">&#x1F4D6;<span>Album</span></button>
-      <button type="button" data-open="keys">&#x2328;&#xFE0F;<span>Keys</span></button>
+      <button type="button" data-open="keys">&#x2754;<span>How to play</span></button>
     </div>
   </section>
-  <section id="keysPanel" class="chat-panel keys-panel" hidden aria-label="Keys">
-    <p><b>Traveler 1:</b> <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk · <kbd>E</kbd> call / door / boat · <kbd>F</kbd> fish</p>
-    <p><b>Traveler 2:</b> <kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd> walk · <kbd>Enter</kbd> call / door / boat · <kbd>/</kbd> fish</p>
-    <p>Door and boat: both stand there, one presses the key.</p>
-    <p><kbd>Space</kbd> or double-click: look closer / whole earth</p>
-    <p>Emotes <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> (traveler 2: <kbd>8</kbd><kbd>9</kbd><kbd>0</kbd>) · actions <kbd>4</kbd>–<kbd>7</kbd> (traveler 2: <kbd>U</kbd><kbd>I</kbd><kbd>O</kbd><kbd>P</kbd>)</p>
-    <p><kbd>C</kbd> chat · <kbd>G</kbd> bag · <kbd>H</kbd> wardrobe · <kbd>Q</kbd> map · <kbd>B</kbd> album</p>
-    <p><kbd>T</kbd> time-lapse · <kbd>Shift</kbd>+<kbd>T</kbd> next month · <kbd>N</kbd> now · <kbd>R</kbd> start over · <kbd>M</kbd> sound</p>
-    <button id="keysClose" type="button">Close</button>
+  <section id="keysPanel" class="help-panel" hidden aria-label="How to play">
+    <div class="help-head"><h2>How to play</h2><button id="keysClose" type="button">Close</button></div>
+    <p class="help-lead">Calm Earth has no tasks and no score. Walk with your friend, find small things, and some of them only happen when you are both there.</p>
+
+    <h3>Walk and look</h3>
+    <ul>
+      <li><b>Walk:</b> traveler 1 <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>, traveler 2 the arrow keys (online: either). On a phone, drag the circle.</li>
+      <li><b>Look closer / the whole earth:</b> <kbd>Space</kbd>, a double-click, or "Look closer".</li>
+      <li><b>Lost your friend?</b> An arrow at the edge of the screen points to them.</li>
+    </ul>
+
+    <h3>Only together</h3>
+    <ul>
+      <li><b>Flowers:</b> walk side by side, both moving. Flowers grow between you and stay.</li>
+      <li><b>A sign "?"</b> floats over a door, a boat or the glowing stones when you come near. When you are <b>both</b> there it turns into a glowing <kbd>E</kbd>: one of you presses <kbd>E</kbd> (traveler 2: <kbd>Enter</kbd>).</li>
+      <li><b>Houses with a yellow door:</b> go in together. Inside, walk to the coat hook: each continent hides one hat there.</li>
+      <li><b>Boats</b> at the piers: get on together and row across the sea.</li>
+      <li><b>The two glowing stones</b> (near the start): stand on one each. Something grows.</li>
+      <li><b>Far apart?</b> Press <kbd>E</kbd> to call; your friend presses their key to fly to you.</li>
+      <li><b>High five:</b> both choose it in the bag (or <kbd>7</kbd> and <kbd>P</kbd>) while close.</li>
+    </ul>
+
+    <h3>Small moments</h3>
+    <ul>
+      <li><b>Birds</b> on the ground fly away when you come close.</li>
+      <li><b>Sit by the water:</b> stand still by the sea or a lake with your friend for 2 seconds.</li>
+      <li><b>Say hello to an animal:</b> click (or tap) a sheep, panda, koala… near you. It goes into your album.</li>
+      <li><b>Fish:</b> by the water press <kbd>F</kbd> (traveler 2: <kbd>/</kbd>); when you see "!", press it again.</li>
+    </ul>
+
+    <h3>The bag 🎒 (<kbd>G</kbd>)</h3>
+    <ul>
+      <li><b>Emotes:</b> wave, heart, follow me (<kbd>1</kbd><kbd>2</kbd><kbd>3</kbd>; traveler 2: <kbd>8</kbd><kbd>9</kbd><kbd>0</kbd>).</li>
+      <li><b>Actions:</b> jump, spin, dance, high five (<kbd>4</kbd>–<kbd>7</kbd>; traveler 2: <kbd>U</kbd><kbd>I</kbd><kbd>O</kbd><kbd>P</kbd>).</li>
+      <li><b>Wardrobe</b> (<kbd>H</kbd>): hair, colors and the hats you found.</li>
+      <li><b>Map</b> (<kbd>Q</kbd>): where you both are, the landmarks (red X), houses and piers.</li>
+      <li><b>Album</b> (<kbd>B</kbd>): a photo page for each animal and fish you met.</li>
+    </ul>
+
+    <h3>Chat, time and more</h3>
+    <ul>
+      <li><b>Chat:</b> <kbd>C</kbd> or the bar at the bottom; 💬 for quick phrases. Messages go only to your friend and are not saved.</li>
+      <li><b>Time:</b> the sun and seasons follow the real clock. <kbd>T</kbd> time-lapse, <kbd>Shift</kbd>+<kbd>T</kbd> next month, <kbd>N</kbd> back to now.</li>
+      <li><kbd>M</kbd> sound on / off · <kbd>R</kbd> start over · <kbd>Esc</kbd> closes a panel.</li>
+    </ul>
   </section>
   <!-- Left: what you said to each other; bottom: the chat bar -->
   <div id="chatLog" class="chat-log" aria-live="polite" aria-label="Chat"></div>

@@ -34,7 +34,8 @@ It is for **me and my friends** (my "community", as Bruno suggested), especially
 | Time-lapse on / off (1 hour every second) | T | T | T |
 | Jump to next month | Shift + T | Shift + T | Shift + T |
 | Back to the real time now | N | N | N |
-| Bag (emotes, actions, wardrobe, map, album, keys) | G | G | G / 🎒 button (bottom right) |
+| How to play (all of this, in the game) | ⚙️ Settings button | | ⚙️ Settings / "How to play" in the bag |
+| Bag (emotes, actions, wardrobe, map, album, how to play) | G | G | G / 🎒 button (bottom right) |
 | Emotes: wave, heart, "follow me" | 1 2 3 | 8 9 0 | 1 2 3 / in the bag |
 | Actions: jump, spin, dance, high five | 4 5 6 7 | U I O P | 4 5 6 7 / in the bag |
 | Say hello to an animal (sheep, deer, duck) near you | click it | click it | click or tap it |
@@ -81,7 +82,7 @@ Also working:
 - **Each continent feels different:** one big natural landmark each (a windmill on a hill, blossom trees, a giant baobab, a tall redwood, a waterfall, a great red rock), a soft color mood, and something in the air (petals, fireflies, warm dust, falling leaves, butterflies, sparkles).
 - **A treasure map** (Q) that unfolds: where you both are, the stones, the landmarks (red X), houses, docks, and a "BEEN HERE" stamp on each continent you visited.
 - **Rooms have more details:** curtains, a hanging lamp, chairs, cups and flowers on the table, pictures, a shelf, shoes by the door in your two colors, and one thing that fits the place (a ceiling fan, firewood, a hanging plant...).
-- **An opening:** the camera flies in to the earth, and the title "Calm Earth" in a script font (Dancing Script) fades in, then fades away by itself.
+- **An opening:** the camera flies in to the earth, and the title "Calm Earth" fades in, then fades away by itself.
 
 **New on Dec 7 (my own ideas, after my first play test):**
 - **Animals of each continent:** panda (Asia), koala and kangaroo (Oceania), giraffe and elephant (Africa), moose (North America), llama and capybara (South America), penguin (Antarctica). You can say hello to all of them.
@@ -89,6 +90,7 @@ Also working:
 - **Fishing** (F): by the water, cast, wait for the float to dip, press again. The fish depends on the place (koi, salmon, cod, clownfish, piranha, catfish, pufferfish, sardine, and a rare golden fish). If your friend fishes close by, fish bite twice as fast.
 - **How you look** (H): hair style, hair color, skin and coat color, plus the hats. No "boy / girl" choice: any mix is fine.
 - **A party-game layout** (after my own play test): a chat bar at the bottom, the chat list on the left (it fades after 12 s), and a bag button on the right with emotes, actions, wardrobe, map, album and the key help. Chat no longer sits above your head; emote bubbles are short (1.5 s) and the two players' bubbles grow away from each other, so they never cover each other.
+- **How to play, inside the game:** a Settings button (top right) opens a short guide: walking, what only happens together, the small moments, what is in the bag (map Q, album B…), chat and time.
 - **Flying to a friend looks like a party game:** you crouch, curl into a ball and roll through the air with a trail of colored stars, then land with a squash, a bounce and a little puff of dust (a soft "boing"). Online, the friend sees the arc too.
 - **Smaller people, houses and animals** (about 75%), and a slower walk, so hills and the land feel bigger; the camera comes closer by itself.
 - **Softer shadows and less haze:** a soft violet fill light, so shadows and night are not black; the continent color mood is half as strong.
@@ -100,6 +102,7 @@ Also working:
 | Planned | When |
 |---|---|
 | Fixes from my own play test of the Dec 7 version | Dec 7 – 14 |
+| A title font I like for the opening (I tried a script font, Dancing Script, and took it out) | Later |
 | Cutting trees to build a cabin (if ever, a light version: build it together, no collecting) | Later (a resource loop would be a task system) |
 | Decorating your house | Later |
 | Fruit trees (maybe a small "point of interest") | Later |
@@ -467,7 +470,6 @@ Some commit titles were left as the default "Add files via upload" by mistake. G
 - **Shapes drawn by hand:** mountain ridges, rivers, lakes and areas of each kind of land were traced roughly from a world map (my own approximation, not a dataset).
 - **Map data:** coastlines from [Natural Earth](https://www.naturalearthdata.com/) (public domain), 1:50m land, through [world-atlas](https://github.com/topojson/world-atlas) 2.0.2 (ISC license). I turned it into `earth-data.js` with a small script.
 - **Libraries (in `lib/`, MIT license):** [three.js](https://threejs.org/) r128 (3D), [PeerJS](https://peerjs.com/) 1.5.4 (online connection), [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) 1.4.4 by Kazuhiko Arase (QR codes). License files are in `lib/`.
-- **Font:** [Dancing Script](https://github.com/googlefonts/DancingScript) for the opening title, © The Dancing Script Project Authors, SIL Open Font License 1.1 (`lib/fonts/DancingScript-OFL.txt`). The font file is in the project, so no font request goes to another server.
 - **Service:** the free PeerJS cloud server (0.peerjs.com) helps two devices find each other. Google's public STUN server is used by WebRTC for the same reason.
 - **Inspiration (nothing copied):** *NAIAD* (calm exploration), *Sky: Children of the Light* (suggested by my friend), *Journey*, *Pikmin Bloom*, and several "little planet" web demos I saw on Xiaohongshu (their authors' work; used only as a style reference).
 - **Sounds:** all made in code. **Fonts:** only fonts already on your device; no font files in this repository.
@@ -499,7 +501,7 @@ earth-data.js  the land map (from Natural Earth)
 style.css      the look of the page
 world.js       the 3D world and all game rules
 online.js      play with a friend online, touch joystick
-lib/           three.js, PeerJS, qrcode-generator, the Dancing Script font (+ licenses)
+lib/           three.js, PeerJS, qrcode-generator (+ licenses)
 v1-2d/         the first 2D prototype (Steps 1–5), kept as a record
 docs/          the November 23 proposal, the system map, the dry-run plan and user test sheet
 ```
