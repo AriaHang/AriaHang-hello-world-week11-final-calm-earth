@@ -189,9 +189,11 @@ flowchart LR
 | Hosting | Gives the files to browsers | GitHub Pages (server) | Built |
 | Saving, a computer friend for one player, journal | — | Browser (saving might need a server) | Planned |
 
-### Photo of the system diagram from class (Nov 30)
+### System diagram in the class format (redrawn Dec 7)
 
-[Photo to add: `docs/system-diagram-class.jpg`, with my classmates' notes]
+I drew my system on Nov 30 in class but did not take a photo, so I redrew it on Dec 7 in the same four-column format the class used (person, browser, server, service provider). This one is drawn on the computer, not by hand. Solid boxes are built; dashed boxes are planned or off; the star is the key interaction; yellow notes are open questions.
+
+![Calm Earth system diagram: person, browser, server, service provider](docs/system-diagram-dec7.png)
 
 ### How it works (in words)
 
