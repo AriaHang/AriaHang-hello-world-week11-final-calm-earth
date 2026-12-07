@@ -23,6 +23,10 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(45, 1, 0.4, 220); // near/far change with the view (see updateCamera)
 
 scene.add(new THREE.HemisphereLight(0xe8f4ff, 0x6d6a5a, 0.55));
+// A soft violet fill light everywhere (Dec 7): shadows and the night side keep some
+// color instead of going black. It is a game, so dark places stay friendly.
+const fill = new THREE.AmbientLight(0x8d90c8, 0.3);
+scene.add(fill);
 const sun = new THREE.DirectionalLight(0xfff1d8, 0.8);
 renderer.shadowMap.enabled = true;               // soft shadows in the close view
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -57,7 +61,7 @@ const Y_AXIS = new THREE.Vector3(0, 1, 0);
 // ---------------------------------------------------------------------
 
 const GRAD = (() => { // 3 steps of light: shadow, middle, light
-  const t = new THREE.DataTexture(new Uint8Array([120, 120, 120, 255, 196, 196, 196, 255, 255, 255, 255, 255]), 3, 1, THREE.RGBAFormat);
+  const t = new THREE.DataTexture(new Uint8Array([150, 150, 150, 255, 205, 205, 205, 255, 255, 255, 255, 255]), 3, 1, THREE.RGBAFormat); // darkest step lighter (Dec 7: no black shadows)
   t.minFilter = t.magFilter = THREE.NearestFilter; t.generateMipmaps = false; t.needsUpdate = true;
   return t;
 })();
@@ -3305,6 +3309,7 @@ function updateDaylight(s) {
   hemi.color.set(mixHex("#5d74b0", "#e8f4ff", THREE.MathUtils.lerp(0.25, day, s)));
   hemi.position.copy(camera.position);
   lantern.intensity = s * (1 - day) * 1.4;
+  fill.intensity = THREE.MathUtils.lerp(0.3, 0.26 + 0.12 * (1 - day), s); // a little more at night, so night is blue, not black
   lantern.position.copy(travelers[0].body.position).add(travelers[1].body.position).multiplyScalar(0.5).addScaledVector(here, 0.6);
   stars.material.opacity = Math.max(0.7 * (1 - s), 0.8 * (1 - day) * s);
   // Sky behind the planet (the page background).

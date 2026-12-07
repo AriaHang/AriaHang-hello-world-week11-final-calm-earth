@@ -197,7 +197,7 @@ kbd {
 /* Each continent's color mood: a soft layer over the world (see world.js 7j) */
 .mood {
   position: fixed; inset: 0; z-index: 1; pointer-events: none;
-  background-color: transparent; mix-blend-mode: soft-light; opacity: 0.55;
+  background-color: transparent; mix-blend-mode: soft-light; opacity: 0.28; /* Dec 7: half as strong, less hazy */
   transition: background-color 3s ease;
 }
 @media (prefers-reduced-motion: reduce) { .mood { transition: none; } }
