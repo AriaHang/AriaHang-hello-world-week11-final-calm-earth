@@ -55,6 +55,22 @@
       <button type="button" data-emote="2">Follow me</button>
     </div>
     <button id="emoteBtn" class="round-btn" type="button" aria-label="Emotes" aria-expanded="false">&#x263A;</button>
+    <button id="chatBtn" class="round-btn" type="button" aria-label="Chat" aria-expanded="false">&#x1F4AC;</button>
+  </div>
+  <section id="chatPanel" class="chat-panel" hidden aria-label="Chat">
+    <div id="chatWho" class="chat-who" hidden>
+      Who says it: <button type="button" data-who="0" aria-pressed="true">1</button><button type="button" data-who="1" aria-pressed="false">2</button>
+    </div>
+    <div class="chat-quick">
+      <button type="button">Hi!</button><button type="button">Look!</button><button type="button">Wait for me</button>
+      <button type="button">Over here</button><button type="button">Let's go in</button><button type="button">So pretty</button>
+      <button type="button">Thank you</button><button type="button">Good night</button>
+    </div>
+    <form id="chatForm" class="chat-form" autocomplete="off">
+      <input id="chatInput" type="text" maxlength="60" placeholder="Say something (60 letters)" aria-label="Your message">
+      <button type="submit">Send</button>
+    </form>
+    <p class="chat-note">Messages go only to your friend's screen. Nothing is saved.</p>
   </div>
 
   <footer class="corner bottom">
@@ -63,6 +79,7 @@
     <span>Door and boat: both stand there, one presses the key</span>
     <span><kbd>Space</kbd> or double-click: look closer / whole earth</span>
     <span><kbd>T</kbd> time-lapse · <kbd>Shift</kbd>+<kbd>T</kbd> next month · <kbd>N</kbd> now</span>
+    <span><kbd>C</kbd> chat</span>
     <span>Emotes: <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> (traveler 2: <kbd>8</kbd><kbd>9</kbd><kbd>0</kbd>)</span>
     <span><kbd>R</kbd> start over</span>
     <span><kbd>M</kbd> sound</span>

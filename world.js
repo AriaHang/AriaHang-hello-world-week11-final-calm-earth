@@ -1144,6 +1144,26 @@ function emote(i, k, fromNetwork = false) {
   if (!fromNetwork && calm.onEmote) calm.onEmote(k);
 }
 
+// Chat (Dec 6): short messages in a bubble above your head for 5 seconds.
+// Online they go straight to the friend's computer (peer to peer). Nothing
+// is saved anywhere. Only plain text, at most 60 characters.
+const CHAT_MAX = 60;
+let lastChat = -10;
+function cleanChat(text) {
+  return String(text).replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, CHAT_MAX);
+}
+function chat(i, text, fromNetwork = false) {
+  const t = travelers[i], clean = cleanChat(text);
+  if (!t || !clean) return false;
+  if (!fromNetwork) {
+    if (clock - lastChat < 0.8) return false; // not too fast (no flooding)
+    lastChat = clock;
+  }
+  say(t, clean, 5);
+  if (!fromNetwork && calm.onSay) calm.onSay(clean);
+  return true;
+}
+
 // ---------------------------------------------------------------------
 // 5. Keyboard
 // ---------------------------------------------------------------------
@@ -1151,6 +1171,7 @@ function emote(i, k, fromNetwork = false) {
 const held = new Set();
 const GAME_KEYS = ["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"];
 window.addEventListener("keydown", (e) => {
+  if (e.target.tagName === "INPUT") return; // typing a chat message: no walking, no keys
   if (e.target.tagName === "BUTTON" && (e.code === "Space" || e.code === "Enter")) return; // let buttons work
   startSound();
   if (GAME_KEYS.includes(e.code)) { held.add(e.code); e.preventDefault(); }
@@ -1160,6 +1181,7 @@ window.addEventListener("keydown", (e) => {
   if (e.code === "Enter") callKey(net.mode === "local" ? 1 : net.me);
   if (e.code === "KeyR") startOver();
   if (e.code === "KeyM") toggleSound();
+  if (e.code === "KeyC" && calm.openChat) { e.preventDefault(); calm.openChat(); }
   const e1 = ["Digit1", "Digit2", "Digit3"].indexOf(e.code), e2 = ["Digit8", "Digit9", "Digit0"].indexOf(e.code);
   if (e1 >= 0) emote(net.mode === "local" ? 0 : net.me, e1);
   if (e2 >= 0) emote(net.mode === "local" ? 1 : net.me, e2);
@@ -2969,4 +2991,4 @@ document.getElementById("loading").classList.add("done"); // the earth is ready
 // For testing in the browser console.
 window.calm = { travelers, flowers, cam, sound, toggleView, net, addFlower, startOver, toast: null,
   wonder, triggerWonder, callOut, callKey, offer, doors, room, enterRoom, leaveRoom, restTogether,
-  timeState, setTime, sunDir, season, boats, docks, getOn, getOff, nearShore, petAnimal, animalCount: animals.list.length, emote, say };
+  timeState, setTime, sunDir, season, boats, docks, getOn, getOff, nearShore, petAnimal, animalCount: animals.list.length, emote, say, chat, CHAT_MAX };
