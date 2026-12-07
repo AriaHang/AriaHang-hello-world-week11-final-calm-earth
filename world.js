@@ -1098,6 +1098,52 @@ const travelers = [
   makeTraveler("2", "#b0556a", fromLatLon(48, 14), { up: "ArrowUp", down: "ArrowDown", left: "ArrowLeft", right: "ArrowRight" }),
 ];
 
+// Speech bubbles above a traveler's head (used by emotes and chat).
+// The text is drawn on a small picture (canvas), never put into the page as HTML.
+function say(t, text, seconds = 3) {
+  if (!t.bubble) {
+    const canvas = document.createElement("canvas");
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(canvas), sizeAttenuation: false, depthTest: false, transparent: true }));
+    sprite.renderOrder = 13;
+    sprite.position.y = PEOPLE + 0.42; // above the number label
+    t.body.add(sprite);
+    t.bubble = { canvas, sprite, until: 0 };
+  }
+  const { canvas, sprite } = t.bubble, g = canvas.getContext("2d");
+  const font = "26px Georgia, serif";
+  g.font = font;
+  const w = Math.min(Math.ceil(g.measureText(text).width) + 44, 900);
+  canvas.width = w; canvas.height = 76; // (resizing clears the canvas)
+  g.font = font; g.textBaseline = "middle"; g.textAlign = "center";
+  g.fillStyle = "rgba(255, 250, 240, 0.96)"; g.strokeStyle = t.color; g.lineWidth = 4;
+  g.beginPath(); g.roundRect ? g.roundRect(3, 3, w - 6, 56, 24) : g.rect(3, 3, w - 6, 56); g.fill(); g.stroke();
+  g.beginPath(); g.moveTo(w / 2 - 9, 57); g.lineTo(w / 2, 72); g.lineTo(w / 2 + 9, 57); g.fill(); // the little tail
+  g.fillStyle = "#3f3328"; g.fillText(text, w / 2, 32);
+  sprite.material.map.dispose(); sprite.material.map = new THREE.CanvasTexture(canvas);
+  sprite.scale.set(0.05 * w / 76, 0.05, 1); // same size on screen, near or far
+  sprite.material.opacity = 1; sprite.visible = true;
+  t.bubble.until = clock + seconds;
+}
+function updateBubbles() {
+  for (const t of travelers) {
+    if (!t.bubble || !t.bubble.sprite.visible) continue;
+    const left = t.bubble.until - clock;
+    t.bubble.sprite.material.opacity = Math.min(1, Math.max(0, left / 0.6)); // fade out at the end
+    if (left <= 0) t.bubble.sprite.visible = false;
+  }
+}
+
+// Emotes (Dec 6): wave, heart, "follow me". A bubble and a small arm move.
+// Keys: traveler 1 uses 1 2 3, traveler 2 uses 8 9 0 (online: 1 2 3 for you).
+const EMOTES = [["\u{1F44B}", "wave"], ["\u2764\uFE0F", "heart"], ["Follow me!", "follow"]];
+function emote(i, k, fromNetwork = false) {
+  const t = travelers[i];
+  if (!t || !EMOTES[k]) return;
+  say(t, EMOTES[k][0], 2.5);
+  t.emote = { kind: EMOTES[k][1], until: clock + 2.5 };
+  if (!fromNetwork && calm.onEmote) calm.onEmote(k);
+}
+
 // ---------------------------------------------------------------------
 // 5. Keyboard
 // ---------------------------------------------------------------------
@@ -1114,6 +1160,9 @@ window.addEventListener("keydown", (e) => {
   if (e.code === "Enter") callKey(net.mode === "local" ? 1 : net.me);
   if (e.code === "KeyR") startOver();
   if (e.code === "KeyM") toggleSound();
+  const e1 = ["Digit1", "Digit2", "Digit3"].indexOf(e.code), e2 = ["Digit8", "Digit9", "Digit0"].indexOf(e.code);
+  if (e1 >= 0) emote(net.mode === "local" ? 0 : net.me, e1);
+  if (e2 >= 0) emote(net.mode === "local" ? 1 : net.me, e2);
   timeKey(e);
 });
 window.addEventListener("keyup", (e) => held.delete(e.code));
@@ -1227,6 +1276,11 @@ function placeTraveler(t) {
   L.armL.rotation.x += (-swing * 0.8 - L.armL.rotation.x) * 0.3;
   L.armR.rotation.x += (swing * 0.8 - L.armR.rotation.x) * 0.3;
   t.body.position.addScaledVector(n, bob);
+  if (t.emote && clock < t.emote.until) { // emote arm moves
+    if (t.emote.kind === "wave") L.armR.rotation.x = -2.7 + Math.sin(clock * 12) * 0.35;  // arm up, waving
+    else if (t.emote.kind === "follow") L.armR.rotation.x = -1.5;                          // arm points forward
+    else { L.armL.rotation.x = L.armR.rotation.x = -0.9; }                                 // hands together (heart)
+  }
   if (sitting) { // legs forward, arms resting, the body lower (on the ground)
     L.legL.rotation.x = L.legR.rotation.x = -1.4;
     L.armL.rotation.x = L.armR.rotation.x = -0.4;
@@ -2902,6 +2956,7 @@ function loop(now) {
   updateBoatHint();
   updateSigns();
   updateHearts(dt);
+  updateBubbles();
   clouds.rotation.y += dt * 0.01;
   updateAnimals(dt);
   waterTime.value = clock;
@@ -2914,4 +2969,4 @@ document.getElementById("loading").classList.add("done"); // the earth is ready
 // For testing in the browser console.
 window.calm = { travelers, flowers, cam, sound, toggleView, net, addFlower, startOver, toast: null,
   wonder, triggerWonder, callOut, callKey, offer, doors, room, enterRoom, leaveRoom, restTogether,
-  timeState, setTime, sunDir, season, boats, docks, getOn, getOff, nearShore, petAnimal, animalCount: animals.list.length };
+  timeState, setTime, sunDir, season, boats, docks, getOn, getOff, nearShore, petAnimal, animalCount: animals.list.length, emote, say };

@@ -108,6 +108,9 @@ function onMessage(msg) {
   } else if (msg.type === "time") {
     const off = Number(msg.offset), rate = Number(msg.rate);
     if (Number.isFinite(off) && Math.abs(off) < 3.2e10 && [0, 3600].includes(rate)) calm.setTime(off, rate);
+  } else if (msg.type === "emote") {
+    const k = Number(msg.k);
+    if ([0, 1, 2].includes(k)) calm.emote(calm.net.me === 0 ? 1 : 0, k, true); // the friend's emote
   } else if (msg.type === "pet") {
     const i = Number(msg.i);
     if (Number.isInteger(i) && i >= 0 && i < calm.animalCount) calm.petAnimal(i, calm.net.me === 0 ? 1 : 0, true); // the friend said hello to an animal
@@ -149,6 +152,7 @@ calm.onReset = () => send({ type: "reset" });
 calm.onResetRequest = () => send({ type: "reset-request" });
 calm.onCall = () => send({ type: "call" });
 calm.onPet = (i) => send({ type: "pet", i });
+calm.onEmote = (k) => send({ type: "emote", k });
 calm.onBoard = (boat) => send({ type: "board", boat });
 calm.onUnboard = (boat, spots) => send({ type: "unboard", boat, spots });
 calm.onTime = (offset, rate) => send({ type: "time", offset, rate });
@@ -300,4 +304,14 @@ if (window.matchMedia("(pointer: coarse)").matches) {
   stick.addEventListener("pointercancel", end);
   // keep the joystick "alive" while a finger holds still on it
   setInterval(() => { if (active !== null && me().input) me().input.time = performance.now(); }, 100);
+}
+
+// ---------- emote button (mouse and touch) ----------
+{
+  const btn = $("emoteBtn"), menu = $("emoteMenu");
+  btn.addEventListener("click", () => { menu.hidden = !menu.hidden; btn.setAttribute("aria-expanded", String(!menu.hidden)); });
+  menu.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => {
+    calm.emote(calm.net.mode === "local" ? 0 : calm.net.me, Number(b.dataset.emote)); // on one screen the button is for traveler 1
+    menu.hidden = true; btn.setAttribute("aria-expanded", "false");
+  }));
 }

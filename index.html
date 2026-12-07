@@ -48,6 +48,14 @@
   <p id="hint" class="hint" role="status" aria-live="polite"></p>
   <p id="prompt" class="hint prompt" role="status" aria-live="polite"></p>
   <button id="callBtn" class="call-btn" type="button" hidden>Call</button>
+  <div class="actions">
+    <div id="emoteMenu" class="emote-menu" hidden>
+      <button type="button" data-emote="0" aria-label="Wave">&#x1F44B;</button>
+      <button type="button" data-emote="1" aria-label="Heart">&#x2764;&#xFE0F;</button>
+      <button type="button" data-emote="2">Follow me</button>
+    </div>
+    <button id="emoteBtn" class="round-btn" type="button" aria-label="Emotes" aria-expanded="false">&#x263A;</button>
+  </div>
 
   <footer class="corner bottom">
     <span>Traveler 1: <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk · <kbd>E</kbd> call / door / boat</span>
@@ -55,6 +63,7 @@
     <span>Door and boat: both stand there, one presses the key</span>
     <span><kbd>Space</kbd> or double-click: look closer / whole earth</span>
     <span><kbd>T</kbd> time-lapse · <kbd>Shift</kbd>+<kbd>T</kbd> next month · <kbd>N</kbd> now</span>
+    <span>Emotes: <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> (traveler 2: <kbd>8</kbd><kbd>9</kbd><kbd>0</kbd>)</span>
     <span><kbd>R</kbd> start over</span>
     <span><kbd>M</kbd> sound</span>
   </footer>
