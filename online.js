@@ -108,6 +108,9 @@ function onMessage(msg) {
   } else if (msg.type === "time") {
     const off = Number(msg.offset), rate = Number(msg.rate);
     if (Number.isFinite(off) && Math.abs(off) < 3.2e10 && [0, 3600].includes(rate)) calm.setTime(off, rate);
+  } else if (msg.type === "pet") {
+    const i = Number(msg.i);
+    if (Number.isInteger(i) && i >= 0 && i < calm.animalCount) calm.petAnimal(i, calm.net.me === 0 ? 1 : 0, true); // the friend said hello to an animal
   } else if (msg.type === "call") {
     calm.callOut(calm.net.me === 0 ? 1 : 0, true); // the friend called
   } else if (msg.type === "wonder" && calm.net.mode === "guest") {
@@ -145,6 +148,7 @@ calm.onFlower = (f) => send({ type: "flower", f });
 calm.onReset = () => send({ type: "reset" });
 calm.onResetRequest = () => send({ type: "reset-request" });
 calm.onCall = () => send({ type: "call" });
+calm.onPet = (i) => send({ type: "pet", i });
 calm.onBoard = (boat) => send({ type: "board", boat });
 calm.onUnboard = (boat, spots) => send({ type: "unboard", boat, spots });
 calm.onTime = (offset, rate) => send({ type: "time", offset, rate });

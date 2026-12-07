@@ -2303,6 +2303,81 @@ function updateSit(dt) {
 }
 
 // ---------------------------------------------------------------------
+// 7i. Say hello to an animal (Dec 6): click or tap a sheep, deer or duck
+// near you. It stops, turns to you, and a little heart floats up. Online,
+// the friend sees the heart too ("pet" message with the animal's number).
+// ---------------------------------------------------------------------
+
+const PET_REACH = 1.2; // how near your traveler must be (world units)
+const PET_MESHES = [animals.meshes[0], animals.meshes[2], animals.meshes[4]]; // sheep wool, deer body, duck body
+const raycaster = new THREE.Raycaster();
+const pointer = new THREE.Vector2();
+const hearts = [];
+let downAt = null, hoverTime = 0;
+const heartTexture = (() => {
+  const c = document.createElement("canvas"); c.width = c.height = 64;
+  const g = c.getContext("2d");
+  g.fillStyle = "#f2788f";
+  g.beginPath(); g.moveTo(32, 54);
+  g.bezierCurveTo(6, 36, 8, 12, 24, 12); g.bezierCurveTo(30, 12, 32, 18, 32, 20);
+  g.bezierCurveTo(32, 18, 34, 12, 40, 12); g.bezierCurveTo(56, 12, 58, 36, 32, 54);
+  g.fill();
+  return new THREE.CanvasTexture(c);
+})();
+
+function animalUnder(e) { // which animal is under the mouse / finger? (or null)
+  if (room.active || cam.blend < 0.5) return null;
+  const r = canvas.getBoundingClientRect();
+  pointer.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  raycaster.setFromCamera(pointer, camera);
+  const hit = raycaster.intersectObjects(PET_MESHES, false)[0];
+  if (!hit || hit.instanceId == null) return null;
+  return animals.list.find((a) => a.parts[0] === hit.object && a.i === hit.instanceId) || null;
+}
+function petter(a) { // who says hello: online, me; on one screen, the traveler nearest to the animal
+  if (net.mode !== "local") return net.me;
+  return distOnPlanet(travelers[0].dir, a.dir) <= distOnPlanet(travelers[1].dir, a.dir) ? 0 : 1;
+}
+function clickWorld(e) {
+  const a = animalUnder(e);
+  if (!a) return;
+  const who = petter(a);
+  if (distOnPlanet(travelers[who].dir, a.dir) > PET_REACH) { showPrompt("Walk closer to say hello.", 2); return; }
+  petAnimal(animals.list.indexOf(a), who, false);
+}
+function hoverWorld(e) { // a hand cursor over an animal you can reach
+  const now = performance.now();
+  if (now - hoverTime < 100) return; // not every mouse move (it costs a little)
+  hoverTime = now;
+  const a = animalUnder(e);
+  canvas.style.cursor = a && distOnPlanet(travelers[petter(a)].dir, a.dir) <= PET_REACH ? "pointer" : "";
+}
+
+function petAnimal(index, who, fromNetwork) {
+  const a = animals.list[index], t = travelers[who];
+  if (!a || !t) return;
+  const toward = (from, to) => to.clone().sub(from).addScaledVector(from, -to.clone().sub(from).dot(from)).normalize();
+  a.pause = 3;                      // stop for a moment...
+  a.fwd = toward(a.dir, t.dir);     // ...and look at you
+  if (t.boat == null && !isRemote(t)) t.face.copy(toward(t.dir, a.dir)); // you turn to it
+  const heart = new THREE.Sprite(new THREE.SpriteMaterial({ map: heartTexture, transparent: true, depthTest: false }));
+  heart.scale.set(0.12, 0.12, 1); heart.renderOrder = 12;
+  heart.position.copy(a.dir).multiplyScalar(surfaceRadius(a.dir) + 0.2 * a.size);
+  scene.add(heart);
+  hearts.push({ sprite: heart, up: a.dir.clone(), born: clock });
+  if (!fromNetwork && calm.onPet) calm.onPet(index);
+}
+
+function updateHearts(dt) {
+  for (let k = hearts.length - 1; k >= 0; k--) {
+    const h = hearts[k], age = clock - h.born;
+    h.sprite.position.addScaledVector(h.up, dt * 0.15); // float up
+    h.sprite.material.opacity = Math.max(0, 1 - age / 1.6);
+    if (age > 1.6) { scene.remove(h.sprite); h.sprite.material.dispose(); hearts.splice(k, 1); }
+  }
+}
+
+// ---------------------------------------------------------------------
 // 7g. Signs: one look for every "do it together" place (Dec 6, teacher
 // feedback: gentle prompts when you come close).
 // When someone comes near a door, a boat or the stones, a small sign floats
@@ -2581,7 +2656,13 @@ viewBtn.addEventListener("click", toggleView);
 
 // Double-click (or double-tap) on the world also switches the view.
 // A single click does not: it is kept free for clicking on things later (Dec 6).
-canvas.addEventListener("pointerdown", () => startSound());
+canvas.addEventListener("pointerdown", (e) => { startSound(); downAt = [e.clientX, e.clientY]; });
+// A single click (or tap) on an animal near you: say hello to it (7i).
+canvas.addEventListener("pointerup", (e) => {
+  if (downAt && Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) < 6) clickWorld(e);
+  downAt = null;
+});
+canvas.addEventListener("pointermove", (e) => hoverWorld(e));
 canvas.addEventListener("dblclick", (e) => { e.preventDefault(); toggleView(); });
 
 function updateCamera(dt) {
@@ -2820,6 +2901,7 @@ function loop(now) {
   updateDoorHint();
   updateBoatHint();
   updateSigns();
+  updateHearts(dt);
   clouds.rotation.y += dt * 0.01;
   updateAnimals(dt);
   waterTime.value = clock;
@@ -2832,4 +2914,4 @@ document.getElementById("loading").classList.add("done"); // the earth is ready
 // For testing in the browser console.
 window.calm = { travelers, flowers, cam, sound, toggleView, net, addFlower, startOver, toast: null,
   wonder, triggerWonder, callOut, callKey, offer, doors, room, enterRoom, leaveRoom, restTogether,
-  timeState, setTime, sunDir, season, boats, docks, getOn, getOff, nearShore };
+  timeState, setTime, sunDir, season, boats, docks, getOn, getOff, nearShore, petAnimal, animalCount: animals.list.length };
