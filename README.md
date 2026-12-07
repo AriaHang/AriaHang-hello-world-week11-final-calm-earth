@@ -2,7 +2,7 @@
 
 **A calm 3D travel game on a small earth, for two friends.** When you walk close together, flowers grow between you, and they stay. Some things only happen when you are both there.
 
-Aria (Xinyu Hang) · SVA MFA Interaction Design · Hello World: The Logic of Interaction · Final project, prototype stage (November 30, 2026)
+Aria (Xinyu Hang) · SVA MFA Interaction Design · Hello World: The Logic of Interaction · Final project (updated December 7, 2026)
 
 **Play online:** https://ariahang.github.io/AriaHang-hello-world-week11-final-calm-earth/
 
@@ -34,10 +34,17 @@ It is for **me and my friends** (my "community", as Bruno suggested), especially
 | Time-lapse on / off (1 hour every second) | T | T | T |
 | Jump to next month | Shift + T | Shift + T | Shift + T |
 | Back to the real time now | N | N | N |
+| Emotes: wave, heart, "follow me" | 1 2 3 | 8 9 0 | 1 2 3 / ☺ button |
+| Actions: jump, spin, dance, high five | 4 5 6 7 | U I O P | 4 5 6 7 / ☺ button (second row) |
+| Say hello to an animal (sheep, deer, duck) near you | click it | click it | click or tap it |
+| Chat (quick phrases or your own words) | C | C | C / 💬 button |
+| Hats (wardrobe) | H | H | H / 👒 button |
+| Treasure map | Q | Q | Q / 🗺 button (Esc closes) |
+| Sit by the water | stand still by the water with your friend for 2 s | | |
 | Start over | R | R | R |
 | Sound on / off | M | M | M |
 
-## What works now (Nov 30)
+## What works now (Dec 7)
 
 The key interaction works from start to end: **two travelers walk close together → flowers grow between them → the flowers stay.**
 
@@ -57,19 +64,40 @@ Also working:
 - **Online play** on two computers or a phone, plus same-screen play on one keyboard.
 - A one-time hint, sound made in code, mute, and start over.
 
+**New on Dec 6–7 (after my teacher's feedback, see the decisions table):**
+- **Houses no longer overlap**, and there are fewer of them (107 → 62), so villages look less repeated.
+- **Less flicker** (z-fighting) on coasts and rivers, and **about 29% fewer triangles** (1.08 M → 0.77 M) so it runs more smoothly.
+- **Houses you can visit are easy to spot:** a warm yellow door and a bigger lantern that glows by day too.
+- **One kind of sign** for every "together" place: near a door, a boat or the stones, a small sign shows the key, what happens ("Go in together") and how many of you are there (1/2, 2/2). At 2/2 it turns warm.
+- **Small moments instead of tasks:**
+  - **Little birds** peck on the ground and fly away when you come close, then land somewhere nearby.
+  - **Sit by the water:** stand still together by the sea or a lake, and you both sit down and look out at the water. Walk to stand up.
+  - **Say hello to animals:** click a sheep, deer or duck near you. It stops, turns to you, and a heart floats up.
+- **Talking without words, and with words:** emotes (wave, heart, "follow me"), actions (jump, spin, dance) and a **high five** that needs both of you; a small **chat** with quick phrases and short messages in bubbles.
+- **Hats:** each continent has one hat (chosen by climate, not traditional dress), hanging on the coat hook in that continent's houses. Go in together to find it, then wear it (H).
+- **Each continent feels different:** one big natural landmark each (a windmill on a hill, blossom trees, a giant baobab, a tall redwood, a waterfall, a great red rock), a soft color mood, and something in the air (petals, fireflies, warm dust, falling leaves, butterflies, sparkles).
+- **A treasure map** (Q) that unfolds: where you both are, the stones, the landmarks (red X), houses, docks, and a "BEEN HERE" stamp on each continent you visited.
+- **Rooms have more details:** curtains, a hanging lamp, chairs, cups and flowers on the table, pictures, a shelf, shoes by the door in your two colors, and one thing that fits the place (a ceiling fan, firewood, a hanging plant...).
+- **An opening:** the camera flies in to the earth and the title fades in.
+- **Clearer controls:** a single click no longer switches the view (Space or double-click does), so clicks are free for animals. Time-lapse has one speed (6 hours a second was too fast).
+
 ### Not done yet (planned)
 
 | Planned | When |
 |---|---|
-| More small wonders on other continents (some for one person, some only for two) | Dec 7 |
-| More detailed landscape and landmarks for each continent; a bigger-feeling world | Dec 7 |
-| A travel journal that records what you found together | Dec 7 – 14 |
-| Small NPC encounters (a few lines of talk) inside houses, in places important to me | Dec 14 or later |
+| Fixes from my own play test of the Dec 7 version | Dec 7 – 14 |
+| Fruit trees (maybe a small "point of interest") | Later |
+| Playing alone with a computer friend who walks with you (all "together" rules stay the same) | Later |
+| Two players on one iPad (two joysticks) | Later (two devices online already work) |
+| A "what is near me" button | Later |
+| Sleeping together in a house: wake up to morning and a new photo in the room (a shared memory, not an item) | Later |
+| Speech bubbles move apart when two people talk at once | Later |
+| A travel journal that records what you found together | Later |
+| Small NPC encounters (a few lines of talk) inside houses, in places important to me | Later |
 | A tree of our own (plant a tree together at a place that matters) | Later |
 | Saving the earth between visits (now it resets when you reload) | Later |
 | Time-lapse buttons on phones (now keys only) | Later |
 | Sounds that change with place and time (rivers, night) | Later |
-| Single-player "small sprouts" mode | Later |
 
 ### Placeholders (not final)
 
@@ -92,6 +120,21 @@ if (lastSpawn && distOnPlanet(mid, lastSpawn) < STEP) return; // not too many fl
 ```
 
 If the two are not close, or one of them stands still, nothing grows. Flowers grow at the middle point, one every 0.7 units you walk together. The together stones in `updateWonder()` use the same idea: the tree grows only after **both** stand on the stones for 1.2 seconds.
+
+## How the world is built (generation and layout)
+
+Everything is made in code when the page opens. A **seeded random** (`worldRandom`, seed 2026) is used, so **both friends' computers build exactly the same earth** without sending it.
+
+1. **Land** (`landAt(n)`): for any point on the sphere, the coast-distance map from Natural Earth says land or sea; hand-drawn lines and areas add mountains, rivers, lakes and the kind of land (biome).
+2. **Ground and water** (`buildPlanet()`): one round mesh for the ground (height from `surfaceRadius()`), one for the water. Near the coast the sea floor goes down quickly, so ground and water do not fight for the same pixels (less flicker).
+3. **Trees, rocks, grass** (`buildThings()`, `findSpot()`): try random points; keep a point only if the land fits (for example cactus only in desert). Many copies share one shape (`InstancedMesh`), which is much faster to draw.
+4. **Villages and houses** (`buildThings()`, Dec 6 rules):
+   - A fixed number of villages per continent (`QUOTA`: Europe 5, Asia 6, Africa 4, North America 4, South America 3, Oceania 3), plus a home village near the start.
+   - Each village tries to place 2–4 houses around its center. **A new house must keep `0.3 × (size A + size B)` from every other house** (about one house of empty ground). It tries 8 spots; if none is free, the village stays smaller. Result: 62 houses, 0 overlaps.
+   - Houses also keep away from the boat docks (0.75), the start (0.8), the stones and the six landmarks (`inClearing()`).
+5. **Houses you can visit** (section 7d): the first house of a village can be a visitable house if it is at least 2 units from the other visitable houses on its continent (2–3 per continent).
+6. **Landmarks** (`LANDMARKS`, section 7j): six fixed places (latitude, longitude), one per continent. Trees and houses keep a circle around them free.
+7. **Animals and birds:** placed by kind of land (sheep on grass, ducks by the shore, birds on open ground). Animals that nobody can see (other side of the earth, or far away in the close view) wait instead of moving, to save time.
 
 ## System diagram
 
@@ -127,8 +170,8 @@ flowchart LR
 
 | Part | What it does | Where it runs | Status |
 |---|---|---|---|
-| Input | Keys, click, touch joystick, Call button | Device (keyboard, touch screen) → browser | Built |
-| Processing | Walking on the sphere, camera, "together" rule, flowers, stones, calling, flying, houses and rooms | Browser (`world.js`) | Built |
+| Input | Keys, click/tap (animals), touch joystick, buttons (Call, emotes, chat, hats, map) | Device (keyboard, mouse, touch screen) → browser | Built |
+| Processing | Walking on the sphere, camera, "together" rule, flowers, stones, calling, flying, houses and rooms, boats, signs, birds, sitting, animals, emotes, actions and high five, chat, hats, landmarks, map | Browser (`world.js`) | Built |
 | Change | Positions, flowers, tree, who may fly | Browser memory (lost when you reload) | Built; saving is planned |
 | Output | 3D picture, sound, hints, friend arrows | Browser → screen and speakers | Built |
 | Online sync | Sends positions (15 times a second), new flowers, calls, start over | Browser ↔ browser (WebRTC). PeerJS server only to connect | Built |
@@ -154,7 +197,13 @@ What the game remembers, and what the two computers send to each other. Everythi
 | **room** (inside a house) | `active`, `door`, `pos` of each traveler, `face`, `restHold` (how long both sat) | Each moves their own; the host decides "rested" | `world.js`, line 1270 |
 | **boat** (17 at docks, more left on shores) | `dir`, `face`, `speed`, `dock` (which dock it waits at, if any) | The host moves it; the friend sends rowing | `world.js`, section 7f |
 | **offer** (flying) | `to` (who may fly), `until` (10 s to answer) | The computer of the person who answers | `world.js`, line 1083 |
-| **net** | `mode` (`local`, `host`, `guest`), `me` (0 or 1) | Each computer | `world.js`, line 799 |
+| **net** | `mode` (`local`, `host`, `guest`), `me` (0 or 1) | Each computer | `world.js`, `net` |
+| **traveler, new parts (Dec 6)** | `trying` (a walk key is held), `action` (jump, spin, dance, high five), `emote`, `bubble` (text above the head), `hatId` | Each computer for its own traveler | `world.js`, `act()`, `emote()`, `say()`, `wear()` |
+| **sit** | `on` (sitting by the water), `still` (how long both stood still), `seaDir` (which way the water is) | Each computer decides by itself from both positions | `world.js`, section 7h |
+| **wardrobe** | `found` (which hats you found) | Each computer (both find it in the same room) | `world.js`, `HATS`, `wardrobe` |
+| **bird flock** (12) | `center`, `flying` (time in the air), `from`, `to` | Each computer by itself (not sent) | `world.js`, `groundBirds` |
+| **landmark** (6) | `dir`, `kind`, `told` (seen it) | Fixed | `world.js`, `LANDMARKS` |
+| **visited** | continents you have been to (for the map stamps) | Each computer | `world.js`, section 7k |
 
 The world itself (land, trees, houses, animals) is **not** stored. It is made the same way every time from the land map (`earth-data.js`) and a fixed random seed, so both computers build the same earth.
 
@@ -162,7 +211,11 @@ The world itself (land, trees, houses, animals) is **not** stored. It is made th
 
 | Message | When | What is inside |
 |---|---|---|
-| `pos` | 15 times a second | my traveler: `dir`, `face`, `moving`, my place in a room, my rowing direction; from the host also the boat (`dir`, `face`, `speed`) |
+| `pos` | 15 times a second | my traveler: `dir`, `face`, `moving`, `trying` (a walk key is held, to stand up from sitting), `hat`, my place in a room, my rowing direction; from the host also the boat (`dir`, `face`, `speed`) |
+| `pet` | I said hello to an animal | the animal's number |
+| `emote` | I chose an emote | 0, 1 or 2 |
+| `act` | I chose an action | 0–3 (jump, spin, dance, high five) |
+| `say` | I sent a chat message | the text (cut to 60 letters; at most 4 are accepted in 3 seconds) |
 | `board` / `unboard` | both get on / off a boat | which boat, and (getting off) where each person lands |
 | `flower` | the host grows a flower | `dir`, `size`, `color`, `biome` |
 | `sync` | a friend joins | all flowers so far, whether the tree has grown, and the time |
@@ -175,7 +228,7 @@ The world itself (land, trees, houses, animals) is **not** stored. It is made th
 | `reset`, `reset-request` | someone presses R | nothing else |
 | `full` | a third person tries to join | nothing else |
 
-No names, no accounts. Every message is checked (numbers, colors, sizes) and strange messages are ignored (`online.js`, `onMessage()`).
+No names, no accounts. Every message is checked (numbers, colors, sizes, known hat names, text length) and strange messages are ignored (`online.js`, `onMessage()`).
 
 ### If I add saving (planned)
 
@@ -198,6 +251,18 @@ The table above is what would be saved: flowers, the tree, visited and rested ho
 | Dec 1 | Smaller people (0.55 → 0.38) with the camera closer | People were as tall as houses. Smaller people make houses, trees and mountains feel bigger and a continent takes about 1.5x longer to cross, which helps "it's finished too fast". Moving the camera closer keeps people easy to see. |
 | Dec 1 | Boats from fixed docks; rowing together is fast | Some continents could not be reached on foot, and swimming felt strange. I compared: docks (easy to find, real crossings), finding oars first (feels like a task, against my "no tasks" idea), or a boat at any shore (makes the sea meaningless). Docks won. Rowing uses the same rule as the flowers: together is better. |
 | Dec 1 | Real terrain (ridges, rivers, lakes), 12 kinds of land, and day/night, time zones and seasons from the real clock | I want the earth to feel real, but not copied exactly: only the parts people recognize. Real time fits my idea best: when it is night where my friend is, it is night on our earth too. T lets me fast-forward for a demo. |
+| Dec 6 | Teacher feedback: keep the calm core, no task system; fix overlapping houses; make visitable houses clear; gentle prompts when close; points of interest instead of tasks; better multiplayer communication; performance. | I made a plan in phases and did **one small change at a time, tested it, then committed it**, so each step is easy to explain and to undo. |
+| Dec 6 | Houses: no overlap rule, fewer villages | 53 pairs of houses overlapped and many looked the same. A distance rule is simple to explain and to check (a test script counts overlaps: 0). |
+| Dec 6 | Less flicker; simpler small shapes | Flicker came from a very wide camera depth range and surfaces too close together. Small balls (bushes, flowers, wool) used many triangles nobody can see; I kept the big round ones. |
+| Dec 6 | One sign style with "1/2, 2/2" | The rule "both of you must be here" was invisible. The count shows it without a task list. |
+| Dec 6 | Small moments: birds fly away, sit by the water, say hello to animals | My teacher suggested points of interest. These are things you can notice and enjoy, with no reward and no score. Sitting by the water needs both of you; the birds are just alive. |
+| Dec 6 | Single click is free; Space or double-click changes the view | I want to click on things in the world (animals). |
+| Dec 6 | Emotes, actions, high five, chat (quick phrases + free text) | Better ways to talk with a friend, like party games. The high five needs both, so it fits "together". Chat is not saved and goes only to the friend. |
+| Dec 6 | Hats found in houses, chosen by climate | A light reason to visit houses on every continent, without a shop or a task. Climate, not traditional clothes, so it does not turn cultures into costumes. |
+| Dec 6 | Landmarks, color mood and things in the air per continent | Each continent should feel different, like the maps in a racing game. Only nature and plain buildings, no copies of famous buildings. |
+| Dec 6 | Treasure map on Q (not Tab) | A map helps people find the landmarks and houses. Tab stays for keyboard users moving between buttons. |
+| Dec 6 | Opening fly-in | The earth takes a few seconds to build; an opening makes the start feel intentional. |
+| Dec 6 | Not now: a computer friend for single play, iPad for two on one screen, sleeping for a reward | "Sleep → get an item" feels like Minecraft and turns the house into a task. Single play and iPad are bigger changes; I keep them for later. |
 | Nov 30 | Painted style "between" NAIAD and soft 3D: color steps, brush and paper grain, soft shadows, smooth ground, coast foam, new colors from my references; rounder travelers with eyes and scarves; fluffy sheep, deer, ducks, koi, lily pads, grass | I liked the painted feel of my references, not a "3D model" look, and the house colors were too strong. A painted look also leads back to my strength: hand-drawn textures next. |
 | Nov 30 | Middle scale: travelers at 55%, camera at about 50°; people now have arms, legs and a backpack; houses have a two-sided roof, door, windows and chimney; gentle coasts instead of cliffs | The 35% version was too small and too top-down; the first version too big and too flat. I asked for the middle. |
 | Nov 30 | Travelers made much smaller (35%), with slower walking; flowers much smaller; air glow only in the whole-earth view | After the visual pass, people looked too big next to houses, and flowers were as big as trees. Making people smaller works like a bigger earth, so a continent takes longer to cross (my friend's "too small"), without making the planet heavier to draw. A colored circle under each traveler shows where you are under trees. |
@@ -225,6 +290,7 @@ The table above is what would be saved: flowers, the tree, visited and rested ho
 
 - **I did:** chose the project and the direction changes, chose the core action, decided the rules (fewer flowers, hint once, flying needs a call and an answer), chose the 3D style and online play, tested it with a friend, collected the feedback, and uploaded every version.
 - **Claude (AI) did:** suggested and compared options, wrote the code (2D steps, 3D world, online play, wonders), made the placeholder 3D shapes, ran automated checks in a test browser, and helped write this README in simple English. Claude also found and fixed a problem in the first hint rule (it never showed).
+- **Dec 6–7:** I read my teacher's feedback, decided the order of work and which ideas to keep or leave for later (hats by climate, no sleep reward, map, opening, actions like party games), and played the new version myself. Claude made the gap analysis and plan, wrote the code one small change at a time, checked each change with test scripts and screenshots, and updated this README. Things that only a real screen can show (flicker, smoothness) were left for me to check on my Mac.
 - **Automated checks by Claude, not user tests:** both walking close → flowers; one walking → no flowers; one person on a stone → no tree; both → tree; far call → flying offer; close call → no offer; rest time works; a friend who disappears is noticed after 6 seconds; strange network messages are ignored. These ran in a fake two-tab setup, not on two real computers.
 
 ### Edge cases
@@ -233,6 +299,17 @@ The table above is what would be saved: flowers, the tree, visited and rested ho
 - **Found in my own test (Nov 30):** I could not find the together stones. A house and a tree were placed right on top of them. Fixed (see version log).
 - **Edge cases handled:** only one player by a boat → "The boat needs both of you."; E in the open sea → "Row to a shore, then press E to get off."; rowing into land → the boat stops; nobody can fly to a friend in a boat (they would land in the sea); only one player at a door → "The door opens when you are both here."; only one player walks → nothing grows; players walk into each other → they are gently pushed apart; a window loses focus while a key is down → keys are cleared; someone is on one stone alone → one quiet hint; a friend's Wi-Fi drops → after 6 s, "Your friend left", and traveler 2 goes back to the arrow keys; a third person opens the link → "This game already has two travelers".
 
+- **Dec 6 checks (automated):** house overlaps = 0; E at the start still calls (no door too close); birds land on land, not in the sea; sitting: both sit after 2 s, a walk key stands both up, also when the sea stops you; the same on both computers online; clicking an animal too far → "Walk closer to say hello."; typing in the chat does not move the traveler; a long message is cut to 60 letters; `<b>` in a message shows as plain text; 10 fast messages → only 4 accepted; high five only when both choose it while close; a friend's hat shows online.
+
+### Known issues (Dec 7)
+
+- Two speech bubbles overlap when both people stand close and talk at once.
+- Signs and hearts fade with the frame rate, so on a very slow computer they fade slowly.
+- The color mood is a CSS layer over the whole picture; it also tints the travelers a little.
+- After the landmarks were added the random world changed a little: 15 visitable houses (was 16), and the nearest house is about 1.3 units from the start.
+- Animals and birds are not sent online, so the two screens can show them in slightly different places.
+- More things I found in my own play test will be added here.
+
 ### Still to check
 
 - Online play on different networks (some school or company Wi-Fi blocks direct connections).
@@ -240,6 +317,8 @@ The table above is what would be saved: flowers, the tree, visited and rested ho
 - Whether the new stones, calling and flying feel like "connection" to real players. I need a proper observation with one clear task.
 - Sound volume and whether the tones get annoying.
 - Accessibility: playing with sound off, color-blind check, and touch targets on phones.
+- Flicker and smoothness (30–60 fps) on my Mac and on an older laptop; the new things in the air and the opening on a phone or iPad.
+- Whether the signs, birds, sitting and high five make "together" clearer for real players.
 
 ## Version log
 
@@ -274,6 +353,25 @@ Some commit titles were left as the default "Add files via upload" by mistake. G
 | (next) | real-earth | Smaller people, camera closer, deer and flowers rescaled | See decisions table (Dec 1) |
 | (next) | real-earth | Docks and boats, rowing together | See decisions table (Dec 1) |
 | (next) | real-earth | Fixes found while testing: home village moved west of the start (the Alps covered it), smaller door area (E near a house still calls), key help no longer blocks buttons, friend asks for the sync when connected | Found by automated checks |
+| `7758a00` | main | Houses: no overlaps, fewer villages (107 → 62 houses, 53 → 0 overlapping pairs) | Teacher feedback (Dec 6) |
+| `925b2f4` | main | Less flicker: camera depth range changes with the view, lower sea floor at the coast, rivers a little higher | Teacher feedback |
+| `dd6eb35` | main | Performance: simpler small shapes, hidden animals wait (−29% triangles) | Teacher feedback |
+| `69118a9` | main | Visitable houses: yellow door, bigger lantern | Teacher feedback |
+| `21309b6` | main | Single click no longer switches the view; clearer key help | I want to click on things |
+| `b156d04` | main | Time-lapse: only off / 1 hour per second | 6 hours a second was too fast |
+| `579163f` | main | One kind of sign for doors, boats and stones (1/2, 2/2) | Teacher feedback: gentle prompts |
+| `69d9174` | main | Little birds that fly away; fix: dark doors (color buffer size) | Points of interest |
+| `c1061a4` | main | Sit by the water together | Points of interest |
+| `cf227ec` | main | Rooms: more small details | My own feedback |
+| `b1fe0bb` | main | Say hello to animals (click) | Points of interest |
+| `6ac1b0f` | main | Emotes: wave, heart, follow me | Teacher feedback: multiplayer |
+| `3b6c0ae` | main | Chat: quick phrases and short messages | Teacher feedback: multiplayer |
+| `8946531` | main | Actions: jump, spin, dance, high five | Like party games; the high five needs both |
+| `6d55551` | main | Hats: one per continent, found in houses | My idea: clothes per continent |
+| `08eb03f` | main | Landmarks, color mood and things in the air per continent | Each continent should feel different |
+| `5577d09` | main | Treasure map | My idea: a map that unfolds |
+| `5becc5f` | main | Opening fly-in and title | My idea: an opening |
+| (this) | main | README: Dec 6–7 changes, how the world is built, new data and messages, privacy, known issues | Documentation for Dec 7 |
 
 (Earlier commits on `main` are the November 23 proposal.)
 
@@ -291,7 +389,8 @@ Some commit titles were left as the default "Add files via upload" by mistake. G
 
 - No accounts, no names, no saving. Everything is in the browser's memory and is gone when you reload.
 - Nothing goes online until someone presses **Play with a friend** or opens an invite link.
-- When you play online, the PeerJS server and STUN server see your device's IP address while connecting. After that, the two devices send only: traveler positions, new flowers, calls and "start over".
+- When you play online, the PeerJS server and STUN server see your device's IP address while connecting. After that, the two devices send only game messages (positions, flowers, calls, emotes, actions, hats, "start over"; full list in the data model above).
+- **Chat** messages go straight from one device to the other (peer to peer). They are **not saved anywhere**, not on a server and not in the browser; they disappear from the screen after 5 seconds. They are shown as plain text (never as web code), at most 60 letters.
 - Messages from the other device are checked (numbers, colors, sizes) and strange messages are ignored.
 
 ## Accessibility (first check)
@@ -299,7 +398,9 @@ Some commit titles were left as the default "Add files via upload" by mistake. G
 - Fully playable with a keyboard; buttons have a visible focus ring.
 - Travelers have numbers, not only colors. The friend arrow has the number too.
 - Everything important is shown as text (hints, prompts), not only sound; sound can be turned off.
-- With "reduce motion" on, the camera changes view without a long animation, and arrows don't pulse.
+- With "reduce motion" on, the camera changes view without a long animation, the opening does not fly in, and arrows and text don't pulse.
+- New buttons (emotes, chat, hats, map) have text labels for screen readers and work with the keyboard, mouse and touch. The map opens with Q, not Tab, so Tab still moves between buttons.
+- Signs say the key and what happens in words, not only with an icon.
 - Shadows are only drawn in the close view, to keep it smooth on slower computers. Still to check on an older laptop and phones.
 - To do: test with real color-blind players, screen readers (the 3D world is not described yet), and phone touch sizes.
 
