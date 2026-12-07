@@ -145,8 +145,8 @@ kbd {
   border: 1px solid var(--chip-line); border-radius: 4px;
   padding: 0 5px; margin-right: 2px; background: var(--chip);
 }
-.placeholder-note {
-  right: 24px; bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+.placeholder-note { /* Dec 7: under the title, so the bag has the bottom-right corner */
+  left: 24px; top: calc(72px + env(safe-area-inset-top, 0px)); text-align: left !important;
   font-size: 12px; color: var(--soft); max-width: 260px; text-align: right;
 }
 .join {
@@ -244,3 +244,71 @@ kbd {
 .swatches { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 6px; }
 .swatch { width: 28px; height: 28px; min-width: 0; padding: 0; border-radius: 50%; border: 2px solid rgba(255,255,255,0.6); }
 .swatch[aria-pressed="true"] { outline: 3px solid currentColor; outline-offset: 1px; }
+/* ---------- Dec 7: party-game style layout ----------
+   right: the bag button; bottom: the chat bar; left: the chat list */
+.bag-btn {
+  position: fixed; z-index: 4; right: 24px; bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  width: 72px; height: 72px; border-radius: 22px; padding: 0; font-size: 30px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0;
+}
+.bag-btn span { font-size: 12px; }
+.bag-panel {
+  position: fixed; z-index: 6; right: 24px; bottom: calc(108px + env(safe-area-inset-bottom, 0px));
+  width: min(360px, calc(100% - 48px)); padding: 14px 16px 16px; border-radius: 18px;
+  background: rgba(20, 34, 44, 0.95); color: #eef3ef; border: 1px solid var(--chip-line);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+}
+body.bright .bag-panel { background: rgba(255, 250, 240, 0.97); color: #2f2a24; }
+.bag-panel[hidden] { display: none; }
+.bag-title { margin: 6px 0 6px; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; opacity: 0.75; }
+.bag-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.bag-grid button {
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  padding: 10px 4px 8px; border-radius: 14px; font-size: 22px; min-height: 64px;
+}
+.bag-grid button span { font-size: 12px; line-height: 1.2; }
+.keys-panel { right: 24px; bottom: calc(108px + env(safe-area-inset-bottom, 0px)); width: min(520px, calc(100% - 48px)); }
+.keys-panel p { margin: 0; font-size: 13px; line-height: 1.6; }
+.keys-panel button { align-self: flex-end; }
+
+.chat-bar {
+  position: fixed; z-index: 4; left: 50%; transform: translateX(-50%);
+  bottom: calc(22px + env(safe-area-inset-bottom, 0px));
+  width: min(560px, calc(100% - 300px)); display: flex; gap: 6px; align-items: center;
+}
+.chat-bar input {
+  flex: 1; min-width: 0; padding: 9px 14px; border-radius: 999px; font: inherit; font-size: 14px;
+  border: 1px solid var(--chip-line); background: rgba(255, 250, 240, 0.92); color: #2f2a24;
+}
+.chat-bar button { padding: 8px 12px; }
+.chat-bar #chatWho { width: 34px; padding: 8px 0; font-weight: 700; }
+.quick-row {
+  position: fixed; z-index: 4; left: 50%; transform: translateX(-50%);
+  bottom: calc(68px + env(safe-area-inset-bottom, 0px));
+  width: min(560px, calc(100% - 300px)); display: flex; flex-wrap: wrap; gap: 6px; justify-content: center;
+}
+.quick-row[hidden] { display: none; }
+.quick-row button { font-size: 13px; padding: 5px 10px; }
+.chat-log {
+  position: fixed; z-index: 2; left: 24px; bottom: calc(170px + env(safe-area-inset-bottom, 0px));
+  width: min(320px, 40%); display: flex; flex-direction: column; gap: 4px; pointer-events: none;
+}
+.chat-log p {
+  margin: 0; padding: 5px 10px; border-radius: 12px; font-size: 14px; line-height: 1.4;
+  background: rgba(15, 36, 48, 0.72); color: #fff; transition: opacity 1s; overflow-wrap: anywhere;
+}
+.chat-log b { display: inline-block; min-width: 18px; text-align: center; border-radius: 8px; padding: 0 5px; color: #fff; margin-right: 2px; }
+.chat-log p.old { opacity: 0; }
+.chat-log.show p.old { opacity: 0.85; }
+/* The prompts in the middle sit above the chat bar */
+.hint { bottom: calc(120px + env(safe-area-inset-bottom, 0px)); }
+.prompt { bottom: calc(170px + env(safe-area-inset-bottom, 0px)); }
+@media (pointer: coarse) {
+  .bag-btn { bottom: calc(140px + env(safe-area-inset-bottom, 0px)); }
+  .bag-panel, .keys-panel { bottom: calc(224px + env(safe-area-inset-bottom, 0px)); }
+  .chat-bar, .quick-row { width: calc(100% - 360px); min-width: 220px; }
+}
+@media (max-width: 700px) {
+  .chat-bar, .quick-row { left: 16px; right: 16px; width: auto; transform: none; bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
+  .quick-row { bottom: calc(142px + env(safe-area-inset-bottom, 0px)); }
+}

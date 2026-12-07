@@ -328,44 +328,53 @@ if (window.matchMedia("(pointer: coarse)").matches) {
   setInterval(() => { if (active !== null && me().input) me().input.time = performance.now(); }, 100);
 }
 
-// ---------- emote button (mouse and touch) ----------
+// ---------- the bag (Dec 7): emotes, actions, wardrobe, map, album, keys ----------
+const closeBag = () => { $("bagPanel").hidden = true; $("bagBtn").setAttribute("aria-expanded", "false"); };
 {
-  const btn = $("emoteBtn"), menu = $("emoteMenu");
-  btn.addEventListener("click", () => { menu.hidden = !menu.hidden; btn.setAttribute("aria-expanded", String(!menu.hidden)); });
-  menu.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => {
-    const who = calm.net.mode === "local" ? 0 : calm.net.me; // on one screen the buttons are for traveler 1
-    if (b.dataset.act != null) calm.act(who, Number(b.dataset.act)); else calm.emote(who, Number(b.dataset.emote));
-    menu.hidden = true; btn.setAttribute("aria-expanded", "false");
+  const btn = $("bagBtn"), panel = $("bagPanel");
+  const open = (show) => { panel.hidden = !show; btn.setAttribute("aria-expanded", String(show)); };
+  calm.openBag = () => open(panel.hidden);
+  btn.addEventListener("click", () => open(panel.hidden));
+  panel.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => {
+    const who = calm.net.mode === "local" ? 0 : calm.net.me; // on one screen the bag is for traveler 1
+    if (b.dataset.act != null) calm.act(who, Number(b.dataset.act));
+    else if (b.dataset.emote != null) calm.emote(who, Number(b.dataset.emote));
+    else if (b.dataset.open === "ward") calm.openWardrobe();
+    else if (b.dataset.open === "map") calm.toggleMap(true);
+    else if (b.dataset.open === "album") calm.openAlbum();
+    else if (b.dataset.open === "keys") $("keysPanel").hidden = !$("keysPanel").hidden;
+    open(false);
   }));
+  $("keysClose").addEventListener("click", () => { $("keysPanel").hidden = true; });
 }
 
-// ---------- chat panel ----------
+// ---------- chat bar (bottom) and quick phrases ----------
 let sayTimes = []; // when the friend's last messages came (to ignore flooding)
 {
-  const btn = $("chatBtn"), panel = $("chatPanel"), form = $("chatForm"), input = $("chatInput"), who = $("chatWho");
+  const form = $("chatForm"), input = $("chatInput"), who = $("chatWho"), quick = $("quickRow"), quickBtn = $("quickBtn"), log = $("chatLog");
   let speaker = 0; // on one screen: who says it (0 = traveler 1, 1 = traveler 2)
-  const open = (show) => {
-    panel.hidden = !show; btn.setAttribute("aria-expanded", String(show));
+  const showWho = () => {
     who.hidden = calm.net.mode !== "local";
-    if (show) input.focus(); else input.blur();
+    who.textContent = String(speaker + 1); who.style.background = calm.travelers[speaker].color; who.style.color = "#fff";
+    who.setAttribute("aria-label", `Who says it: traveler ${speaker + 1}`);
   };
-  calm.openChat = () => open(panel.hidden);
-  btn.addEventListener("click", () => open(panel.hidden));
+  showWho();
+  calm.openChat = () => { showWho(); input.focus(); };
+  input.addEventListener("focus", () => { log.classList.add("show"); showWho(); });
+  input.addEventListener("blur", () => log.classList.remove("show"));
   const sendText = (text) => {
-    if (calm.chat(calm.net.mode === "local" ? speaker : calm.net.me, text)) { input.value = ""; open(false); }
+    if (calm.chat(calm.net.mode === "local" ? speaker : calm.net.me, text)) { input.value = ""; input.blur(); quick.hidden = true; quickBtn.setAttribute("aria-expanded", "false"); }
   };
-  panel.querySelectorAll(".chat-quick button").forEach((b) => b.addEventListener("click", () => sendText(b.textContent)));
   form.addEventListener("submit", (e) => { e.preventDefault(); sendText(input.value); });
-  input.addEventListener("keydown", (e) => { if (e.key === "Escape") open(false); });
-  who.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => {
-    speaker = Number(b.dataset.who);
-    who.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
-  }));
+  input.addEventListener("keydown", (e) => { if (e.key === "Escape") input.blur(); });
+  who.addEventListener("click", () => { speaker = 1 - speaker; showWho(); });
+  quickBtn.addEventListener("click", () => { quick.hidden = !quick.hidden; quickBtn.setAttribute("aria-expanded", String(!quick.hidden)); });
+  quick.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => sendText(b.textContent)));
 }
 
 // ---------- wardrobe (hats) ----------
 {
-  const btn = $("wardBtn"), panel = $("wardPanel"), list = $("wardList"), who = $("wardWho");
+  const btn = $("bagBtn"), panel = $("wardPanel"), list = $("wardList"), who = $("wardWho");
   let wearer = 0; // on one screen: who wears it
   const fill = () => {
     list.textContent = "";
@@ -405,12 +414,12 @@ let sayTimes = []; // when the friend's last messages came (to ignore flooding)
     });
   };
   const open = (show) => {
-    panel.hidden = !show; btn.setAttribute("aria-expanded", String(show));
+    panel.hidden = !show;
     who.hidden = calm.net.mode !== "local";
-    if (show) { $("chatPanel").hidden = true; fill(); }
+    if (show) { closeBag(); fill(); }
   };
   calm.openWardrobe = () => open(panel.hidden);
-  btn.addEventListener("click", () => open(panel.hidden));
+  window.addEventListener("keydown", (e) => { if (e.key === "Escape") open(false); });
   who.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => {
     wearer = Number(b.dataset.who);
     who.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
@@ -419,12 +428,11 @@ let sayTimes = []; // when the friend's last messages came (to ignore flooding)
 }
 
 // ---------- treasure map buttons ----------
-$("mapBtn").addEventListener("click", () => calm.toggleMap());
 $("mapClose").addEventListener("click", () => calm.toggleMap(false));
 
 // ---------- album ----------
 {
-  const btn = $("albumBtn"), panel = $("albumPanel"), list = $("albumList");
+  const panel = $("albumPanel"), list = $("albumList");
   const fill = () => {
     list.textContent = "";
     if (!calm.album.length) {
@@ -442,9 +450,8 @@ $("mapClose").addEventListener("click", () => calm.toggleMap(false));
       fig.appendChild(cap); list.appendChild(fig);
     });
   };
-  const open = (show) => { panel.hidden = !show; btn.setAttribute("aria-expanded", String(show)); if (show) fill(); };
+  const open = (show) => { panel.hidden = !show; if (show) { closeBag(); fill(); } };
   calm.openAlbum = () => open(panel.hidden);
-  btn.addEventListener("click", () => open(panel.hidden));
   $("albumClose").addEventListener("click", () => open(false));
 }
-window.addEventListener("keydown", (e) => { if (e.key === "Escape") { $("albumPanel").hidden = true; $("albumBtn").setAttribute("aria-expanded", "false"); } });
+window.addEventListener("keydown", (e) => { if (e.key === "Escape") { $("albumPanel").hidden = true; $("keysPanel").hidden = true; closeBag(); } });

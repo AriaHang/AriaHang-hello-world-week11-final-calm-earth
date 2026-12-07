@@ -34,10 +34,11 @@ It is for **me and my friends** (my "community", as Bruno suggested), especially
 | Time-lapse on / off (1 hour every second) | T | T | T |
 | Jump to next month | Shift + T | Shift + T | Shift + T |
 | Back to the real time now | N | N | N |
-| Emotes: wave, heart, "follow me" | 1 2 3 | 8 9 0 | 1 2 3 / ☺ button |
-| Actions: jump, spin, dance, high five | 4 5 6 7 | U I O P | 4 5 6 7 / ☺ button (second row) |
+| Bag (emotes, actions, wardrobe, map, album, keys) | G | G | G / 🎒 button (bottom right) |
+| Emotes: wave, heart, "follow me" | 1 2 3 | 8 9 0 | 1 2 3 / in the bag |
+| Actions: jump, spin, dance, high five | 4 5 6 7 | U I O P | 4 5 6 7 / in the bag |
 | Say hello to an animal (sheep, deer, duck) near you | click it | click it | click or tap it |
-| Chat (quick phrases or your own words) | C | C | C / 💬 button |
+| Chat (quick phrases or your own words) | C (the chat bar at the bottom) | C | the chat bar; 💬 for quick phrases |
 | Wardrobe: hair, hair color, skin, coat, hats | H | H | H / 👒 button |
 | Fish (by the water; again when the float dips) | F | / | F |
 | Album | B | B | B / 📖 button |
@@ -87,6 +88,8 @@ Also working:
 - **An album** (B): the first time you meet a kind of animal or catch a kind of fish, it gets a page with a small photo of that moment, where it was and the date. There is no total and no "complete" on purpose.
 - **Fishing** (F): by the water, cast, wait for the float to dip, press again. The fish depends on the place (koi, salmon, cod, clownfish, piranha, catfish, pufferfish, sardine, and a rare golden fish). If your friend fishes close by, fish bite twice as fast.
 - **How you look** (H): hair style, hair color, skin and coat color, plus the hats. No "boy / girl" choice: any mix is fine.
+- **A party-game layout** (after my own play test): a chat bar at the bottom, the chat list on the left (it fades after 12 s), and a bag button on the right with emotes, actions, wardrobe, map, album and the key help. Chat no longer sits above your head; emote bubbles are short (1.5 s) and the two players' bubbles grow away from each other, so they never cover each other.
+- **Softer shadows and less haze:** a soft violet fill light, so shadows and night are not black; the continent color mood is half as strong.
 - **Seasons are easier to see:** blossom trees in spring, deep green in summer, red and gold in autumn, snow falling in winter, and "Spring has come to Europe." when the season changes.
 - **Clearer controls:** a single click no longer switches the view (Space or double-click does), so clicks are free for animals. Time-lapse has one speed (6 hours a second was too fast).
 
@@ -379,7 +382,6 @@ My classmates and my teacher looked at my system diagram and gave me ideas. I ch
 
 ### Known issues (Dec 7)
 
-- Two speech bubbles overlap when both people stand close and talk at once.
 - Signs and hearts fade with the frame rate, so on a very slow computer they fade slowly.
 - The color mood is a CSS layer over the whole picture; it also tints the travelers a little.
 - After the landmarks were added the random world changed a little: 15 visitable houses (was 16), and the nearest house is about 1.3 units from the start.

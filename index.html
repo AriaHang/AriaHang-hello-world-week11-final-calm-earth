@@ -54,23 +54,53 @@
   <p id="hint" class="hint" role="status" aria-live="polite"></p>
   <p id="prompt" class="hint prompt" role="status" aria-live="polite"></p>
   <button id="callBtn" class="call-btn" type="button" hidden>Call</button>
-  <div class="actions">
-    <div id="emoteMenu" class="emote-menu" hidden>
-      <button type="button" data-emote="0" aria-label="Wave">&#x1F44B;</button>
-      <button type="button" data-emote="1" aria-label="Heart">&#x2764;&#xFE0F;</button>
-      <button type="button" data-emote="2">Follow me</button>
-      <span class="menu-break"></span>
-      <button type="button" data-act="0">Jump</button>
-      <button type="button" data-act="1">Spin</button>
-      <button type="button" data-act="2">Dance</button>
-      <button type="button" data-act="3">High five</button>
+  <!-- Right: the bag (Dec 7, like party games): emotes, actions, wardrobe, map, album, keys -->
+  <button id="bagBtn" class="bag-btn" type="button" aria-label="Bag (G): emotes, actions, wardrobe, map, album, keys" aria-expanded="false">&#x1F392;<span>Bag</span></button>
+  <section id="bagPanel" class="bag-panel" hidden aria-label="Bag">
+    <p class="bag-title">Emotes</p>
+    <div class="bag-grid">
+      <button type="button" data-emote="0">&#x1F44B;<span>Wave</span></button>
+      <button type="button" data-emote="1">&#x2764;&#xFE0F;<span>Heart</span></button>
+      <button type="button" data-emote="2">&#x1F449;<span>Follow me</span></button>
     </div>
-    <button id="emoteBtn" class="round-btn" type="button" aria-label="Emotes" aria-expanded="false">&#x263A;</button>
-    <button id="chatBtn" class="round-btn" type="button" aria-label="Chat" aria-expanded="false">&#x1F4AC;</button>
-    <button id="wardBtn" class="round-btn" type="button" aria-label="Wardrobe" aria-expanded="false">&#x1F452;</button>
-    <button id="mapBtn" class="round-btn" type="button" aria-label="Map" aria-expanded="false">&#x1F5FA;</button>
-    <button id="albumBtn" class="round-btn" type="button" aria-label="Album" aria-expanded="false">&#x1F4D6;</button>
+    <p class="bag-title">Actions</p>
+    <div class="bag-grid">
+      <button type="button" data-act="0">&#x2B06;&#xFE0F;<span>Jump</span></button>
+      <button type="button" data-act="1">&#x1F300;<span>Spin</span></button>
+      <button type="button" data-act="2">&#x1F483;<span>Dance</span></button>
+      <button type="button" data-act="3">&#x1F64C;<span>High five</span></button>
+    </div>
+    <p class="bag-title">Things</p>
+    <div class="bag-grid">
+      <button type="button" data-open="ward">&#x1F452;<span>Wardrobe</span></button>
+      <button type="button" data-open="map">&#x1F5FA;&#xFE0F;<span>Map</span></button>
+      <button type="button" data-open="album">&#x1F4D6;<span>Album</span></button>
+      <button type="button" data-open="keys">&#x2328;&#xFE0F;<span>Keys</span></button>
+    </div>
+  </section>
+  <section id="keysPanel" class="chat-panel keys-panel" hidden aria-label="Keys">
+    <p><b>Traveler 1:</b> <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk · <kbd>E</kbd> call / door / boat · <kbd>F</kbd> fish</p>
+    <p><b>Traveler 2:</b> <kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd> walk · <kbd>Enter</kbd> call / door / boat · <kbd>/</kbd> fish</p>
+    <p>Door and boat: both stand there, one presses the key.</p>
+    <p><kbd>Space</kbd> or double-click: look closer / whole earth</p>
+    <p>Emotes <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> (traveler 2: <kbd>8</kbd><kbd>9</kbd><kbd>0</kbd>) · actions <kbd>4</kbd>–<kbd>7</kbd> (traveler 2: <kbd>U</kbd><kbd>I</kbd><kbd>O</kbd><kbd>P</kbd>)</p>
+    <p><kbd>C</kbd> chat · <kbd>G</kbd> bag · <kbd>H</kbd> wardrobe · <kbd>Q</kbd> map · <kbd>B</kbd> album</p>
+    <p><kbd>T</kbd> time-lapse · <kbd>Shift</kbd>+<kbd>T</kbd> next month · <kbd>N</kbd> now · <kbd>R</kbd> start over · <kbd>M</kbd> sound</p>
+    <button id="keysClose" type="button">Close</button>
+  </section>
+  <!-- Left: what you said to each other; bottom: the chat bar -->
+  <div id="chatLog" class="chat-log" aria-live="polite" aria-label="Chat"></div>
+  <div id="quickRow" class="quick-row" hidden>
+    <button type="button">Hi!</button><button type="button">Look!</button><button type="button">Wait for me</button>
+    <button type="button">Over here</button><button type="button">Let's go in</button><button type="button">So pretty</button>
+    <button type="button">Thank you</button><button type="button">Good night</button>
   </div>
+  <form id="chatForm" class="chat-bar" autocomplete="off">
+    <button id="chatWho" type="button" hidden aria-label="Who says it: traveler 1">1</button>
+    <button id="quickBtn" type="button" aria-label="Quick phrases" aria-expanded="false">&#x1F4AC;</button>
+    <input id="chatInput" type="text" maxlength="60" placeholder="Say something to your friend (C)" aria-label="Your message">
+    <button type="submit">Send</button>
+  </form>
   <section id="mapPanel" class="map-panel" hidden aria-label="Treasure map">
     <canvas id="mapCanvas" width="960" height="480" role="img" aria-label="A paper map of the earth: you, your friend, the stones, the landmarks, houses and docks"></canvas>
     <button id="mapClose" type="button">Fold the map</button>
@@ -87,34 +117,7 @@
     <div id="wardList" class="chat-quick"></div>
     <p class="chat-note">Each continent has one hat, on the coat hook of its houses. Go in together to find it.</p>
   </section>
-  <section id="chatPanel" class="chat-panel" hidden aria-label="Chat">
-    <div id="chatWho" class="chat-who" hidden>
-      Who says it: <button type="button" data-who="0" aria-pressed="true">1</button><button type="button" data-who="1" aria-pressed="false">2</button>
-    </div>
-    <div class="chat-quick">
-      <button type="button">Hi!</button><button type="button">Look!</button><button type="button">Wait for me</button>
-      <button type="button">Over here</button><button type="button">Let's go in</button><button type="button">So pretty</button>
-      <button type="button">Thank you</button><button type="button">Good night</button>
-    </div>
-    <form id="chatForm" class="chat-form" autocomplete="off">
-      <input id="chatInput" type="text" maxlength="60" placeholder="Say something (60 letters)" aria-label="Your message">
-      <button type="submit">Send</button>
-    </form>
-    <p class="chat-note">Messages go only to your friend's screen. Nothing is saved.</p>
-  </div>
 
-  <footer class="corner bottom">
-    <span>Traveler 1: <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk · <kbd>E</kbd> call / door / boat</span>
-    <span>Traveler 2: <kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd> walk · <kbd>Enter</kbd> call / door / boat</span>
-    <span>Door and boat: both stand there, one presses the key</span>
-    <span><kbd>Space</kbd> or double-click: look closer / whole earth</span>
-    <span><kbd>T</kbd> time-lapse · <kbd>Shift</kbd>+<kbd>T</kbd> next month · <kbd>N</kbd> now</span>
-    <span><kbd>C</kbd> chat · <kbd>H</kbd> hats · <kbd>Q</kbd> map · <kbd>B</kbd> album · <kbd>F</kbd> fish (traveler 2: <kbd>/</kbd>)</span>
-    <span>Emotes: <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> (traveler 2: <kbd>8</kbd><kbd>9</kbd><kbd>0</kbd>)</span>
-    <span>Actions: <kbd>4</kbd>–<kbd>7</kbd> jump, spin, dance, high five (traveler 2: <kbd>U</kbd><kbd>I</kbd><kbd>O</kbd><kbd>P</kbd>)</span>
-    <span><kbd>R</kbd> start over</span>
-    <span><kbd>M</kbd> sound</span>
-  </footer>
 
   <p class="corner placeholder-note">Coastlines: Natural Earth. Trees, houses and animals are simple shapes made in code with AI help (placeholder art).</p>
 

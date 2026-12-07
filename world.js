@@ -1273,6 +1273,8 @@ function say(t, text, seconds = 3) {
     const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(canvas), sizeAttenuation: false, depthTest: false, transparent: true }));
     sprite.renderOrder = 13;
     sprite.position.y = PEOPLE + 0.42; // above the number label
+    // Traveler 1's bubble grows to the left, traveler 2's to the right, so two bubbles never cover each other.
+    sprite.center.set(t === travelers[0] ? 0.88 : 0.12, 0.3);
     t.body.add(sprite);
     t.bubble = { canvas, sprite, until: 0 };
   }
@@ -1284,7 +1286,8 @@ function say(t, text, seconds = 3) {
   g.font = font; g.textBaseline = "middle"; g.textAlign = "center";
   g.fillStyle = "rgba(255, 250, 240, 0.96)"; g.strokeStyle = t.color; g.lineWidth = 4;
   g.beginPath(); g.roundRect ? g.roundRect(3, 3, w - 6, 56, 24) : g.rect(3, 3, w - 6, 56); g.fill(); g.stroke();
-  g.beginPath(); g.moveTo(w / 2 - 9, 57); g.lineTo(w / 2, 72); g.lineTo(w / 2 + 9, 57); g.fill(); // the little tail
+  const tx = t === travelers[0] ? w * 0.88 : w * 0.12; // the tail points down at the head
+  g.beginPath(); g.moveTo(tx - 9, 57); g.lineTo(tx, 72); g.lineTo(tx + 9, 57); g.fill(); // the little tail
   g.fillStyle = "#3f3328"; g.fillText(text, w / 2, 32);
   sprite.material.map.dispose(); sprite.material.map = new THREE.CanvasTexture(canvas);
   sprite.scale.set(0.05 * w / 76, 0.05, 1); // same size on screen, near or far
@@ -1306,8 +1309,8 @@ const EMOTES = [["\u{1F44B}", "wave"], ["\u2764\uFE0F", "heart"], ["Follow me!",
 function emote(i, k, fromNetwork = false) {
   const t = travelers[i];
   if (!t || !EMOTES[k]) return;
-  say(t, EMOTES[k][0], 2.5);
-  t.emote = { kind: EMOTES[k][1], until: clock + 2.5 };
+  say(t, EMOTES[k][0], 1.5); // short: a bubble that stays feels heavy (Dec 7)
+  t.emote = { kind: EMOTES[k][1], until: clock + 1.8 };
   if (!fromNetwork && calm.onEmote) calm.onEmote(k);
 }
 
@@ -1319,6 +1322,17 @@ let lastChat = -10;
 function cleanChat(text) {
   return String(text).replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, CHAT_MAX);
 }
+// The chat list on the left: the last 6 lines; each fades after 12 s (they come back while you type).
+const chatLogEl = document.getElementById("chatLog");
+function logChat(i, text) {
+  if (!chatLogEl) return;
+  const line = document.createElement("p"), who = document.createElement("b");
+  who.textContent = travelers[i].name; who.style.background = travelers[i].color; // "1" or "2" in their color
+  line.append(who, " ", text);                       // plain text only, never HTML
+  chatLogEl.append(line);
+  while (chatLogEl.children.length > 6) chatLogEl.firstChild.remove();
+  setTimeout(() => line.classList.add("old"), 12000);
+}
 function chat(i, text, fromNetwork = false) {
   const t = travelers[i], clean = cleanChat(text);
   if (!t || !clean) return false;
@@ -1326,7 +1340,7 @@ function chat(i, text, fromNetwork = false) {
     if (clock - lastChat < 0.8) return false; // not too fast (no flooding)
     lastChat = clock;
   }
-  say(t, clean, 5);
+  logChat(i, clean); // chat goes to the list on the left, not above the head (Dec 7)
   if (!fromNetwork && calm.onSay) calm.onSay(clean);
   return true;
 }
@@ -1437,6 +1451,7 @@ window.addEventListener("keydown", (e) => {
   if (e.code === "KeyR") startOver();
   if (e.code === "KeyM") toggleSound();
   if (e.code === "KeyC" && calm.openChat) { e.preventDefault(); calm.openChat(); }
+  if (e.code === "KeyG" && calm.openBag) calm.openBag();
   if (e.code === "KeyH" && calm.openWardrobe) calm.openWardrobe();
   if (e.code === "KeyQ") toggleMap();
   if (e.code === "KeyF") fishKey(net.mode === "local" ? 0 : net.me);
