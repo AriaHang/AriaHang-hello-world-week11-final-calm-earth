@@ -383,3 +383,7 @@ let sayTimes = []; // when the friend's last messages came (to ignore flooding)
     fill();
   }));
 }
+
+// ---------- treasure map buttons ----------
+$("mapBtn").addEventListener("click", () => calm.toggleMap());
+$("mapClose").addEventListener("click", () => calm.toggleMap(false));

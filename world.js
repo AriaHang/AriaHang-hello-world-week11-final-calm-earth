@@ -1339,6 +1339,8 @@ window.addEventListener("keydown", (e) => {
   if (e.code === "KeyM") toggleSound();
   if (e.code === "KeyC" && calm.openChat) { e.preventDefault(); calm.openChat(); }
   if (e.code === "KeyH" && calm.openWardrobe) calm.openWardrobe();
+  if (e.code === "KeyQ") toggleMap();
+  if (e.code === "Escape") toggleMap(false);
   const e1 = ["Digit1", "Digit2", "Digit3"].indexOf(e.code), e2 = ["Digit8", "Digit9", "Digit0"].indexOf(e.code);
   if (e1 >= 0) emote(net.mode === "local" ? 0 : net.me, e1);
   if (e2 >= 0) emote(net.mode === "local" ? 1 : net.me, e2);
@@ -2727,6 +2729,7 @@ const air = (() => {
 let toldLandmark = null;
 function updateContinent(dt) {
   const name = landAt(cam.focus).name, close = cam.blend > 0.6 && !room.active;
+  if (close && MOODS[name]) visited.add(name); // for the stamps on the map
   // 1. mood color (CSS fades it)
   const mood = close && MOODS[name] ? MOODS[name] : "transparent";
   if (moodEl && moodEl.dataset.mood !== mood) { moodEl.dataset.mood = mood; moodEl.style.backgroundColor = mood; }
@@ -2770,6 +2773,109 @@ function updateContinent(dt) {
   const near = LANDMARKS.find((l) => travelers.some((t) => distOnPlanet(t.dir, l.dir) < l.r + 0.8));
   if (near && near !== toldLandmark && !near.told) { near.told = true; showPrompt(near.text, 5); }
   toldLandmark = near || null;
+}
+
+// ---------------------------------------------------------------------
+// 7k. The treasure map (Dec 6): Q or the map button unfolds an old paper
+// map of the whole earth: where you both are, the glowing stones, the six
+// landmarks (red X), houses you can visit, boat docks, and a stamp on each
+// continent you have been to.
+// ---------------------------------------------------------------------
+
+const visited = new Set(); // continents you have been to (close view)
+const latLonOf = (n) => [Math.asin(THREE.MathUtils.clamp(n.y, -1, 1)) * 180 / Math.PI, Math.atan2(-n.z, n.x) * 180 / Math.PI];
+const MAP_W = 960, MAP_H = 480;
+const CONTINENT_LABELS = [["Europe", 54, 15], ["Asia", 50, 90], ["Africa", 5, 20], ["North America", 45, -100], ["South America", -15, -60], ["Oceania", -25, 135]];
+let mapLand = null; // the land, drawn once (it never changes)
+
+function drawLand() {
+  const c = document.createElement("canvas"); c.width = MAP_W; c.height = MAP_H;
+  const g = c.getContext("2d"), img = g.createImageData(MAP_W, MAP_H), d = img.data;
+  for (let y = 0; y < MAP_H; y++) {
+    const lat = 90 - (y + 0.5) * 180 / MAP_H;
+    for (let x = 0; x < MAP_W; x++) {
+      const lon = (x + 0.5) * 360 / MAP_W - 180, k = coastDistance(lat, lon), i = (y * MAP_W + x) * 4;
+      const paper = 233 - ((x * 7 + y * 13) % 9);  // a little paper grain
+      let r = paper, gg = paper - 18, b = paper - 60;                  // sea: plain paper
+      if (k > 0) { r = 206 - Math.min(k, 8) * 3; gg = 182 - Math.min(k, 8) * 3; b = 128; } // land: darker, a little darker inland
+      if (Math.abs(k) < 0.35) { r = 120; gg = 90; b = 60; }            // the coastline, in ink
+      else if (k < 0 && k > -1.6 && Math.floor(-k * 3) % 2 === 0) { r -= 14; gg -= 14; b -= 10; } // ripple lines off the coast
+      d[i] = r; d[i + 1] = gg; d[i + 2] = b; d[i + 3] = 255;
+    }
+  }
+  g.putImageData(img, 0, 0);
+  return c;
+}
+
+function drawMap() {
+  const canvas = document.getElementById("mapCanvas");
+  if (!canvas) return;
+  if (!mapLand) mapLand = drawLand();
+  const g = canvas.getContext("2d");
+  const P = (n) => { const [lat, lon] = latLonOf(n); return [(lon + 180) / 360 * MAP_W, (90 - lat) / 180 * MAP_H]; };
+  const PL = (lat, lon) => [(lon + 180) / 360 * MAP_W, (90 - lat) / 180 * MAP_H];
+  g.drawImage(mapLand, 0, 0);
+  // edges burned a little, like old paper
+  const edge = g.createRadialGradient(MAP_W / 2, MAP_H / 2, MAP_H * 0.35, MAP_W / 2, MAP_H / 2, MAP_W * 0.62);
+  edge.addColorStop(0, "rgba(120,80,40,0)"); edge.addColorStop(1, "rgba(120,80,40,0.45)");
+  g.fillStyle = edge; g.fillRect(0, 0, MAP_W, MAP_H);
+  g.textAlign = "center"; g.textBaseline = "middle";
+  // continent names, and a stamp where you have been
+  CONTINENT_LABELS.forEach(([name, lat, lon]) => {
+    const [x, y] = PL(lat, lon);
+    g.font = "italic 18px Georgia, serif"; g.fillStyle = "rgba(80,55,30,0.85)"; g.fillText(name, x, y);
+    if (visited.has(name)) {
+      g.save(); g.translate(x + 48, y - 18); g.rotate(-0.25);
+      g.strokeStyle = "rgba(180,50,40,0.8)"; g.lineWidth = 2.5; g.beginPath(); g.arc(0, 0, 15, 0, Math.PI * 2); g.stroke();
+      g.font = "bold 9px Georgia, serif"; g.fillStyle = "rgba(180,50,40,0.85)"; g.fillText("BEEN", 0, -3); g.fillText("HERE", 0, 7);
+      g.restore();
+    }
+  });
+  // boat docks
+  g.font = "13px Georgia, serif"; g.fillStyle = "#4a3a2a";
+  docks.forEach((d) => { const [x, y] = P(d.shore); g.fillText("\u2693", x, y); });
+  // houses you can visit (a little house; a heart if you rested there)
+  doors.forEach((d) => {
+    const [x, y] = P(d.house.dir);
+    g.fillStyle = "#7a4a30"; g.fillRect(x - 4, y - 2, 8, 6);
+    g.beginPath(); g.moveTo(x - 6, y - 2); g.lineTo(x, y - 8); g.lineTo(x + 6, y - 2); g.fill();
+    if (d.rested) { g.fillStyle = "#d9534f"; g.font = "10px Georgia, serif"; g.fillText("\u2665", x + 8, y - 6); }
+  });
+  // the glowing stones
+  STONES.forEach((s) => { const [x, y] = P(s); g.fillStyle = "#3f9e8c"; g.beginPath(); g.arc(x, y, 3.5, 0, Math.PI * 2); g.fill(); });
+  // landmarks: a red X, its name, and a check mark if you have seen it
+  LANDMARKS.forEach((l) => {
+    const [x, y] = P(l.dir);
+    g.strokeStyle = "#b8322a"; g.lineWidth = 3;
+    g.beginPath(); g.moveTo(x - 6, y - 6); g.lineTo(x + 6, y + 6); g.moveTo(x + 6, y - 6); g.lineTo(x - 6, y + 6); g.stroke();
+    g.font = "11px Georgia, serif"; g.fillStyle = "#5a3a22";
+    g.fillText((l.told ? "\u2713 " : "") + l.kind.replace("redrock", "red rock"), x, y + 15);
+  });
+  // a dotted trail between the two travelers, and the travelers
+  const [ax, ay] = P(travelers[0].dir), [bx, by] = P(travelers[1].dir);
+  if (Math.abs(ax - bx) < MAP_W / 2) { g.setLineDash([3, 4]); g.strokeStyle = "rgba(90,60,30,0.7)"; g.lineWidth = 1.5; g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.stroke(); g.setLineDash([]); }
+  travelers.forEach((t, i) => {
+    const [x, y] = P(t.dir);
+    g.fillStyle = t.color; g.strokeStyle = "#fff8e6"; g.lineWidth = 2;
+    g.beginPath(); g.arc(x, y, 9, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.fillStyle = "#ffffff"; g.font = "bold 11px Georgia, serif"; g.fillText(String(i + 1), x, y + 1);
+  });
+  // a compass in the corner
+  const cx = MAP_W - 50, cy = MAP_H - 55;
+  g.strokeStyle = "rgba(80,55,30,0.8)"; g.lineWidth = 1.5;
+  g.beginPath(); g.arc(cx, cy, 26, 0, Math.PI * 2); g.stroke();
+  g.fillStyle = "rgba(80,55,30,0.85)";
+  g.beginPath(); g.moveTo(cx, cy - 30); g.lineTo(cx + 6, cy); g.lineTo(cx, cy + 30); g.lineTo(cx - 6, cy); g.fill();
+  g.font = "bold 12px Georgia, serif"; g.fillText("N", cx, cy - 40);
+}
+
+function toggleMap(show) {
+  const panel = document.getElementById("mapPanel");
+  if (!panel) return;
+  const open = show === undefined ? panel.hidden : show;
+  if (open) { drawMap(); panel.hidden = false; requestAnimationFrame(() => panel.classList.add("open")); }
+  else { panel.classList.remove("open"); setTimeout(() => { if (!panel.classList.contains("open")) panel.hidden = true; }, 450); }
+  const btn = document.getElementById("mapBtn"); if (btn) btn.setAttribute("aria-expanded", String(open));
 }
 
 // ---------------------------------------------------------------------
@@ -3313,4 +3419,4 @@ document.getElementById("loading").classList.add("done"); // the earth is ready
 // For testing in the browser console.
 window.calm = { travelers, flowers, cam, sound, toggleView, net, addFlower, startOver, toast: null,
   wonder, triggerWonder, callOut, callKey, offer, doors, room, enterRoom, leaveRoom, restTogether,
-  timeState, setTime, sunDir, season, boats, docks, getOn, getOff, nearShore, petAnimal, animalCount: animals.list.length, emote, say, chat, CHAT_MAX, act, HATS, wardrobe, wear, LANDMARKS };
+  timeState, setTime, sunDir, season, boats, docks, getOn, getOff, nearShore, petAnimal, animalCount: animals.list.length, emote, say, chat, CHAT_MAX, act, HATS, wardrobe, wear, LANDMARKS, toggleMap, visited };

@@ -184,3 +184,22 @@ kbd {
   transition: background-color 3s ease;
 }
 @media (prefers-reduced-motion: reduce) { .mood { transition: none; } }
+/* The treasure map: unfolds from a thin roll (world.js 7k) */
+.map-panel {
+  position: fixed; z-index: 7; left: 50%; top: 50%;
+  width: min(960px, calc(100% - 32px)); transform: translate(-50%, -50%) scaleY(0.04);
+  padding: 14px; border-radius: 10px; background: #d8c39a;
+  box-shadow: 0 18px 50px rgba(0,0,0,0.35), inset 0 0 0 3px #b8995f;
+  opacity: 0; transition: transform 0.45s cubic-bezier(.2,.8,.2,1), opacity 0.3s;
+  display: flex; flex-direction: column; align-items: center; gap: 10px;
+}
+.map-panel.open { transform: translate(-50%, -50%) scaleY(1); opacity: 1; }
+.map-panel[hidden] { display: none; }
+.map-panel canvas { width: 100%; height: auto; border-radius: 4px; display: block; }
+.map-panel::before, .map-panel::after { /* the rolled ends of the paper */
+  content: ""; position: absolute; left: -6px; right: -6px; height: 14px; border-radius: 7px;
+  background: linear-gradient(#a8874f, #e2cfa5 45%, #9c7c48);
+}
+.map-panel::before { top: -7px; } .map-panel::after { bottom: -7px; }
+#mapClose { color: #3f3328; background: #efe2c4; border-color: #b8995f; }
+@media (prefers-reduced-motion: reduce) { .map-panel { transition: none; } }
