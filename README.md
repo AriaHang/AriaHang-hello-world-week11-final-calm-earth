@@ -191,7 +191,11 @@ flowchart LR
 
 ### System diagram in the class format (redrawn Dec 7)
 
-I drew my system on Nov 30 in class but did not take a photo, so I redrew it on Dec 7 in the same four-column format the class used (person, browser, server, service provider). This one is drawn on the computer, not by hand. Solid boxes are built; dashed boxes are planned or off; the star is the key interaction; yellow notes are open questions.
+I drew my system on Nov 30 in class but did not take a photo, so I redrew it by hand on Dec 7 in the same four-column format the class used (person, browser, server, service provider). "PS server" means the PeerJS server.
+
+![Hand-drawn system diagram of Calm Earth, Dec 7](docs/system-diagram-hand-dec7.jpg)
+
+A clean computer version of the same diagram, with labels in English and Chinese. Solid boxes are built; dashed boxes are planned (save server) or off (Claude, no AI in the game); the star is the key interaction; yellow notes are open questions.
 
 ![Calm Earth system diagram: person, browser, server, service provider](docs/system-diagram-dec7.png)
 
