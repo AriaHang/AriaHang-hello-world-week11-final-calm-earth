@@ -114,6 +114,12 @@ function onMessage(msg) {
     const now = performance.now();
     sayTimes = sayTimes.filter((x) => now - x < 3000);
     if (typeof msg.text === "string" && sayTimes.length < 4) { sayTimes.push(now); calm.chat(calm.net.me === 0 ? 1 : 0, msg.text, true); }
+  } else if (msg.type === "fish") {
+    // the friend fishes: show their rod and float; "got" shows the fish (and adds an album page here too)
+    const who = calm.net.me === 0 ? 1 : 0, t = calm.travelers[who];
+    if (msg.s === "cast" && !t.fishing) { const spot = calm.fishSpot(t); if (spot) calm.startFishing(who, spot); }
+    else if (msg.s === "got" && t.fishing && typeof msg.k === "string") calm.catchFish(who, msg.k, true);
+    else if (msg.s === "stop") calm.stopFishing(who, true);
   } else if (msg.type === "act") {
     const k = Number(msg.k);
     if ([0, 1, 2, 3].includes(k)) calm.act(calm.net.me === 0 ? 1 : 0, k, true); // the friend's action
@@ -163,6 +169,7 @@ calm.onCall = () => send({ type: "call" });
 calm.onPet = (i) => send({ type: "pet", i });
 calm.onEmote = (k) => send({ type: "emote", k });
 calm.onAct = (k) => send({ type: "act", k });
+calm.onFish = (s, k) => send({ type: "fish", s, k });
 calm.onSay = (text) => send({ type: "say", text });
 calm.onBoard = (boat) => send({ type: "board", boat });
 calm.onUnboard = (boat, spots) => send({ type: "unboard", boat, spots });

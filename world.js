@@ -1394,6 +1394,8 @@ window.addEventListener("keydown", (e) => {
   if (e.code === "KeyC" && calm.openChat) { e.preventDefault(); calm.openChat(); }
   if (e.code === "KeyH" && calm.openWardrobe) calm.openWardrobe();
   if (e.code === "KeyQ") toggleMap();
+  if (e.code === "KeyF") fishKey(net.mode === "local" ? 0 : net.me);
+  if (e.code === "Slash" && net.mode === "local") fishKey(1);
   if (e.code === "KeyB" && calm.openAlbum) calm.openAlbum();
   if (e.code === "Escape") toggleMap(false);
   const e1 = ["Digit1", "Digit2", "Digit3"].indexOf(e.code), e2 = ["Digit8", "Digit9", "Digit0"].indexOf(e.code);
@@ -2964,6 +2966,111 @@ function toggleMap(show) {
 }
 
 // ---------------------------------------------------------------------
+// 7l. Fishing (Dec 7). By the water, press F (traveler 2: /). Wait; when the
+// float dips and "!" shows, press again quickly to catch a fish. Which fish
+// depends on where you are. If your friend fishes close by too, fish bite
+// twice as fast. Every new kind of fish gets an album page.
+// Online: "fish" message (cast / got / stop) so the friend sees your rod.
+// ---------------------------------------------------------------------
+
+const FISH = [
+  { kind: "koi", name: "Koi", where: (i) => i.name === "Asia" },
+  { kind: "salmon", name: "Salmon", where: (i) => (i.name === "North America" || i.name === "Europe") && i.lat > 45 },
+  { kind: "cod", name: "Cod", where: (i) => Math.abs(i.lat) > 40 },
+  { kind: "clownfish", name: "Clownfish", where: (i) => i.name === "Oceania" || (Math.abs(i.lat) < 25 && i.name === "Asia") },
+  { kind: "piranha", name: "Piranha", where: (i) => i.name === "South America" },
+  { kind: "catfish", name: "Catfish", where: (i) => i.name === "Africa" || i.name === "North America" },
+  { kind: "pufferfish", name: "Pufferfish", where: (i) => Math.abs(i.lat) < 30 },
+  { kind: "sardine", name: "Sardine", where: () => true },
+];
+const GOLDEN = { kind: "golden", name: "Golden fish" }; // rare, anywhere
+const FISH_WAIT = [2.5, 6];   // seconds before a bite (half if your friend fishes close by)
+const FISH_BITE = 1.3;        // seconds to press again when it bites
+const lineMat = new THREE.LineBasicMaterial({ color: "#f4efe4" });
+
+function fishSpot(t) { // a spot on the water in front of you (or null)
+  const way = waterDirection(t.dir);
+  for (const r of [0.5, 0.7, 0.9, 1.1]) {
+    const p = t.dir.clone().addScaledVector(way, r / R).normalize();
+    if (!landAt(p).land) return p;
+  }
+  return null;
+}
+function startFishing(i, spot) {
+  const t = travelers[i];
+  const rod = new THREE.Group();
+  const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.024, 1.0, 6), paint({ color: "#7a5a3e" }));
+  stick.position.y = 0.5; rod.add(stick);
+  rod.position.set(0.19, 0.37, 0.2); rod.rotation.x = 0.9; // in the right hand, pointing up and forward
+  t.inner.add(rod);
+  const float = new THREE.Mesh(new THREE.SphereGeometry(0.04, 12, 8), new THREE.MeshBasicMaterial({ color: "#ff5a3c" })); // bright, easy to see
+  scene.add(float);
+  const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), lineMat);
+  line.frustumCulled = false; scene.add(line);
+  t.face.copy(spot.clone().sub(t.dir).addScaledVector(t.dir, -spot.clone().sub(t.dir).dot(t.dir)).normalize());
+  t.fishing = { phase: "wait", until: 0, spot, rod, float, line };
+}
+function stopFishing(i, fromNetwork = false) {
+  const t = travelers[i], f = t.fishing;
+  if (!f) return;
+  t.inner.remove(f.rod); scene.remove(f.float); scene.remove(f.line);
+  [f.rod.children[0], f.float].forEach((m) => { m.geometry.dispose(); m.material.dispose(); });
+  f.line.geometry.dispose();
+  t.fishing = null;
+  if (!fromNetwork && calm.onFish) calm.onFish("stop");
+}
+function catchFish(i, kind, fromNetwork = false) {
+  const t = travelers[i], f = t.fishing;
+  const fish = kind === "golden" ? GOLDEN : FISH.find((x) => x.kind === kind);
+  if (!fish) return;
+  say(t, `\u{1F41F} ${fish.name}!`, 3);
+  addToAlbum("fish-" + fish.kind, f ? f.spot : t.dir, fish.name);
+  if (f) { f.phase = "done"; f.until = clock + 1.2; } // put the rod away soon
+  playChord();
+  if (!fromNetwork && calm.onFish) calm.onFish("got", fish.kind);
+}
+
+function fishKey(i) {
+  const t = travelers[i];
+  if (!t || room.active || t.boat != null || t.flight || isRemote(t)) return;
+  const f = t.fishing;
+  if (!f) {
+    const spot = byWater(t.dir) ? fishSpot(t) : null;
+    if (!spot) { showPrompt("Stand by the water to fish.", 2.5); return; }
+    startFishing(i, spot);
+    const other = travelers[1 - i];
+    const friendClose = other.fishing && distOnPlanet(other.dir, t.dir) < 2;
+    t.fishing.until = clock + (FISH_WAIT[0] + Math.random() * (FISH_WAIT[1] - FISH_WAIT[0])) * (friendClose ? 0.5 : 1);
+    if (calm.onFish) calm.onFish("cast");
+  } else if (f.phase === "bite") {
+    const info = landAt(f.spot), options = FISH.filter((x) => x.where(info));
+    const kind = Math.random() < 0.05 ? "golden" : options[Math.floor(Math.random() * options.length)].kind;
+    catchFish(i, kind);
+  } else if (f.phase === "wait") {
+    showPrompt("Too early. Wait for the float to dip.", 2);
+    stopFishing(i);
+  }
+}
+
+function updateFishing() {
+  travelers.forEach((t, i) => {
+    const f = t.fishing;
+    if (!f) return;
+    if (t.moving || t.trying || room.active || t.boat != null) { if (!isRemote(t)) stopFishing(i); else if (room.active) stopFishing(i, true); return; }
+    t.limbs.armR.rotation.x = -1.0; // hold the rod
+    const dip = f.phase === "bite" ? 0.03 + Math.sin(clock * 20) * 0.012 : Math.sin(clock * 2 + i) * 0.004;
+    f.float.position.copy(f.spot).multiplyScalar(R + 0.01 - dip);
+    const tip = f.rod.localToWorld(new THREE.Vector3(0, 1.0, 0));
+    const pts = f.line.geometry.attributes.position;
+    pts.setXYZ(0, tip.x, tip.y, tip.z); pts.setXYZ(1, f.float.position.x, f.float.position.y, f.float.position.z); pts.needsUpdate = true;
+    if (isRemote(t)) return; // the friend's own computer decides bites
+    if (f.phase === "wait" && clock > f.until) { f.phase = "bite"; f.until = clock + FISH_BITE; say(t, "!", FISH_BITE); tone(880, 0, 0.3, 0.05, "triangle"); }
+    else if (f.phase === "bite" && clock > f.until) { showPrompt("It got away.", 2); stopFishing(i); }
+    else if (f.phase === "done" && clock > f.until) stopFishing(i);
+  });
+}
+
+// ---------------------------------------------------------------------
 // 7g. Signs: one look for every "do it together" place (Dec 6, teacher
 // feedback: gentle prompts when you come close).
 // When someone comes near a door, a boat or the stones, a small sign floats
@@ -3509,6 +3616,7 @@ function loop(now) {
   updateHearts(dt);
   updateBubbles();
   updateActions(dt);
+  updateFishing();
   updateContinent(dt);
   clouds.rotation.y += dt * 0.01;
   updateAnimals(dt);
@@ -3523,4 +3631,4 @@ document.getElementById("loading").classList.add("done"); // the earth is ready
 // For testing in the browser console.
 window.calm = { travelers, flowers, cam, sound, toggleView, net, addFlower, startOver, toast: null,
   wonder, triggerWonder, callOut, callKey, offer, doors, room, enterRoom, leaveRoom, restTogether,
-  timeState, setTime, sunDir, season, boats, docks, getOn, getOff, nearShore, petAnimal, animalCount: animals.list.length, emote, say, chat, CHAT_MAX, act, HATS, wardrobe, wear, LANDMARKS, toggleMap, visited, album, addToAlbum };
+  timeState, setTime, sunDir, season, boats, docks, getOn, getOff, nearShore, petAnimal, animalCount: animals.list.length, emote, say, chat, CHAT_MAX, act, HATS, wardrobe, wear, LANDMARKS, toggleMap, visited, album, addToAlbum, startFishing, stopFishing, catchFish, fishSpot };
