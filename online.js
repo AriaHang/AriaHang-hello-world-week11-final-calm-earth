@@ -113,6 +113,9 @@ function onMessage(msg) {
     const now = performance.now();
     sayTimes = sayTimes.filter((x) => now - x < 3000);
     if (typeof msg.text === "string" && sayTimes.length < 4) { sayTimes.push(now); calm.chat(calm.net.me === 0 ? 1 : 0, msg.text, true); }
+  } else if (msg.type === "act") {
+    const k = Number(msg.k);
+    if ([0, 1, 2, 3].includes(k)) calm.act(calm.net.me === 0 ? 1 : 0, k, true); // the friend's action
   } else if (msg.type === "emote") {
     const k = Number(msg.k);
     if ([0, 1, 2].includes(k)) calm.emote(calm.net.me === 0 ? 1 : 0, k, true); // the friend's emote
@@ -158,6 +161,7 @@ calm.onResetRequest = () => send({ type: "reset-request" });
 calm.onCall = () => send({ type: "call" });
 calm.onPet = (i) => send({ type: "pet", i });
 calm.onEmote = (k) => send({ type: "emote", k });
+calm.onAct = (k) => send({ type: "act", k });
 calm.onSay = (text) => send({ type: "say", text });
 calm.onBoard = (boat) => send({ type: "board", boat });
 calm.onUnboard = (boat, spots) => send({ type: "unboard", boat, spots });
@@ -317,7 +321,8 @@ if (window.matchMedia("(pointer: coarse)").matches) {
   const btn = $("emoteBtn"), menu = $("emoteMenu");
   btn.addEventListener("click", () => { menu.hidden = !menu.hidden; btn.setAttribute("aria-expanded", String(!menu.hidden)); });
   menu.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => {
-    calm.emote(calm.net.mode === "local" ? 0 : calm.net.me, Number(b.dataset.emote)); // on one screen the button is for traveler 1
+    const who = calm.net.mode === "local" ? 0 : calm.net.me; // on one screen the buttons are for traveler 1
+    if (b.dataset.act != null) calm.act(who, Number(b.dataset.act)); else calm.emote(who, Number(b.dataset.emote));
     menu.hidden = true; btn.setAttribute("aria-expanded", "false");
   }));
 }

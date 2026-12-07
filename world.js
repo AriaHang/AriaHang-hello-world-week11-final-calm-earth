@@ -1090,7 +1090,7 @@ function makeTraveler(name, color, startDir, keys) {
   holder.add(body, label, spot);
   holder.userData = { label, spot };
   scene.add(holder);
-  return { name, color, body: holder, limbs: body.userData.limbs, dir: startDir.clone().normalize(), face: new THREE.Vector3(), keys, moving: false, start: startDir.clone().normalize() };
+  return { name, color, body: holder, inner: body, limbs: body.userData.limbs, dir: startDir.clone().normalize(), face: new THREE.Vector3(), keys, moving: false, start: startDir.clone().normalize() };
 }
 
 const travelers = [
@@ -1164,6 +1164,94 @@ function chat(i, text, fromNetwork = false) {
   return true;
 }
 
+// Actions (Dec 6, like party games): the whole body moves.
+// Alone: jump, spin, dance. Together: high five. One starts it and holds a
+// hand up for 3 s; if the friend also chooses high five while close, both
+// clap hands and sparkles fly. Each computer sees both travelers' actions
+// (sent online as "act"), so each one finds the high five by itself.
+const ACTIONS = [["jump", 0.7], ["spin", 0.9], ["dance", 3.2], ["highfive", 3]]; // name, seconds
+const FIVE_REACH = 1.0; // how close for a high five (world units)
+const sparkles = [];
+const sparkTexture = (() => {
+  const c = document.createElement("canvas"); c.width = c.height = 32;
+  const g = c.getContext("2d"), grd = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+  grd.addColorStop(0, "rgba(255,250,220,1)"); grd.addColorStop(0.4, "rgba(255,220,120,0.9)"); grd.addColorStop(1, "rgba(255,200,80,0)");
+  g.fillStyle = grd; g.fillRect(0, 0, 32, 32);
+  return new THREE.CanvasTexture(c);
+})();
+
+function act(i, k, fromNetwork = false) {
+  const t = travelers[i];
+  if (!t || !ACTIONS[k]) return;
+  const [kind, dur] = ACTIONS[k];
+  t.action = { kind: kind === "highfive" ? "wait" : kind, start: clock, dur };
+  if (!fromNetwork && calm.onAct) calm.onAct(k);
+}
+
+function burst(at, parent) { // a few sparkles that fly out and fade
+  for (let k = 0; k < 12; k++) {
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: sparkTexture, transparent: true, depthTest: false, blending: THREE.AdditiveBlending }));
+    s.scale.setScalar(0.06); s.renderOrder = 12; s.position.copy(at);
+    parent.add(s);
+    const v = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.2, Math.random() - 0.5).normalize().multiplyScalar(0.25 + Math.random() * 0.2);
+    sparkles.push({ s, v, born: clock, parent });
+  }
+}
+
+function updateActions(dt) {
+  // High five: both waiting and close -> clap!
+  const [a, b] = travelers;
+  if (a.action && b.action && a.action.kind === "wait" && b.action.kind === "wait") {
+    const close = room.active ? room.pos[0].distanceTo(room.pos[1]) < 0.8 : distOnPlanet(a.dir, b.dir) < FIVE_REACH;
+    if (close) {
+      [a, b].forEach((t) => { t.action = { kind: "five", start: clock, dur: 0.9 }; });
+      if (!room.active) { // turn to each other
+        const face = (from, to) => to.clone().sub(from).addScaledVector(from, -to.clone().sub(from).dot(from)).normalize();
+        if (!isRemote(a)) a.face.copy(face(a.dir, b.dir));
+        if (!isRemote(b)) b.face.copy(face(b.dir, a.dir));
+      }
+      const mid = new THREE.Vector3().addVectors(a.body.getWorldPosition(new THREE.Vector3()), b.body.getWorldPosition(new THREE.Vector3())).multiplyScalar(0.5);
+      const up = room.active ? new THREE.Vector3(0, 1, 0) : mid.clone().normalize();
+      burst(mid.addScaledVector(up, 0.7 * PEOPLE), a.body.parent);
+      say(a, "\u{1F64C}", 1.5);
+    }
+  }
+  for (const t of travelers) {
+    const inner = t.inner, L = t.limbs, A = t.action;
+    inner.position.y = 0; inner.rotation.y = 0;
+    if (!A) continue;
+    const time = clock - A.start, u = Math.min(time / A.dur, 1);
+    if (u >= 1) { t.action = null; continue; }
+    if (A.kind === "jump") {
+      inner.position.y = Math.sin(Math.PI * u) * 0.18;
+      L.armL.rotation.x = L.armR.rotation.x = -2.6 * Math.sin(Math.PI * u);     // arms up in the air
+      L.legL.rotation.x = L.legR.rotation.x = -0.5 * Math.sin(Math.PI * u);
+    } else if (A.kind === "spin") {
+      inner.rotation.y = (u * u * (3 - 2 * u)) * Math.PI * 2;
+      L.armL.rotation.x = L.armR.rotation.x = -1.2;                             // arms out
+    } else if (A.kind === "dance") {
+      inner.position.y = Math.abs(Math.sin(time * 8)) * 0.04;
+      inner.rotation.y = Math.sin(time * 4) * 0.5;
+      L.armL.rotation.x = -1.5 + Math.sin(time * 8) * 1.1;
+      L.armR.rotation.x = -1.5 - Math.sin(time * 8) * 1.1;
+      L.legL.rotation.x = Math.max(0, Math.sin(time * 8)) * -0.6;
+      L.legR.rotation.x = Math.max(0, -Math.sin(time * 8)) * -0.6;
+    } else if (A.kind === "wait") {
+      L.armR.rotation.x = -2.7;                                                 // a hand up: "high five?"
+    } else if (A.kind === "five") {
+      const clap = Math.sin(Math.PI * Math.min(u * 2, 1));
+      L.armR.rotation.x = -2.0 - clap * 0.5;
+      inner.position.y = Math.sin(Math.PI * u) * 0.06;
+    }
+  }
+  for (let k = sparkles.length - 1; k >= 0; k--) {
+    const p = sparkles[k], age = clock - p.born;
+    p.s.position.addScaledVector(p.v, dt);
+    p.s.material.opacity = Math.max(0, 1 - age);
+    if (age > 1) { p.parent.remove(p.s); p.s.material.dispose(); sparkles.splice(k, 1); }
+  }
+}
+
 // ---------------------------------------------------------------------
 // 5. Keyboard
 // ---------------------------------------------------------------------
@@ -1185,6 +1273,9 @@ window.addEventListener("keydown", (e) => {
   const e1 = ["Digit1", "Digit2", "Digit3"].indexOf(e.code), e2 = ["Digit8", "Digit9", "Digit0"].indexOf(e.code);
   if (e1 >= 0) emote(net.mode === "local" ? 0 : net.me, e1);
   if (e2 >= 0) emote(net.mode === "local" ? 1 : net.me, e2);
+  const a1 = ["Digit4", "Digit5", "Digit6", "Digit7"].indexOf(e.code), a2 = ["KeyU", "KeyI", "KeyO", "KeyP"].indexOf(e.code);
+  if (a1 >= 0) act(net.mode === "local" ? 0 : net.me, a1);
+  if (a2 >= 0) act(net.mode === "local" ? 1 : net.me, a2);
   timeKey(e);
 });
 window.addEventListener("keyup", (e) => held.delete(e.code));
@@ -2949,6 +3040,7 @@ function loop(now) {
   if (room.active) {             // inside a house: a different scene and camera
     updateSunAndSeason(dt); updateClock();
     updateRoom(dt);
+    updateActions(dt); updateBubbles();
     updateRings();
     regionEl.textContent = "";
     arrows.forEach((el) => { el.hidden = true; });
@@ -2979,6 +3071,7 @@ function loop(now) {
   updateSigns();
   updateHearts(dt);
   updateBubbles();
+  updateActions(dt);
   clouds.rotation.y += dt * 0.01;
   updateAnimals(dt);
   waterTime.value = clock;
@@ -2991,4 +3084,4 @@ document.getElementById("loading").classList.add("done"); // the earth is ready
 // For testing in the browser console.
 window.calm = { travelers, flowers, cam, sound, toggleView, net, addFlower, startOver, toast: null,
   wonder, triggerWonder, callOut, callKey, offer, doors, room, enterRoom, leaveRoom, restTogether,
-  timeState, setTime, sunDir, season, boats, docks, getOn, getOff, nearShore, petAnimal, animalCount: animals.list.length, emote, say, chat, CHAT_MAX };
+  timeState, setTime, sunDir, season, boats, docks, getOn, getOff, nearShore, petAnimal, animalCount: animals.list.length, emote, say, chat, CHAT_MAX, act };
