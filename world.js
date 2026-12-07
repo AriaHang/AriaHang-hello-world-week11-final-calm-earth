@@ -2777,7 +2777,40 @@ function petter(a) { // who says hello: online, me; on one screen, the traveler 
   if (net.mode !== "local") return net.me;
   return distOnPlanet(travelers[0].dir, a.dir) <= distOnPlanet(travelers[1].dir, a.dir) ? 0 : 1;
 }
+// Click a "?" sign: a small card says what it is and what to do (Dec 7).
+const SIGN_INFO = {
+  "Go in together": ["A house you can visit", "Stand at the door together, then press E (traveler 2: Enter). Inside, look for a hat on the coat hook."],
+  "Get on together": ["A boat", "Stand by the boat together, then press E. Row together to cross the sea."],
+  "Stand on both stones": ["Two glowing stones", "Stand on one stone each, at the same time. Something will grow."],
+};
+const signCard = document.getElementById("signCard");
+function signUnder(e) { // which visible sign is under the mouse / finger? (or null)
+  if (room.active || cam.blend < 0.5) return null;
+  const r = canvas.getBoundingClientRect();
+  pointer.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  raycaster.setFromCamera(pointer, camera);
+  raycaster.camera = camera; // sprites need the camera to be hit
+  const shown = [...signs.values()].filter((s) => s.sprite.visible).map((s) => s.sprite);
+  const hit = raycaster.intersectObjects(shown, false)[0];
+  return hit ? [...signs.values()].find((s) => s.sprite === hit.object) : null;
+}
+function openSignCard(sign, e) {
+  const info = SIGN_INFO[sign.text];
+  if (!signCard || !info) return;
+  signCard.querySelector("h3").textContent = info[0];
+  signCard.querySelector("p").textContent = info[1];
+  signCard.hidden = false;
+  const w = 280, x = Math.min(Math.max(e.clientX - w / 2, 12), innerWidth - w - 12), y = Math.max(e.clientY - 150, 12);
+  signCard.style.left = x + "px"; signCard.style.top = y + "px";
+  clearTimeout(openSignCard.t);
+  openSignCard.t = setTimeout(() => { signCard.hidden = true; }, 6000);
+}
+window.addEventListener("keydown", (e) => { if (e.key === "Escape" && signCard) signCard.hidden = true; });
+
 function clickWorld(e) {
+  const sign = signUnder(e);
+  if (sign) { openSignCard(sign, e); return; }
+  if (signCard) signCard.hidden = true; // a click somewhere else closes the card
   const a = animalUnder(e);
   if (!a) return;
   const who = petter(a);
@@ -2788,6 +2821,7 @@ function hoverWorld(e) { // a hand cursor over an animal you can reach
   const now = performance.now();
   if (now - hoverTime < 100) return; // not every mouse move (it costs a little)
   hoverTime = now;
+  if (signUnder(e)) { canvas.style.cursor = "pointer"; return; } // a sign you can click
   const a = animalUnder(e);
   canvas.style.cursor = a && distOnPlanet(travelers[petter(a)].dir, a.dir) <= PET_REACH ? "pointer" : "";
 }
@@ -3258,6 +3292,7 @@ function showSign(thing, at, show, key, text, count) {
   mat.opacity += ((show ? (count === 2 ? 1 : 0.85) : 0) - mat.opacity) * 0.2;
   sign.sprite.visible = mat.opacity > 0.02;
   if (!sign.sprite.visible) return;
+  sign.text = text; // for the card you get when you click it
   drawSign(sign, key, text, count);
   sign.sprite.position.copy(at).addScaledVector(at.clone().normalize(), Math.sin(clock * 1.8) * 0.03); // floats gently
   const pulse = count === 2 ? 1 + Math.sin(clock * 4) * 0.08 : 1; // the ready key breathes a little
