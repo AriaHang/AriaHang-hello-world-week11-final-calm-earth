@@ -51,7 +51,7 @@ resize();
 const R = 10; // planet radius in world units
 // People are small compared with houses and trees. Walking, "together",
 // flowers, stones and the close camera all scale with this one number.
-const PEOPLE = 0.38; // was 0.55: people now reach about the eaves of a house
+const PEOPLE = 0.29; // was 0.55, then 0.38; Dec 7: smaller again, so hills and the land feel bigger
 const Y_AXIS = new THREE.Vector3(0, 1, 0);
 
 // ---------------------------------------------------------------------
@@ -761,7 +761,7 @@ function buildThings() {
     villages.push(spot.n);
     const count = 2 + Math.floor(worldRandom() * 3);
     for (let h = 0; h < count; h++) {
-      const sc = 1.25 + worldRandom() * 0.25;
+      const sc = 0.95 + worldRandom() * 0.2; // Dec 7: houses about 75% of before, like the people
       let at = null;
       for (let t = 0; t < 8 && !at; t++) { // try a few spots around the village center
         const side = randomDir(worldRandom).cross(spot.n).normalize();
@@ -848,13 +848,14 @@ const animals = (() => {
   fish.count = 120; for (let i = 0; i < 120; i++) fish.setColorAt(i, C("#ffffff")); fish.count = 0;
   [duckBody, duckHead, duckBeak, fish].forEach((mm) => { mm.castShadow = false; });
 
+  const ANIMAL_SIZE = 0.75; // Dec 7: animals smaller, like the people and houses
   const add = (kind, test, count, parts, speed, lift = 0, size = 1) => {
     for (let k = 0; k < count; k++) {
       const spot = findSpot(test, 300);
       if (!spot) continue;
       const i = parts[0].count;
       parts.forEach((mm) => mm.count++);
-      list.push({ kind, dir: spot.n.clone(), home: spot.n.clone(), head: worldRandom() * 6.28, test, parts, i, pause: 0, speed, lift, size });
+      list.push({ kind, dir: spot.n.clone(), home: spot.n.clone(), head: worldRandom() * 6.28, test, parts, i, pause: 0, speed: speed * 0.8, lift, size: size * ANIMAL_SIZE });
     }
   };
   add("sheep", (info) => info.land && ["meadow", "savanna", "grassland", "mediterranean"].includes(info.biome) && info.coast > 0.8 && info.mount < 0.4, 80, [wool, sheepDark], 0.1);
@@ -935,7 +936,7 @@ const animals = (() => {
 // land on another patch of ground nearby. Each computer does this itself
 // (not sent online); both computers know where both travelers are, so it
 // mostly looks the same on both.
-const BIRD_SCARE = 1.0;   // how near (world units) before they fly
+const BIRD_SCARE = 0.8;   // how near (world units) before they fly
 const BIRD_FLIGHT = 3.2;  // seconds in the air
 const BIRD_HOP = 1.6;     // how far (world units) they fly to land again
 const groundBirds = (() => {
@@ -1031,7 +1032,7 @@ function updateGroundBirds(dt, facing, minDot) {
       const p = at.clone().multiplyScalar(surfaceRadius(at) + lift + hop + flutter);
       const peck = air ? -0.25 : Math.max(0, Math.sin(clock * 4 + b.peck)) * 0.6; // head down to eat
       const m = new THREE.Matrix4().makeBasis(side, at, fwd).setPosition(p)
-        .multiply(new THREE.Matrix4().makeRotationX(peck)).multiply(new THREE.Matrix4().makeScale(1.3, 1.3, 1.3));
+        .multiply(new THREE.Matrix4().makeRotationX(peck)).multiply(new THREE.Matrix4().makeScale(1, 1, 1));
       body.setMatrixAt(b.i, m);
       const flap = 2 + Math.sin(clock * 22 + b.peck) * 8; // wing tips go up and down (wings only in the air)
       wings.setMatrixAt(b.i, air ? m.clone().multiply(T(0, 0.03, 0)).multiply(new THREE.Matrix4().makeScale(1, flap, 1)) : new THREE.Matrix4().makeScale(0, 0, 0));
@@ -1480,7 +1481,7 @@ window.addEventListener("blur", () => held.clear()); // edge case: no "stuck" ke
 // from me on the screen", in both the far and the close view.
 // ---------------------------------------------------------------------
 
-const SPEED = 0.62; // world units per second (scaled with PEOPLE: a continent takes about 1.5x longer than before)
+const SPEED = 0.5;  // world units per second (slower with smaller people, so a hill takes a while to climb)
 const camRight = new THREE.Vector3(), camUp = new THREE.Vector3();
 
 // Who controls which traveler:
@@ -2154,7 +2155,7 @@ function addRoomDetails(g, st, biome) {
   const hatHere = HATS.find((h) => h.from === room.door.name);
   if (hatHere && !wardrobe.found.has(hatHere.id)) { // this continent's hat hangs here until you find it
     const hat = makeHat(hatHere.id, "#ffffff");
-    hat.scale.setScalar(PEOPLE * 1.3); hat.position.set(left + 0.1, 0.62 - 0.8 * PEOPLE * 1.3, 0.85);
+    hat.scale.setScalar(0.5); hat.position.set(left + 0.1, 0.62 - 0.8 * 0.5, 0.85); // room size, not world size
     g.add(hat);
     room.hatItem = { id: hatHere.id, mesh: hat };
   } else {
@@ -2686,7 +2687,7 @@ function updateSit(dt) {
 // the friend sees the heart too ("pet" message with the animal's number).
 // ---------------------------------------------------------------------
 
-const PET_REACH = 1.2; // how near your traveler must be (world units)
+const PET_REACH = 1.0; // how near your traveler must be (world units)
 const PET_MESHES = animals.meshes.filter((m) => m !== animals.meshes[7]); // every animal part except the koi fish
 const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();

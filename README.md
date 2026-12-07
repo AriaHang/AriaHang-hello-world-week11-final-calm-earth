@@ -89,6 +89,7 @@ Also working:
 - **Fishing** (F): by the water, cast, wait for the float to dip, press again. The fish depends on the place (koi, salmon, cod, clownfish, piranha, catfish, pufferfish, sardine, and a rare golden fish). If your friend fishes close by, fish bite twice as fast.
 - **How you look** (H): hair style, hair color, skin and coat color, plus the hats. No "boy / girl" choice: any mix is fine.
 - **A party-game layout** (after my own play test): a chat bar at the bottom, the chat list on the left (it fades after 12 s), and a bag button on the right with emotes, actions, wardrobe, map, album and the key help. Chat no longer sits above your head; emote bubbles are short (1.5 s) and the two players' bubbles grow away from each other, so they never cover each other.
+- **Smaller people, houses and animals** (about 75%), and a slower walk, so hills and the land feel bigger; the camera comes closer by itself.
 - **Softer shadows and less haze:** a soft violet fill light, so shadows and night are not black; the continent color mood is half as strong.
 - **Seasons are easier to see:** blossom trees in spring, deep green in summer, red and gold in autumn, snow falling in winter, and "Spring has come to Europe." when the season changes.
 - **Clearer controls:** a single click no longer switches the view (Space or double-click does), so clicks are free for animals. Time-lapse has one speed (6 hours a second was too fast).
