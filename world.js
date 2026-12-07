@@ -711,7 +711,8 @@ function buildThings() {
   const win = new THREE.InstancedMesh(new THREE.BoxGeometry(0.06, 0.055, 0.012), addNightLight(new THREE.MeshBasicMaterial({ color: "#ffffff" }), "0.70, 0.78, 0.80", "1.0, 0.86, 0.52"), 800);
   win.count = 0; scene.add(win);
   const chim = instanced(new THREE.BoxGeometry(0.05, 0.12, 0.05), "#c99a86", 400);
-  [wall, roof].forEach((mesh) => { mesh.count = 400; for (let i = 0; i < 400; i++) mesh.setColorAt(i, C("#ffffff")); mesh.count = 0; });
+  [wall, roof, door].forEach((mesh) => { mesh.count = 400; // make the color buffer full size first (three.js r128 sizes it at the first setColorAt)
+    for (let i = 0; i < 400; i++) mesh.setColorAt(i, C("#ffffff")); mesh.count = 0; });
   // Colors from my references: cream and sand walls, faded terracotta, sea teal, sage and wood roofs.
   const wallCols = [C("#f5eee0"), C("#efe4cf"), C("#f3e6d3"), C("#e9e4d8")];
   const roofCols = [C("#d9937a"), C("#e0a98c"), C("#7fb3ad"), C("#9bb592"), C("#c9a27c"), C("#e8c49a")];
@@ -861,6 +862,116 @@ const animals = (() => {
   return { list, meshes: [wool, sheepDark, deerBody, deerLight, duckBody, duckHead, duckBeak, fish], flocks };
 })();
 
+// Little birds on the ground (Dec 6, a small "point of interest" moment):
+// they peck and hop. When someone comes close they all fly up together and
+// land on another patch of ground nearby. Each computer does this itself
+// (not sent online); both computers know where both travelers are, so it
+// mostly looks the same on both.
+const BIRD_SCARE = 1.0;   // how near (world units) before they fly
+const BIRD_FLIGHT = 3.2;  // seconds in the air
+const BIRD_HOP = 1.6;     // how far (world units) they fly to land again
+const groundBirds = (() => {
+  const X = (a) => new THREE.Matrix4().makeRotationX(a);
+  const body = instanced(mergeShapes([
+    [new THREE.IcosahedronGeometry(0.022, 0), M4(0, 0.025, 0, 1, 0.85, 1.4)],                      // body
+    [new THREE.IcosahedronGeometry(0.015, 0), M4(0, 0.047, 0.026)],                                   // head
+    [new THREE.ConeGeometry(0.005, 0.014, 4), M4(0, 0.046, 0.045).multiply(X(Math.PI / 2))],          // beak
+    [new THREE.ConeGeometry(0.01, 0.03, 4), M4(0, 0.032, -0.036).multiply(X(-Math.PI / 2 - 0.4))]]),  // tail
+    "#ffffff", 80);
+  const wingGeo = new THREE.BufferGeometry().setFromPoints([ // two flat wings, only shown in the air
+    new THREE.Vector3(0, 0, 0.02), new THREE.Vector3(-0.075, 0.005, -0.01), new THREE.Vector3(0, 0, -0.02),
+    new THREE.Vector3(0, 0, 0.02), new THREE.Vector3(0, 0, -0.02), new THREE.Vector3(0.075, 0.005, -0.01)]); // tips a little up: scaling y flaps them
+  wingGeo.computeVertexNormals();
+  const wings = instanced(wingGeo, "#ffffff", 80, { side: THREE.DoubleSide });
+  [body, wings].forEach((mm) => { mm.castShadow = false; mm.count = 80; for (let i = 0; i < 80; i++) mm.setColorAt(i, C("#ffffff")); mm.count = 0; }); // full-size color buffer first
+  const colors = [["#8a6a4f", "#b08a66"], ["#5d6f8a", "#8396b0"], ["#6e6a5e", "#a39d8c"]]; // sparrow, blue tit, grey
+  const grassy = (info) => info.land && ["meadow", "grassland", "forest", "mediterranean", "savanna"].includes(info.biome) && info.mount < 0.4 && info.coast > 0.4;
+  const flocks = [];
+  const addFlock = (center) => {
+    const birds = [];
+    const [c1, c2] = colors[flocks.length % colors.length];
+    for (let k = 0; k < 6; k++) {
+      const i = body.count; body.count++; wings.count++;
+      body.setColorAt(i, C(k % 2 ? c1 : c2)); wings.setColorAt(i, C(c2));
+      // each bird sits a little apart from the flock center (x, z on the ground)
+      birds.push({ i, x: (worldRandom() - 0.5) * 0.35, z: (worldRandom() - 0.5) * 0.35, head: worldRandom() * 6.28, peck: worldRandom() * 6 });
+    }
+    flocks.push({ center: center.clone(), from: center.clone(), to: center.clone(), birds, flying: -1, rest: 0 });
+  };
+  // One flock a short walk from the start (so you meet birds soon), then some around the world.
+  const starts = [fromLatLon(48, 8), fromLatLon(48, 14)];
+  const nearStart = findSpot((info, n) => grassy(info) && starts.every((d) => distOnPlanet(n, d) > 1.6) && distOnPlanet(n, starts[0]) < 2.8, 4000);
+  if (nearStart) addFlock(nearStart.n);
+  for (let f = 0; f < 11; f++) { const spot = findSpot(grassy, 400); if (spot) addFlock(spot.n); }
+  body.instanceColor.needsUpdate = true; wings.instanceColor.needsUpdate = true;
+  return { body, wings, flocks };
+})();
+
+function updateGroundBirds(dt, facing, minDot) {
+  const { body, wings, flocks } = groundBirds;
+  for (const f of flocks) {
+    // Nobody can see them (other side, or the whole-earth view where they are too small): skip.
+    if (f.flying < 0 && (cam.blend < 0.5 || f.center.dot(facing) < minDot)) continue;
+    // 1. Someone close? Fly away from them.
+    if (f.flying < 0) {
+      f.rest -= dt;
+      const t = travelers.find((tr) => distOnPlanet(tr.dir, f.center) < BIRD_SCARE);
+      if (t && f.rest <= 0) {
+        const away = f.center.clone().sub(t.dir).addScaledVector(f.center, -f.center.clone().sub(t.dir).dot(f.center));
+        if (away.lengthSq() < 1e-8) away.copy(randomDir()).cross(f.center);
+        away.normalize();
+        let to = null;
+        for (let tries = 0; tries < 16 && !to; tries++) { // land on open ground: first try away from the person, then any side
+          const turn = tries < 6 ? (Math.random() - 0.5) * 1.6 : Math.random() * Math.PI * 2;
+          const ax = new THREE.Vector3().crossVectors(f.center, away).normalize().applyAxisAngle(f.center, turn);
+          const n = f.center.clone().applyAxisAngle(ax, BIRD_HOP * (0.7 + Math.random() * 0.6) / R).normalize();
+          const info = landAt(n);
+          if (info.land && info.biome !== "snow" && info.mount < 0.5 && distOnPlanet(n, t.dir) > BIRD_SCARE) to = n;
+        }
+        f.from.copy(f.center); f.to.copy(to || f.center); // no grass? circle and come back
+        f.flying = 0;
+      }
+    }
+    // 2. In the air: go from "from" to "to" in an arc, flapping.
+    let lift = 0;
+    if (f.flying >= 0) {
+      f.flying += dt;
+      const u = Math.min(f.flying / BIRD_FLIGHT, 1);
+      const e = u * u * (3 - 2 * u); // smooth start and end
+      const ang = f.from.angleTo(f.to);
+      if (ang > 1e-6) { const ax = new THREE.Vector3().crossVectors(f.from, f.to).normalize(); f.center.copy(f.from).applyAxisAngle(ax, ang * e); }
+      lift = Math.sin(Math.PI * u) * 0.9;
+      if (u >= 1) { f.flying = -1; f.rest = 1.5; }
+    }
+    // 3. Place each bird.
+    const n = f.center;
+    const east = new THREE.Vector3().crossVectors(Y_AXIS, n).normalize();
+    if (east.lengthSq() < 0.1) east.set(1, 0, 0);
+    const north = new THREE.Vector3().crossVectors(n, east);
+    for (const b of f.birds) {
+      const air = f.flying >= 0;
+      if (!air && Math.random() < dt * 0.3) b.head += (Math.random() - 0.5) * 2; // turn now and then
+      const spread = air ? 1.6 : 1; // a looser group in the air
+      const at = n.clone().addScaledVector(east, b.x * spread / R).addScaledVector(north, b.z * spread / R).normalize();
+      const fwd = air ? f.to.clone().sub(f.from).addScaledVector(at, -f.to.clone().sub(f.from).dot(at))
+                      : east.clone().multiplyScalar(Math.cos(b.head)).addScaledVector(north, Math.sin(b.head));
+      if (fwd.lengthSq() < 1e-10) fwd.copy(north);
+      fwd.normalize();
+      const side = new THREE.Vector3().crossVectors(at, fwd).normalize();
+      const hop = air ? 0 : Math.max(0, Math.sin(clock * 3 + b.peck * 5)) > 0.97 ? 0.015 : 0; // a little hop now and then
+      const flutter = air ? Math.sin(clock * 9 + b.peck) * 0.06 : 0;
+      const p = at.clone().multiplyScalar(surfaceRadius(at) + lift + hop + flutter);
+      const peck = air ? -0.25 : Math.max(0, Math.sin(clock * 4 + b.peck)) * 0.6; // head down to eat
+      const m = new THREE.Matrix4().makeBasis(side, at, fwd).setPosition(p)
+        .multiply(new THREE.Matrix4().makeRotationX(peck)).multiply(new THREE.Matrix4().makeScale(1.3, 1.3, 1.3));
+      body.setMatrixAt(b.i, m);
+      const flap = 2 + Math.sin(clock * 22 + b.peck) * 8; // wing tips go up and down (wings only in the air)
+      wings.setMatrixAt(b.i, air ? m.clone().multiply(T(0, 0.03, 0)).multiply(new THREE.Matrix4().makeScale(1, flap, 1)) : new THREE.Matrix4().makeScale(0, 0, 0));
+    }
+  }
+  body.instanceMatrix.needsUpdate = true; wings.instanceMatrix.needsUpdate = true;
+}
+
 const am = new THREE.Matrix4();
 function updateAnimals(dt) {
   // Performance: animals nobody can see wait still. Whole earth: the far side is hidden.
@@ -912,6 +1023,7 @@ function updateAnimals(dt) {
       bird.scale.set(1, 1 + Math.sin(clock * 12 + k) * 0.8, 1);
     });
   }
+  updateGroundBirds(dt, facing, minDot);
   lampMat.opacity = 0.55 + 0.45 * Math.sin(clock * 2.2); // lighthouses blink slowly
 }
 
