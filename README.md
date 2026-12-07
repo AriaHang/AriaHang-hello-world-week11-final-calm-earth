@@ -472,5 +472,7 @@ world.js       the 3D world and all game rules
 online.js      play with a friend online, touch joystick
 lib/           three.js, PeerJS, qrcode-generator (+ licenses)
 v1-2d/         the first 2D prototype (Steps 1–5), kept as a record
-docs/          the November 23 proposal
+docs/          the November 23 proposal, the system map, the dry-run plan and user test sheet
 ```
+
+Every folder has one job: the root holds the game itself (open `index.html`); `lib/` holds the three libraries I did not write, with their licenses; `v1-2d/` is the first 2D prototype (Steps 1–5), kept on purpose as a record of the process; `docs/` holds the proposal, diagrams, notes and test sheets. There are no old prompt files or unused ideas in the repository.
