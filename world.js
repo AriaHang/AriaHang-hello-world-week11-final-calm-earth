@@ -2253,13 +2253,10 @@ function toggleView() {
 }
 viewBtn.addEventListener("click", toggleView);
 
-// Click on the world (not a drag) also switches the view.
-let downAt = null;
-canvas.addEventListener("pointerdown", (e) => { downAt = [e.clientX, e.clientY]; startSound(); });
-canvas.addEventListener("pointerup", (e) => {
-  if (downAt && Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) < 6) toggleView();
-  downAt = null;
-});
+// Double-click (or double-tap) on the world also switches the view.
+// A single click does not: it is kept free for clicking on things later (Dec 6).
+canvas.addEventListener("pointerdown", () => startSound());
+canvas.addEventListener("dblclick", (e) => { e.preventDefault(); toggleView(); });
 
 function updateCamera(dt) {
   const [a, b] = travelers;

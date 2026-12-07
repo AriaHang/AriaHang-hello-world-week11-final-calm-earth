@@ -25,10 +25,11 @@ It is for **me and my friends** (my "community", as Bruno suggested), especially
 | Action | Traveler 1 | Traveler 2 | Online / phone |
 |---|---|---|---|
 | Walk | W A S D | Arrow keys | Either set of keys / joystick on screen |
-| Look closer / whole earth | Space or click | Space or click | Space, click or tap |
+| Look closer / whole earth | Space or double-click | Space or double-click | Space, double-click or double-tap, or the button |
 | Call your friend (and answer a call) | E | Enter | E or Enter / Call button |
 | Go in / go out of a house (at the door) | E | Enter | E or Enter / Call button |
 | Get on / off a boat (by the boat, or near a shore) | E | Enter | E or Enter / Call button |
+| (Door and boat: both stand there, then **one** of you presses the key.) | | | |
 | Row (in a boat) | W A S D | Arrow keys | Either set of keys / joystick |
 | Time-lapse (1 h/s, 6 h/s, off) | T | T | T |
 | Jump to next month | Shift + T | Shift + T | Shift + T |
@@ -41,7 +42,7 @@ It is for **me and my friends** (my "community", as Bruno suggested), especially
 The key interaction works from start to end: **two travelers walk close together → flowers grow between them → the flowers stay.**
 
 Also working:
-- A small 3D earth with **real coastlines** (Natural Earth data), and a close view that follows the travelers (click or Space).
+- A small 3D earth with **real coastlines** (Natural Earth data), and a close view that follows the travelers (Space or double-click). A single click does nothing yet: it is kept free for clicking on things later.
 - **Real-looking terrain:** the big mountain ranges as ridges (Himalaya, Andes, Rockies, Alps...), 16 big rivers that flow (Nile, Amazon, Yangtze...), the big lakes, and ice domes on Antarctica and Greenland. Drawn by hand from a world map, a little exaggerated, not exact data.
 - **12 kinds of land, roughly where they really are:** ice, mountain, tundra, desert, wetland, rainforest, savanna, mediterranean, grassland, northern forest, temperate forest and meadow. Rivers make a green valley through deserts, like the Nile.
 - **Day and night, time zones and seasons from the real clock:** the sun is where it really is now, so half the earth is in night. At night, windows, lanterns and lighthouses light up and a warm light follows the travelers. The moon shows its real phase. Snow moves with the seasons, and leafy trees turn red and gold in autumn and bare in winter (opposite in the south). A clock shows the time where you stand and the season there. Online, both friends see the same sun.
