@@ -450,18 +450,31 @@ const waterTime = { value: 0 };
 let glow = null;
 buildPlanet();
 
-// Rivers: a ribbon of water lying on the ground, wider near the sea.
+// Rivers: a soft ribbon lying on the ground, wider near the sea. Like the coast:
+// deeper blue in the middle, light shallow water, a pale rim, then a wet sand bank
+// that fades into the grass (Dec 7: the old ribbon looked like a hose).
 // The ground mesh is too coarse to carve rivers, so they are drawn on top.
 const riverMat = new THREE.MeshBasicMaterial({ color: "#7fc7d4", transparent: true, opacity: 0.95, side: THREE.DoubleSide, depthWrite: false,
   polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
-riverMat.onBeforeCompile = (sh) => { // light streaks that move downstream
+riverMat.onBeforeCompile = (sh) => { // colors across the river, and a slow, faint shimmer
   sh.uniforms.time = waterTime;
   sh.vertexShader = "attribute float along;\nvarying float vAlong;\nvarying float vSide;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n  vAlong = along; vSide = uv.y;");
   sh.fragmentShader = "uniform float time;\nvarying float vAlong;\nvarying float vSide;\n" + sh.fragmentShader.replace("#include <color_fragment>",
-    "#include <color_fragment>\n  float edge = 1.0 - abs(vSide * 2.0 - 1.0);\n  float streak = smoothstep(0.85, 1.0, sin(vAlong * 40.0 + time * 2.0) * 0.5 + 0.5) * edge;\n  diffuseColor.rgb = mix(vec3(0.42, 0.70, 0.78), vec3(0.62, 0.86, 0.88), edge * 0.5) + streak * 0.12;\n  diffuseColor.a *= smoothstep(0.0, 0.25, edge);");
+    `#include <color_fragment>
+  float d = abs(vSide * 2.0 - 1.0);                         // 0 in the middle, 1 at the outer edge of the bank
+  float w = d / 0.56;                                       // 0..1 across the water
+  vec3 water = mix(vec3(0.33, 0.64, 0.74), vec3(0.62, 0.86, 0.84), smoothstep(0.15, 1.0, w));
+  water += (sin(vAlong * 9.0 - time * 0.7 + vSide * 3.0) * 0.5 + 0.5) * 0.035 * (1.0 - w); // faint moving light
+  float rim = smoothstep(0.44, 0.54, d) * (1.0 - smoothstep(0.56, 0.66, d));
+  vec3 bank = vec3(0.86, 0.81, 0.64);
+  vec3 col = d < 0.56 ? water : bank;
+  col = mix(col, vec3(0.94, 0.97, 0.93), rim * 0.8);
+  diffuseColor.rgb = col;
+  diffuseColor.a *= d < 0.56 ? 0.95 : 0.75 * (1.0 - smoothstep(0.62, 1.0, d));`);
 };
 riverMat.customProgramCacheKey = () => "river";
 const riverLines = []; // dense points along each river, for sounds and the map
+const RIVER_ACROSS = [-1, -0.62, -0.3, 0, 0.3, 0.62, 1];
 RIVERS.forEach(([name, pts]) => {
   const dense = [];
   for (let s = 0; s < pts.length - 1; s++) {
@@ -477,13 +490,16 @@ RIVERS.forEach(([name, pts]) => {
     const dir = next.clone().sub(prev).normalize();
     const side = new THREE.Vector3().crossVectors(n, dir).normalize();
     const t = i / (dense.length - 1);
-    const width = THREE.MathUtils.lerp(0.075, 0.025, t);       // wide at the mouth, thin at the source
-    const r = Math.max(surfaceRadius(n), R) + 0.02; // a little above the ground, so it does not flicker
-    [-1, 1].forEach((sgn, j) => {
-      const p = n.clone().multiplyScalar(r).addScaledVector(side, sgn * width);
-      pos.push(p.x, p.y, p.z); uv.push(t, j); along.push(i * 0.12);
+    const width = THREE.MathUtils.lerp(0.075, 0.025, t) * 1.8;  // water + bank; wide at the mouth, thin at the source
+    // Seven points across, each one on the ground (so it does not float on slopes), with soft wavy edges.
+    RIVER_ACROSS.forEach((a, j) => {
+      const wob = 1 + (fbm(n.clone().multiplyScalar(a < 0 ? 1 : 1.7), 40) - 0.5) * 0.5 * Math.abs(a);
+      const q = n.clone().addScaledVector(side, (a * width * wob) / R).normalize();
+      const p = q.multiplyScalar(Math.max(surfaceRadius(q), R) + 0.02); // a little above the ground, so it does not flicker
+      pos.push(p.x, p.y, p.z); uv.push(t, (a + 1) / 2); along.push(i * 0.12);
     });
-    if (i > 0) { const k = i * 2; idx.push(k - 2, k - 1, k, k - 1, k + 1, k); }
+    const C7 = RIVER_ACROSS.length;
+    if (i > 0) for (let j = 0; j < C7 - 1; j++) { const a = (i - 1) * C7 + j, b = i * C7 + j; idx.push(a, a + 1, b, a + 1, b + 1, b); }
   });
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
@@ -621,7 +637,7 @@ function buildThings() {
     return g;
   };
   const KAY_TRUNK = "#b0714c";
-  const roundTrunks = ["Tree_1_A", "Tree_1_B"].map((n) => instanced(kay(n, "trunk"), KAY_TRUNK, 700));
+  const roundTrunks = ["Tree_1_A", "Tree_1_B"].map((n) => instanced(kay(n, "trunk"), "#ffffff", 700)); // colored per tree (darker in winter)
   const roundLeaves = ["Tree_1_A", "Tree_1_B"].map((n) => instanced(kay(n, "leaf"), "#ffffff", 700));
   const pineTrunks = ["Tree_4_A", "Tree_4_B"].map((n) => instanced(kay(n, "trunk"), KAY_TRUNK, 650));
   const pineLeaves = ["Tree_4_A", "Tree_4_B"].map((n) => instanced(kay(n, "leaf"), "#ffffff", 650));
@@ -635,7 +651,7 @@ function buildThings() {
   const rock = instanced(new THREE.DodecahedronGeometry(0.18, 1), "#ffffff", 700);
   const ball = bush; // older name
   // Prepare color buffers while count is full size (needed in r128).
-  [bush, cone, rock, ...roundLeaves, ...pineLeaves].forEach((mesh) => { mesh.count = mesh.instanceMatrix.count; for (let i = 0; i < mesh.count; i++) mesh.setColorAt(i, C("#ffffff")); mesh.count = 0; });
+  [bush, cone, rock, ...roundLeaves, ...roundTrunks, ...pineLeaves].forEach((mesh) => { mesh.count = mesh.instanceMatrix.count; for (let i = 0; i < mesh.count; i++) mesh.setColorAt(i, C("#ffffff")); mesh.count = 0; });
 
   const plan = [ // biome, how many, what grows there
     ["taiga", 380, "pine"], ["forest", 360, "round"], ["jungle", 440, "jungle"], ["meadow", 130, "round"],
@@ -667,8 +683,8 @@ function buildThings() {
         addInstance(pineLeaves[v], m, PINE_SIZE, pick(kind === "snowpine" ? snowPines : pineGreens));
       } else if (kind === "round") {
         const v = k % 2, col = pick(greens);
-        addInstance(roundTrunks[v], m, ROUND_SIZE);
-        deciduous.push({ mesh: roundLeaves[v], i: roundLeaves[v].count, col: col.clone(), lat: spot.info.lat });
+        deciduous.push({ mesh: roundLeaves[v], i: roundLeaves[v].count, trunk: roundTrunks[v], ti: roundTrunks[v].count, col: col.clone(), lat: spot.info.lat });
+        addInstance(roundTrunks[v], m, ROUND_SIZE, C(KAY_TRUNK));
         addInstance(roundLeaves[v], m, ROUND_SIZE, col);
       } else if (kind === "jungle") {
         addInstance(trunk, m, T(0, 0.15, 0));
@@ -3485,6 +3501,7 @@ function updateDaylight(s) {
 // bare in winter. Near the equator, they stay green.
 const AUTUMN = [C("#d98a3d"), C("#c9622f"), C("#e0b04a"), C("#b8743a")];
 const BARE = C("#b09d88");
+const SUMMER_TRUNK = C("#b0714c"), WINTER_TRUNK = C("#8a7466");
 const BLOSSOM = [C("#f6c9d6"), C("#fbe3ea"), C("#f2b3c6")]; // spring: some trees flower (Dec 7, "make seasons clearer")
 // The season at a latitude now: "winter", "spring", "summer", "autumn", or "warm" near the equator.
 function seasonAt(lat) {
@@ -3501,9 +3518,9 @@ function updateTrees() {
   deciduous.forEach((t, k) => {
     if (!t.base) { t.mesh.getMatrixAt(t.i, m); t.base = m.clone(); }
     const local = t.lat >= 0 ? month : (month + 6) % 12;          // seasons are opposite in the south
-    let col = t.col, shrink = 1;
+    let col = t.col, shrink = 1, winter = false;
     if (Math.abs(t.lat) > 25) {
-      if (local === 11 || local <= 1) { col = BARE; shrink = 0.72; }          // winter: bare
+      if (local === 11 || local <= 1) { col = BARE; shrink = 0; winter = true; } // winter: no leaves, only the trunk and branches (a beige crown looked like a mushroom)
       else if (local >= 8 && local <= 10) col = AUTUMN[k % AUTUMN.length];    // autumn
       else if (local >= 2 && local <= 4) col = k % 3 === 0 ? BLOSSOM[k % BLOSSOM.length] : t.col.clone().lerp(C("#b9dc7a"), 0.4); // spring: blossom or fresh green
       else if (local >= 5 && local <= 7) col = t.col.clone().lerp(C("#3f8a45"), 0.25); // summer: a deeper green
@@ -3513,6 +3530,8 @@ function updateTrees() {
     t.mesh.setMatrixAt(t.i, m.compose(p, q, sc.clone().multiplyScalar(shrink)));
     t.mesh.instanceColor.needsUpdate = true;
     t.mesh.instanceMatrix.needsUpdate = true;
+    t.trunk.setColorAt(t.ti, winter ? WINTER_TRUNK : SUMMER_TRUNK); // bare winter trunks are a dull grey-brown, not bright orange
+    t.trunk.instanceColor.needsUpdate = true;
   });
 }
 
