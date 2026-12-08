@@ -95,6 +95,8 @@ Also working:
 - **Gentler mountains:** they were almost walls (the steepest slope in the Alps was about 81°), so people seemed to walk straight up. Mountain ranges are now twice as wide and lower, with rounder peaks; uphill is slower the steeper it is, and the steepest parts (about 1% of the land) cannot be climbed, so you walk around them.
 - **New tree shapes (first step):** round trees and pines now use shapes from the free KayKit Forest Nature Pack (CC0), painted with the game's own colors and a warm brown-orange trunk. Seasons still work on them. More (savanna and jungle trees, rocks, bushes, my own palm, cactus, olive and cypress in the same style, and houses from the Kenney Fantasy Town Kit) come one step at a time.
 - **Softer rivers:** rivers lie on the ground (they floated on slopes like a hose) and look like the coast: deeper blue in the middle, light shallow water, a pale rim and a wet sand bank that fades into the grass, with a faint slow shimmer instead of stripes.
+- **New travelers:** they now move with the skeleton and animations of Kenney Mini Characters (walk, idle and sit), and are built from our own soft parts: a round head with dot eyes, blush and a small smile, a rounded coat, short legs with shoes and round mittens. Hair, hats, skin and coat colors work as before. Jumps, waves, high fives, rowing and flying are posed by hand on top of the animations.
+- **Finding a hat puts it on** right away (the old "Press H to try it on" opened the wardrobe, which was confusing).
 - **Winter trees:** round trees drop their leaves and show only a grey-brown trunk and branches (a beige crown looked like a mushroom).
 - **Smaller people, houses and animals** (about 75%), and a slower walk, so hills and the land feel bigger; the camera comes closer by itself.
 - **Softer shadows and less haze:** a soft violet fill light, so shadows and night are not black; the continent color mood is half as strong.
@@ -126,7 +128,7 @@ Also working:
 
 - **Coastlines are real** (Natural Earth, 1:50m, turned into a 0.5° land map in `earth-data.js`). Mountains, rivers, lakes and kinds of land are drawn by hand from a world map (lines and round areas in `world.js`), not real height or climate data. The goal is that people recognize the big places, not that it is exact.
 - Day and night use the real UTC time; the sun's position ignores small effects (like the equation of time). Seasons are simplified (snow line and tree colors by month and latitude).
-- **Round trees and pines** use KayKit shapes (see credits). **Other trees, houses, lighthouses, animals, stones, the big tree and the travelers are placeholders**: simple shapes made in code with AI help. Houses and lighthouses are generic, not from any one country.
+- **Round trees and pines** use KayKit shapes, and **the travelers move with Kenney's skeleton and animations** (see credits). **Other trees, houses, lighthouses, animals, stones, the big tree and the travelers are placeholders**: simple shapes made in code with AI help. Houses and lighthouses are generic, not from any one country.
 - **The painted look is made in code** (color steps, noise for brush and paper grain). It only gets part of the way to my references; next I want to paint my own textures for ground, leaves and water.
 - Sounds are simple tones made in code.
 - The test-only "keys held" line from the 2D version is only in `v1-2d/`.
@@ -328,6 +330,7 @@ The table above is what would be saved: flowers, the tree, visited and rested ho
 | Dec 6 | Treasure map on Q (not Tab) | A map helps people find the landmarks and houses. Tab stays for keyboard users moving between buttons. |
 | Dec 6 | Opening fly-in | The earth takes a few seconds to build; an opening makes the start feel intentional. |
 | Dec 7 | Animals of each continent + an album without a total | A reason to visit every continent that fits "cozy" (like a museum in Animal Crossing), without a checklist. A total like "12/30" would feel like a task. |
+| Dec 7 | Travelers: Kenney's skeleton and animations with my own soft parts (not Kenney's blocky models) | I tried three things: my own bigger-headed version ("like a big-head doll"), Kenney's models made rounder by code (looked melted) and Kenney's skeleton with my own parts. The last one keeps my face, colors and wardrobe, and the walking looks much more alive. |
 | Dec 7 | Use free CC0 model packs for trees (KayKit), keep my own colors, and make missing trees myself in the same style | Better-looking trees without losing the game's soft colors and seasons. Only shapes are used, so the whole earth still looks like one world. The data is a small JS file, so the game still opens by double-clicking `index.html`. Trees cost more triangles (0.80M → 1.12M), so I change one kind at a time and check. |
 | Dec 7 | Fishing, faster with a friend | A calm thing to do by the water; the friend makes it better, not required. |
 | Dec 7 | Looks without a gender choice | People can show who they are with any mix of hair and colors; a two-way choice leaves people out and adds nothing here. |
@@ -475,6 +478,7 @@ Some commit titles were left as the default "Add files via upload" by mistake. G
 - **Shapes drawn by hand:** mountain ridges, rivers, lakes and areas of each kind of land were traced roughly from a world map (my own approximation, not a dataset).
 - **Map data:** coastlines from [Natural Earth](https://www.naturalearthdata.com/) (public domain), 1:50m land, through [world-atlas](https://github.com/topojson/world-atlas) 2.0.2 (ISC license). I turned it into `earth-data.js` with a small script.
 - **Libraries (in `lib/`, MIT license):** [three.js](https://threejs.org/) r128 (3D), [PeerJS](https://peerjs.com/) 1.5.4 (online connection), [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) 1.4.4 by Kazuhiko Arase (QR codes). License files are in `lib/`.
+- **Travelers:** skeleton and the walk, idle and sit animations from [Kenney Mini Characters](https://kenney.nl/assets/mini-characters) 2.0 by Kenney ([kenney.nl](https://www.kenney.nl)), CC0 1.0, taken out by `models/kenney_rig.py` into `models/kenney-rig.js` (no Kenney meshes or textures are used). The body parts, face, hair and hats are my own. Rounded boxes use `RoundedBoxGeometry` from the three.js r128 examples (MIT, `lib/`).
 - **3D models:** round tree and pine shapes from the [KayKit Forest Nature Pack](https://kaylousberg.itch.io/kaykit-forest) 1.0 (free version) by Kay Lousberg ([kaylousberg.com](https://www.kaylousberg.com)), CC0 1.0. Converted by `models/kaykit_convert.py` into `models/kaykit.js` (split into trunk and leaves, recolored in the game).
 - **Service:** the free PeerJS cloud server (0.peerjs.com) helps two devices find each other. Google's public STUN server is used by WebRTC for the same reason.
 - **Inspiration (nothing copied):** *NAIAD* (calm exploration), *Sky: Children of the Light* (suggested by my friend), *Journey*, *Pikmin Bloom*, and several "little planet" web demos I saw on Xiaohongshu (their authors' work; used only as a style reference).
@@ -507,10 +511,10 @@ earth-data.js  the land map (from Natural Earth)
 style.css      the look of the page
 world.js       the 3D world and all game rules
 online.js      play with a friend online, touch joystick
-lib/           three.js, PeerJS, qrcode-generator (+ licenses)
-models/        3D shapes from free CC0 packs (KayKit) as small JS data, and the script that converts them
+lib/           three.js (+ its RoundedBoxGeometry), PeerJS, qrcode-generator (+ licenses)
+models/        free CC0 assets as small JS data (KayKit tree shapes, Kenney skeleton and animations) and the scripts that convert them
 v1-2d/         the first 2D prototype (Steps 1–5), kept as a record
 docs/          the November 23 proposal, the system map, the dry-run plan and user test sheet
 ```
 
-Every folder has one job: the root holds the game itself (open `index.html`); `lib/` holds the three libraries I did not write, with their licenses; `models/` holds 3D shapes from free CC0 model packs; `v1-2d/` is the first 2D prototype (Steps 1–5), kept on purpose as a record of the process; `docs/` holds the proposal, diagrams, notes and test sheets. There are no old prompt files or unused ideas in the repository.
+Every folder has one job: the root holds the game itself (open `index.html`); `lib/` holds the three libraries I did not write, with their licenses; `models/` holds free CC0 assets (tree shapes, a skeleton and animations) and the scripts that convert them; `v1-2d/` is the first 2D prototype (Steps 1–5), kept on purpose as a record of the process; `docs/` holds the proposal, diagrams, notes and test sheets. There are no old prompt files or unused ideas in the repository.

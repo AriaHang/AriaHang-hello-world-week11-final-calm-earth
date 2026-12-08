@@ -1231,8 +1231,8 @@ function setLook(i, look) {
   t.mats.skin.color.set(SKINS[L.skin]);
   t.mats.cloth.color.set(COATS[L.coat]);
   if (old.hair !== L.hair || old.hairColor !== L.hairColor || !t.hair) {
-    if (t.hair) { t.inner.remove(t.hair); t.hair.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } }); }
-    t.hair = makeHair(L.hair, HAIR_COLORS[L.hairColor]); t.inner.add(t.hair);
+    if (t.hair) { t.head.remove(t.hair); t.hair.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } }); }
+    t.hair = makeHair(L.hair, HAIR_COLORS[L.hairColor]); t.head.add(t.hair);
   }
   if (t.hatId === "beanie" && old.coat !== L.coat) { t.hatId = ""; wear(i, "beanie"); } // the beanie matches the coat
 }
@@ -1241,46 +1241,97 @@ const lookCode = (L) => [L.hair, L.hairColor, L.skin, L.coat].join(","); // sent
 function wear(i, id) {
   const t = travelers[i];
   if (!t || !HATS.some((h) => h.id === id) || t.hatId === id) return;
-  t.inner.remove(t.hat);
+  t.head.remove(t.hat);
   t.hat.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } });
   t.hat = makeHat(id, t.look ? COATS[t.look.coat] : t.color);
-  t.inner.add(t.hat);
+  t.head.add(t.hat);
   t.hatId = id; // online: sent with the position, so the friend sees it
 }
+
+// Dec 7: the travelers use the skeleton and animations of Kenney Mini Characters
+// (models/kenney-rig.js, CC0) with our own soft parts on each bone: a round head with
+// our face, a rounded coat, short legs with shoes, round mittens. Walk, idle and sit come
+// from Kenney's animations; jumps, waves, rowing and flying are posed by hand on top.
+const RIG = window.KENNEY_RIG, RIG_SCALE = 1.05; // Kenney units -> body units (Dec 7: 20% smaller than first tried, "a bit big")
+const RIG_ARM = { "arm-left": new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI / 2),
+  "arm-right": new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -Math.PI / 2) }; // our arms hang down; Kenney's point sideways
+function sampleClip(clip, time, bone, path, out) { // linear keyframes (slerp for rotations)
+  const tr = clip.byBone[bone + path]; if (!tr) return null;
+  const T = tr.times, V = tr.values, n = path === "rotation" ? 4 : 3, tt = time % clip.duration;
+  let k = 0; while (k < T.length - 2 && T[k + 1] < tt) k++;
+  const a = Math.min(1, Math.max(0, (tt - T[k]) / ((T[k + 1] - T[k]) || 1)));
+  if (n === 4) { const qa = new THREE.Quaternion().fromArray(V, k * 4), qb = new THREE.Quaternion().fromArray(V, Math.min(k + 1, T.length - 1) * 4); return out.copy(qa).slerp(qb, T.length > 1 ? a : 0); }
+  return out.fromArray(V, k * 3).lerp(new THREE.Vector3().fromArray(V, Math.min(k + 1, T.length - 1) * 3), T.length > 1 ? a : 0);
+}
+Object.values(RIG.clips).forEach((c) => { c.byBone = {}; c.tracks.forEach((tr) => { c.byBone[tr.bone + tr.path] = tr; }); });
+// Pose one traveler from two clips mixed by w (0 = a, 1 = b).
+function poseRig(t, a, b, w, time) {
+  const qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), pa = new THREE.Vector3(), pb = new THREE.Vector3();
+  for (const name in t.rig.bones) {
+    const node = t.rig.bones[name], rest = t.rig.rest[name];
+    const A = sampleClip(RIG.clips[a], time, name, "rotation", qa) || qa.copy(rest.r);
+    const B = sampleClip(RIG.clips[b], time, name, "rotation", qb) || qb.copy(rest.r);
+    node.quaternion.copy(A).slerp(B, w);
+    if (RIG_ARM[name]) node.quaternion.multiply(RIG_ARM[name]);
+  }
+  const ra = sampleClip(RIG.clips[a], time, "root", "translation", pa), rb = sampleClip(RIG.clips[b], time, "root", "translation", pb);
+  t.rig.bones.root.position.copy(ra || t.rig.rest.root.t).lerp(rb || t.rig.rest.root.t, w);
+}
+// Walk, idle or sit, eased so the change is soft.
+function animateTraveler(t, dt, sitting, rowing) {
+  t.rig.walkW += ((t.moving ? 1 : 0) - t.rig.walkW) * Math.min(1, dt * 8);
+  if (sitting) poseRig(t, "idle", "sit", Math.min(1, +sitting), 0.1); // sitting: 0..1 (eased in)
+  else poseRig(t, "idle", "walk", t.rig.walkW, clock);
+  // Moves posed by hand (jump, dance, high five, waving, flying, rowing, fishing) swing limbs
+  // forward from hanging straight down, so start those limbs from that pose, not from Kenney's.
+  const L = t.limbs, emoting = t.emote && clock < t.emote.until;
+  const hands = t.action || emoting || t.flight || t.fishing || rowing, feet = t.action || t.flight;
+  if (hands) { L.armL.quaternion.setFromAxisAngle(Z_AXIS, -0.18); L.armR.quaternion.setFromAxisAngle(Z_AXIS, 0.18); }
+  if (feet) { L.legL.quaternion.identity(); L.legR.quaternion.identity(); }
+}
+const Z_AXIS = new THREE.Vector3(0, 0, 1);
 
 function makeTraveler(name, color, startDir, keys) {
   const body = new THREE.Group();
   const cloth = paint({ color, brush: 0.1 });
-  const dark = paint({ color: "#4a4650" });
+  const dark = paint({ color: "#5c5866" });
   const skin = paint({ color: "#f3dcc7", brush: 0.04 });
-  const bag = paint({ color: "#b88a5e" });
+  const shoe = paint({ color: "#6b5246" });
   const scarfCol = paint({ color: name === "1" ? "#f2c25c" : "#f6efe2" });
-  const limb = (geo, mat, x, y, pivotY) => { // a limb that swings around its top
-    const pivot = new THREE.Group(); pivot.position.set(x, pivotY, 0);
-    const m = new THREE.Mesh(geo, mat); m.position.y = y - pivotY; m.castShadow = true; pivot.add(m); body.add(pivot); return pivot;
-  };
-  const add = (mesh, x, y, z) => { mesh.position.set(x, y, z); mesh.castShadow = true; body.add(mesh); return mesh; };
-  const legL = limb(new THREE.CylinderGeometry(0.055, 0.05, 0.2, 10), dark, -0.07, 0.1, 0.2);
-  const legR = limb(new THREE.CylinderGeometry(0.055, 0.05, 0.2, 10), dark, 0.07, 0.1, 0.2);
-  // a soft round coat (a squashed ball) instead of a cylinder
-  const coat = add(new THREE.Mesh(new THREE.SphereGeometry(0.2, 18, 14), cloth), 0, 0.36, 0);
-  coat.scale.set(0.95, 1.05, 0.85);
-  const armL = limb(new THREE.CylinderGeometry(0.045, 0.04, 0.24, 10), cloth, -0.19, 0.38, 0.5);
-  const armR = limb(new THREE.CylinderGeometry(0.045, 0.04, 0.24, 10), cloth, 0.19, 0.38, 0.5);
-  armL.rotation.z = -0.18; armR.rotation.z = 0.18;
-  add(new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.035, 8, 18), scarfCol), 0, 0.53, 0).rotation.x = Math.PI / 2; // scarf
-  add(new THREE.Mesh(new THREE.SphereGeometry(0.165, 18, 14), skin), 0, 0.7, 0);                                   // a bigger, rounder head
-  const eye = new THREE.MeshBasicMaterial({ color: "#2b2730" });
-  add(new THREE.Mesh(new THREE.SphereGeometry(0.018, 8, 6), eye), -0.055, 0.71, 0.15);
-  add(new THREE.Mesh(new THREE.SphereGeometry(0.018, 8, 6), eye), 0.055, 0.71, 0.15);
-  const blush = new THREE.MeshBasicMaterial({ color: "#f2a3a0", transparent: true, opacity: 0.6 });
-  add(new THREE.Mesh(new THREE.SphereGeometry(0.02, 8, 6), blush), -0.09, 0.66, 0.135).scale.set(1.3, 0.7, 0.4);
-  add(new THREE.Mesh(new THREE.SphereGeometry(0.02, 8, 6), blush), 0.09, 0.66, 0.135).scale.set(1.3, 0.7, 0.4);
+  // the skeleton (rest pose from Kenney)
+  const rigRoot = new THREE.Group(); rigRoot.scale.setScalar(RIG_SCALE); body.add(rigRoot);
+  const bones = {}, rest = {};
+  RIG.bones.forEach((bn) => {
+    const g = new THREE.Group(); g.name = bn.name; g.position.fromArray(bn.t); g.quaternion.fromArray(bn.r);
+    (bn.parent ? bones[bn.parent] : rigRoot).add(g); bones[bn.name] = g;
+    rest[bn.name] = { t: g.position.clone(), r: g.quaternion.clone() };
+  });
+  const RB = (w, h, d, r) => new THREE.RoundedBoxGeometry(w, h, d, 4, r);
+  const add = (parent, geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; parent.add(m); return m; };
+  ["leg-left", "leg-right"].forEach((b) => { add(bones[b], RB(0.085, 0.15, 0.09, 0.035), dark, 0, -0.07, 0); add(bones[b], RB(0.1, 0.06, 0.13, 0.03), shoe, 0, -0.15, 0.015); });
+  add(bones.torso, RB(0.25, 0.2, 0.19, 0.09), cloth, 0, 0.075, 0.005);                                                   // a soft rounded coat
+  add(bones.torso, new THREE.TorusGeometry(0.085, 0.03, 8, 18), scarfCol, 0, 0.165, 0.02).rotation.x = Math.PI / 2;     // scarf
+  add(bones.torso, RB(0.17, 0.17, 0.07, 0.05), paint({ color: "#b88a5e" }), 0, 0.09, -0.11);                             // backpack
+  ["arm-left", "arm-right"].forEach((b) => { add(bones[b], RB(0.07, 0.13, 0.07, 0.03), cloth, 0, -0.06, 0); add(bones[b], new THREE.SphereGeometry(0.042, 12, 8), scarfCol, 0, -0.135, 0); }); // round mittens
+  // The head: a very round box with our face. Hair and hats are made in the old head units
+  // (a ball of radius 0.165 at height 0.7), so they sit in groups scaled to this head.
+  const HS = 0.3, hs = (HS * 0.5) / 0.165;
+  add(bones.head, RB(HS * 1.08, HS, HS, HS * 0.49), skin, 0, HS / 2, 0.01); // almost a ball, so hair and hats (made for a round head) fit
+  const face = new THREE.Group(); face.scale.setScalar(hs); face.position.set(0, HS / 2 - 0.7 * hs, 0.01); bones.head.add(face);
+  const head = new THREE.Group(); head.scale.setScalar(hs * 1.13); head.position.set(0, HS / 2 - 0.7 * hs * 1.13 + 0.004, 0); bones.head.add(head);
+  const eye = new THREE.MeshBasicMaterial({ color: "#2b2730" }), shine = new THREE.MeshBasicMaterial({ color: "#ffffff" });
+  const blush = new THREE.MeshBasicMaterial({ color: "#f2a3a0", transparent: true, opacity: 0.65 });
+  const put = (geo, mat, x, y, z, sx, sy, sz) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); face.add(m); return m; };
+  [-1, 1].forEach((sx) => {
+    put(new THREE.SphereGeometry(0.022, 12, 8), eye, sx * 0.06, 0.7, 0.158, 1, 1.15, 0.5);
+    put(new THREE.SphereGeometry(0.007, 6, 4), shine, sx * 0.06 + 0.007, 0.71, 0.168, 1, 1, 1);  // a small light in each eye
+    put(new THREE.SphereGeometry(0.024, 8, 6), blush, sx * 0.1, 0.66, 0.15, 1.3, 0.7, 0.4);
+  });
+  put(new THREE.TorusGeometry(0.016, 0.0045, 4, 12, Math.PI), eye, 0, 0.662, 0.165, 1, 1, 1).rotation.z = Math.PI; // a small smile
   const hat = makeHat("beanie", color); // the hat can change (wardrobe, see below)
-  body.add(hat);
-  const pack = add(new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 10), bag), 0, 0.4, -0.18);
-  pack.scale.set(1, 1.1, 0.6);
-  body.userData.limbs = { legL, legR, armL, armR };
+  head.add(hat);
+  // The game swings these: armR is on the +x side (Kenney's "arm-left"), like before.
+  body.userData.limbs = { legL: bones["leg-right"], legR: bones["leg-left"], armL: bones["arm-right"], armR: bones["arm-left"] };
   body.scale.setScalar(PEOPLE);
   const label = makeLabel(name, color);
   label.position.y = 1.0 * PEOPLE + 0.22;
@@ -1296,9 +1347,9 @@ function makeTraveler(name, color, startDir, keys) {
   holder.userData = { label, spot };
   scene.add(holder);
   const hair = makeHair(0, HAIR_COLORS[name === "1" ? 1 : 3]);
-  body.add(hair);
+  head.add(hair);
   return { name, color, hat, hatId: "beanie", hair, mats: { cloth, skin }, look: { hair: 0, hairColor: name === "1" ? 1 : 3, skin: 1, coat: name === "1" ? 0 : 1 },
-    body: holder, inner: body, limbs: body.userData.limbs, dir: startDir.clone().normalize(), face: new THREE.Vector3(), keys, moving: false, start: startDir.clone().normalize() };
+    body: holder, inner: body, head, rig: { bones, rest, walkW: 0 }, limbs: body.userData.limbs, dir: startDir.clone().normalize(), face: new THREE.Vector3(), keys, moving: false, start: startDir.clone().normalize() };
 }
 
 const travelers = [
@@ -1618,7 +1669,7 @@ function placeTraveler(t) {
     t.body.position.copy(b.mesh.group.position).add(seat);
     t.body.quaternion.copy(b.mesh.group.quaternion);
     const L = t.limbs, row = Math.sin(clock * 6) * Math.min(b.speed / BOAT_FAST, 1);
-    L.legL.rotation.x = L.legR.rotation.x = -1.3;               // legs forward: sitting
+    animateTraveler(t, placeTraveler.dt || 0.016, true, true);  // sitting in the boat, arms on the oars
     L.armL.rotation.x = L.armR.rotation.x = -0.9 + row * 0.5;   // arms pull the oars
     return;
   }
@@ -1632,22 +1683,15 @@ function placeTraveler(t) {
   // a tiny bounce while walking
   const bob = (t.moving ? Math.abs(Math.sin(clock * 9)) * 0.05 * PEOPLE : 0) + (t.lift || 0);
   // Swing arms and legs while walking; rest when standing.
-  const L = t.limbs, swing = t.moving ? Math.sin(clock * 9) * 0.6 : 0;
-  L.legL.rotation.x += (swing - L.legL.rotation.x) * 0.3;
-  L.legR.rotation.x += (-swing - L.legR.rotation.x) * 0.3;
-  L.armL.rotation.x += (-swing * 0.8 - L.armL.rotation.x) * 0.3;
-  L.armR.rotation.x += (swing * 0.8 - L.armR.rotation.x) * 0.3;
+  const L = t.limbs;
+  animateTraveler(t, placeTraveler.dt || 0.016, sit.k > 0.01 ? sit.k : 0); // Kenney's walk / idle / sit (eased)
   t.body.position.addScaledVector(n, bob);
   if (t.emote && clock < t.emote.until) { // emote arm moves
     if (t.emote.kind === "wave") L.armR.rotation.x = -2.7 + Math.sin(clock * 12) * 0.35;  // arm up, waving
     else if (t.emote.kind === "follow") L.armR.rotation.x = -1.5;                          // arm points forward
     else { L.armL.rotation.x = L.armR.rotation.x = -0.9; }                                 // hands together (heart)
   }
-  if (sitting) { // legs forward, arms resting, the body lower (on the ground)
-    L.legL.rotation.x = L.legR.rotation.x = -1.4;
-    L.armL.rotation.x = L.armR.rotation.x = -0.4;
-    t.body.position.addScaledVector(n, -0.17 * PEOPLE * sit.k);
-  }
+  // (sitting: Kenney's sit pose already brings the body down to the ground)
 }
 
 // ---------------------------------------------------------------------
@@ -2413,9 +2457,7 @@ function updateRoom(dt) {
     const p = room.pos[i];
     t.body.position.set(p.x, Math.abs(Math.sin(clock * 9 + i)) * (t.moving ? 0.02 : 0), p.y);
     t.body.rotation.set(0, room.face[i], 0);
-    const L = t.limbs, swing = t.moving ? Math.sin(clock * 9) * 0.6 : 0;
-    L.legL.rotation.x += (swing - L.legL.rotation.x) * 0.3; L.legR.rotation.x += (-swing - L.legR.rotation.x) * 0.3;
-    L.armL.rotation.x += (-swing * 0.8 - L.armL.rotation.x) * 0.3; L.armR.rotation.x += (swing * 0.8 - L.armR.rotation.x) * 0.3;
+    animateTraveler(t, dt, false);
     t.body.userData.spot.visible = false; t.body.userData.label.visible = true; // no ground circle needed inside
   });
   // Third-person view at eye level: behind the travelers, looking into the room.
@@ -3224,7 +3266,7 @@ function startFishing(i, spot) {
   const rod = new THREE.Group();
   const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.024, 1.0, 6), paint({ color: "#7a5a3e" }));
   stick.position.y = 0.5; rod.add(stick);
-  rod.position.set(0.19, 0.37, 0.2); rod.rotation.x = 0.9; // in the right hand, pointing up and forward
+  rod.position.set(0.105, 0.23, 0.115); rod.rotation.x = 0.9; // in the right hand, pointing up and forward
   t.inner.add(rod);
   const float = new THREE.Mesh(new THREE.SphereGeometry(0.04, 12, 8), new THREE.MeshBasicMaterial({ color: "#ff5a3c" })); // bright, easy to see
   scene.add(float);
@@ -3855,7 +3897,7 @@ function loop(now) {
   updateBoats(dt);
   updateSit(dt);
   updateCamera(dt);
-  travelers.forEach(placeTraveler);
+  placeTraveler.dt = dt; travelers.forEach(placeTraveler);
   growFlowers();
   updateFlowers();
   updateLine();
