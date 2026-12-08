@@ -2440,7 +2440,8 @@ function updateRoom(dt) {
     wardrobe.found.add(h.id);
     room.group.remove(room.hatItem.mesh); room.hatItem = null;
     playChord();
-    showPrompt(`You found a ${h.name.toLowerCase()} together! Press H to try it on.`, 5);
+    mine.forEach((i) => wear(i, h.id)); // put it on right away (Dec 7: "Press H to try it on" opened the wardrobe, which was confusing)
+    showPrompt(`You found a ${h.name.toLowerCase()} together and put it on! Press H to change clothes.`, 5);
   }
   if (room.fire) room.fire.scale.y = 1 + Math.sin(clock * 12) * 0.12;
   if (room.fan) room.fan.rotation.y += 0.02; // the ceiling fan turns slowly
