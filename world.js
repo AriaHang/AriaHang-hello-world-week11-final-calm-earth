@@ -611,6 +611,22 @@ function buildThings() {
     [new THREE.CylinderGeometry(0.035, 0.035, 0.16, 8), M4(0.1, 0.27, 0)], [new THREE.CylinderGeometry(0.035, 0.035, 0.1, 8), M4(0.06, 0.2, 0, 1, 1, 1).multiply(new THREE.Matrix4().makeRotationZ(Math.PI / 2))],
     [new THREE.CylinderGeometry(0.03, 0.03, 0.12, 8), M4(-0.09, 0.32, 0)], [new THREE.CylinderGeometry(0.03, 0.03, 0.08, 8), M4(-0.05, 0.27, 0).multiply(new THREE.Matrix4().makeRotationZ(Math.PI / 2))]]);
   const trunk = instanced(new THREE.CylinderGeometry(0.035, 0.055, 0.34, 7), "#9a7558", 3000);
+  // Round trees and pines use KayKit shapes (models/kaykit.js, CC0), two of each, painted with our own colors.
+  // Trunks are a warm brown-orange (between KayKit's orange and our old brown).
+  const kay = (name, part) => {
+    const d = window.KAYKIT[name + "_Color1"][part], g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(d.p, 3));
+    g.setAttribute("normal", new THREE.Float32BufferAttribute(d.n, 3));
+    g.setIndex(d.i);
+    return g;
+  };
+  const KAY_TRUNK = "#b0714c";
+  const roundTrunks = ["Tree_1_A", "Tree_1_B"].map((n) => instanced(kay(n, "trunk"), KAY_TRUNK, 700));
+  const roundLeaves = ["Tree_1_A", "Tree_1_B"].map((n) => instanced(kay(n, "leaf"), "#ffffff", 700));
+  const pineTrunks = ["Tree_4_A", "Tree_4_B"].map((n) => instanced(kay(n, "trunk"), KAY_TRUNK, 650));
+  const pineLeaves = ["Tree_4_A", "Tree_4_B"].map((n) => instanced(kay(n, "leaf"), "#ffffff", 650));
+  pineLeaves.forEach((mesh) => addSeasons(mesh.material, true)); // snow on pines in winter
+  const ROUND_SIZE = new THREE.Matrix4().makeScale(0.8, 0.8, 0.8), PINE_SIZE = new THREE.Matrix4().makeScale(0.9, 0.9, 0.9);
   const bush = instanced(bushGeo, "#ffffff", 1600);
   const cone = instanced(pineGeo, "#ffffff", 1000);
   addSeasons(cone.material, true); // snow on pines in winter
@@ -619,7 +635,7 @@ function buildThings() {
   const rock = instanced(new THREE.DodecahedronGeometry(0.18, 1), "#ffffff", 700);
   const ball = bush; // older name
   // Prepare color buffers while count is full size (needed in r128).
-  [bush, cone, rock].forEach((mesh) => { mesh.count = mesh.instanceMatrix.count; for (let i = 0; i < mesh.count; i++) mesh.setColorAt(i, C("#ffffff")); mesh.count = 0; });
+  [bush, cone, rock, ...roundLeaves, ...pineLeaves].forEach((mesh) => { mesh.count = mesh.instanceMatrix.count; for (let i = 0; i < mesh.count; i++) mesh.setColorAt(i, C("#ffffff")); mesh.count = 0; });
 
   const plan = [ // biome, how many, what grows there
     ["taiga", 380, "pine"], ["forest", 360, "round"], ["jungle", 440, "jungle"], ["meadow", 130, "round"],
@@ -646,12 +662,17 @@ function buildThings() {
       placeOnSurface(m, spot.n, -0.02, s, worldRandom() * 6.28);
       const pick = (list) => list[Math.floor(worldRandom() * list.length)];
       if (kind === "pine" || kind === "snowpine") {
-        addInstance(trunk, m, T(0, 0.12, 0));
-        addInstance(cone, m, null, pick(kind === "snowpine" ? snowPines : pineGreens));
-      } else if (kind === "round" || kind === "jungle") {
+        const v = k % 2; // A or B; no extra random call, so the rest of the world stays where it was
+        addInstance(pineTrunks[v], m, PINE_SIZE);
+        addInstance(pineLeaves[v], m, PINE_SIZE, pick(kind === "snowpine" ? snowPines : pineGreens));
+      } else if (kind === "round") {
+        const v = k % 2, col = pick(greens);
+        addInstance(roundTrunks[v], m, ROUND_SIZE);
+        deciduous.push({ mesh: roundLeaves[v], i: roundLeaves[v].count, col: col.clone(), lat: spot.info.lat });
+        addInstance(roundLeaves[v], m, ROUND_SIZE, col);
+      } else if (kind === "jungle") {
         addInstance(trunk, m, T(0, 0.15, 0));
         const col = pick(kind === "jungle" ? jungleGreens : greens);
-        if (kind === "round") deciduous.push({ i: bush.count, col: col.clone(), lat: spot.info.lat });
         addInstance(bush, m, null, col);
       } else if (kind === "flat") {
         addInstance(trunk, m, T(0, 0.17, 0));
@@ -799,7 +820,7 @@ function buildThings() {
     addInstance(lamp, m, T(0, 0.6, 0));
   }
 
-  [trunk, cone, bush, flat, cactus, rock, tuft, posy, pad, wall, roof, door, win, chim, tower, band, lamp].forEach((mesh) => {
+  [trunk, ...roundTrunks, ...roundLeaves, ...pineTrunks, ...pineLeaves, cone, bush, flat, cactus, rock, tuft, posy, pad, wall, roof, door, win, chim, tower, band, lamp].forEach((mesh) => {
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
   });
@@ -3478,7 +3499,7 @@ function updateTrees() {
   season.key = "m" + month;
   const m = new THREE.Matrix4(), p = new THREE.Vector3(), q = new THREE.Quaternion(), sc = new THREE.Vector3();
   deciduous.forEach((t, k) => {
-    if (!t.base) { bushMesh.getMatrixAt(t.i, m); t.base = m.clone(); }
+    if (!t.base) { t.mesh.getMatrixAt(t.i, m); t.base = m.clone(); }
     const local = t.lat >= 0 ? month : (month + 6) % 12;          // seasons are opposite in the south
     let col = t.col, shrink = 1;
     if (Math.abs(t.lat) > 25) {
@@ -3487,12 +3508,12 @@ function updateTrees() {
       else if (local >= 2 && local <= 4) col = k % 3 === 0 ? BLOSSOM[k % BLOSSOM.length] : t.col.clone().lerp(C("#b9dc7a"), 0.4); // spring: blossom or fresh green
       else if (local >= 5 && local <= 7) col = t.col.clone().lerp(C("#3f8a45"), 0.25); // summer: a deeper green
     }
-    bushMesh.setColorAt(t.i, col);
+    t.mesh.setColorAt(t.i, col);
     t.base.decompose(p, q, sc);
-    bushMesh.setMatrixAt(t.i, m.compose(p, q, sc.clone().multiplyScalar(shrink)));
+    t.mesh.setMatrixAt(t.i, m.compose(p, q, sc.clone().multiplyScalar(shrink)));
+    t.mesh.instanceColor.needsUpdate = true;
+    t.mesh.instanceMatrix.needsUpdate = true;
   });
-  bushMesh.instanceColor.needsUpdate = true;
-  bushMesh.instanceMatrix.needsUpdate = true;
 }
 
 // The clock in the corner: real UTC time, the time where you stand

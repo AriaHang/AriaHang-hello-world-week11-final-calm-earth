@@ -93,6 +93,7 @@ Also working:
 - **How to play, inside the game:** a Settings button (top right) opens a short guide: walking, what only happens together, the small moments, what is in the bag (map Q, album B…), chat and time.
 - **Flying to a friend looks like a party game:** you crouch, curl into a ball and roll through the air with a trail of colored stars, then land with a squash, a bounce and a little puff of dust (a soft "boing"). Online, the friend sees the arc too.
 - **Gentler mountains:** they were almost walls (the steepest slope in the Alps was about 81°), so people seemed to walk straight up. Mountain ranges are now twice as wide and lower, with rounder peaks; uphill is slower the steeper it is, and the steepest parts (about 1% of the land) cannot be climbed, so you walk around them.
+- **New tree shapes (first step):** round trees and pines now use shapes from the free KayKit Forest Nature Pack (CC0), painted with the game's own colors and a warm brown-orange trunk. Seasons still work on them. More (savanna and jungle trees, rocks, bushes, my own palm, cactus, olive and cypress in the same style, and houses from the Kenney Fantasy Town Kit) come one step at a time.
 - **Smaller people, houses and animals** (about 75%), and a slower walk, so hills and the land feel bigger; the camera comes closer by itself.
 - **Softer shadows and less haze:** a soft violet fill light, so shadows and night are not black; the continent color mood is half as strong.
 - **Seasons are easier to see:** blossom trees in spring, deep green in summer, red and gold in autumn, snow falling in winter, and "Spring has come to Europe." when the season changes.
@@ -123,7 +124,7 @@ Also working:
 
 - **Coastlines are real** (Natural Earth, 1:50m, turned into a 0.5° land map in `earth-data.js`). Mountains, rivers, lakes and kinds of land are drawn by hand from a world map (lines and round areas in `world.js`), not real height or climate data. The goal is that people recognize the big places, not that it is exact.
 - Day and night use the real UTC time; the sun's position ignores small effects (like the equation of time). Seasons are simplified (snow line and tree colors by month and latitude).
-- **Trees, houses, lighthouses, animals, stones, the big tree and the travelers are placeholders**: simple shapes made in code with AI help. Houses and lighthouses are generic, not from any one country.
+- **Round trees and pines** use KayKit shapes (see credits). **Other trees, houses, lighthouses, animals, stones, the big tree and the travelers are placeholders**: simple shapes made in code with AI help. Houses and lighthouses are generic, not from any one country.
 - **The painted look is made in code** (color steps, noise for brush and paper grain). It only gets part of the way to my references; next I want to paint my own textures for ground, leaves and water.
 - Sounds are simple tones made in code.
 - The test-only "keys held" line from the 2D version is only in `v1-2d/`.
@@ -325,6 +326,7 @@ The table above is what would be saved: flowers, the tree, visited and rested ho
 | Dec 6 | Treasure map on Q (not Tab) | A map helps people find the landmarks and houses. Tab stays for keyboard users moving between buttons. |
 | Dec 6 | Opening fly-in | The earth takes a few seconds to build; an opening makes the start feel intentional. |
 | Dec 7 | Animals of each continent + an album without a total | A reason to visit every continent that fits "cozy" (like a museum in Animal Crossing), without a checklist. A total like "12/30" would feel like a task. |
+| Dec 7 | Use free CC0 model packs for trees (KayKit), keep my own colors, and make missing trees myself in the same style | Better-looking trees without losing the game's soft colors and seasons. Only shapes are used, so the whole earth still looks like one world. The data is a small JS file, so the game still opens by double-clicking `index.html`. Trees cost more triangles (0.80M → 1.12M), so I change one kind at a time and check. |
 | Dec 7 | Fishing, faster with a friend | A calm thing to do by the water; the friend makes it better, not required. |
 | Dec 7 | Looks without a gender choice | People can show who they are with any mix of hair and colors; a two-way choice leaves people out and adds nothing here. |
 | Dec 7 | Clearer seasons (seasons were already there) | The real-time seasons were hard to notice. Blossom, falling snow and leaves make them visible. |
@@ -471,6 +473,7 @@ Some commit titles were left as the default "Add files via upload" by mistake. G
 - **Shapes drawn by hand:** mountain ridges, rivers, lakes and areas of each kind of land were traced roughly from a world map (my own approximation, not a dataset).
 - **Map data:** coastlines from [Natural Earth](https://www.naturalearthdata.com/) (public domain), 1:50m land, through [world-atlas](https://github.com/topojson/world-atlas) 2.0.2 (ISC license). I turned it into `earth-data.js` with a small script.
 - **Libraries (in `lib/`, MIT license):** [three.js](https://threejs.org/) r128 (3D), [PeerJS](https://peerjs.com/) 1.5.4 (online connection), [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) 1.4.4 by Kazuhiko Arase (QR codes). License files are in `lib/`.
+- **3D models:** round tree and pine shapes from the [KayKit Forest Nature Pack](https://kaylousberg.itch.io/kaykit-forest) 1.0 (free version) by Kay Lousberg ([kaylousberg.com](https://www.kaylousberg.com)), CC0 1.0. Converted by `models/kaykit_convert.py` into `models/kaykit.js` (split into trunk and leaves, recolored in the game).
 - **Service:** the free PeerJS cloud server (0.peerjs.com) helps two devices find each other. Google's public STUN server is used by WebRTC for the same reason.
 - **Inspiration (nothing copied):** *NAIAD* (calm exploration), *Sky: Children of the Light* (suggested by my friend), *Journey*, *Pikmin Bloom*, and several "little planet" web demos I saw on Xiaohongshu (their authors' work; used only as a style reference).
 - **Sounds:** all made in code. **Fonts:** only fonts already on your device; no font files in this repository.
@@ -503,8 +506,9 @@ style.css      the look of the page
 world.js       the 3D world and all game rules
 online.js      play with a friend online, touch joystick
 lib/           three.js, PeerJS, qrcode-generator (+ licenses)
+models/        3D shapes from free CC0 packs (KayKit) as small JS data, and the script that converts them
 v1-2d/         the first 2D prototype (Steps 1–5), kept as a record
 docs/          the November 23 proposal, the system map, the dry-run plan and user test sheet
 ```
 
-Every folder has one job: the root holds the game itself (open `index.html`); `lib/` holds the three libraries I did not write, with their licenses; `v1-2d/` is the first 2D prototype (Steps 1–5), kept on purpose as a record of the process; `docs/` holds the proposal, diagrams, notes and test sheets. There are no old prompt files or unused ideas in the repository.
+Every folder has one job: the root holds the game itself (open `index.html`); `lib/` holds the three libraries I did not write, with their licenses; `models/` holds 3D shapes from free CC0 model packs; `v1-2d/` is the first 2D prototype (Steps 1–5), kept on purpose as a record of the process; `docs/` holds the proposal, diagrams, notes and test sheets. There are no old prompt files or unused ideas in the repository.
