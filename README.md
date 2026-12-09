@@ -359,6 +359,18 @@ My classmates and my teacher looked at my system diagram and gave me ideas. I ch
 | Cut trees and build a cabin (classmates) | **Not done (decision):** it is a resource and task loop | In the planned list as "maybe a light version later" | — |
 | Fruit trees (classmates) | Not done yet | In the planned list | — |
 
+### Feedback from the class play test → fixes
+
+Classmates played the game in class and told me what went wrong. These are their words (shortened), written down after the play test. I fixed one thing at a time, tested it with scripts and screenshots, and committed it. **Not yet re-tested by the same classmates.**
+
+| Feedback (classmates, after playing) | What I changed | Result (how I checked) | Commit |
+|---|---|---|---|
+| The circle under the character is too strong, and sometimes it is on top of the character, mostly on hills | The circle is drawn after the ground and trees but before the travelers; smaller and lighter (opacity 0.75 → 0.45); number labels closer to the head | On a hill in the Alps, the circle stays under the feet (before/after screenshots) | `bd1c93d` |
+| You can walk through houses and trees | Houses are solid boxes (turned like the house), trees are solid circles around the trunk; you slide along them. Trees right by doors, docks and the start are left out so they never block them | Walking into a house from behind stops at the wall; walking at a tree goes around it (test script) | (this change) |
+| Going into a house should happen at the door, and it often did not work | "At the door" is a little bigger (0.25 → 0.3), and you stand in front of it now (solid house). Pressing E beside a house you can visit says "Go to the yellow door to go in." | Hint by the wall, enter at the door (test script) | (this change) |
+| Getting on the boat often did not work | Standing at the land end of the dock also counts as "by the boat", for both players | Boarding works at all four tested docks (test script) | (this change) |
+| The character gets stuck on some shores and some ground | If you end up in the shallow water at the edge, you can always walk back inland; when a way is blocked, you slide more to the side (up to 86°) | Walking inland from the water's edge works (test script) | (this change) |
+
 ### Observation (Nov 29, night)
 
 **Setup.** I asked a friend (F) to help me test and play together with me. We played online on our own devices. I did not tell F that F could stop at any time; I will say this next time. I did not give one clear task; I said "let's play and try it".

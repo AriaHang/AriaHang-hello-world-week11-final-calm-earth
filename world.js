@@ -670,12 +670,15 @@ function buildThings() {
   const reed = instanced(reedGeo, "#86a56a", 200, { brush: 0.06 });
   // Trees whose leaves change with the seasons (used later for autumn and winter).
   const deciduous = [];
+  const treeSpots = []; // where trees stand, so they can be solid (Dec 8, class play test)
+  const TREE_R = { pine: 0.07, snowpine: 0.07, round: 0.08, jungle: 0.1, flat: 0.07, cactus: 0.05, med: 0.06 }; // trunk + a little, at size 0.48
   for (const [biome, count, kind] of plan) {
     for (let k = 0; k < count; k++) {
       const spot = findSpot((info) => info.land && info.biome === biome && info.coast > 0.6 && info.mount < 0.8, 60);
       if (!spot) continue;
       const s = (kind === "jungle" ? 0.5 : 0.36) + worldRandom() * 0.24;
       placeOnSurface(m, spot.n, -0.02, s, worldRandom() * 6.28);
+      if (TREE_R[kind]) treeSpots.push({ n: spot.n.clone(), r: TREE_R[kind] * (s / 0.48) });
       const pick = (list) => list[Math.floor(worldRandom() * list.length)];
       if (kind === "pine" || kind === "snowpine") {
         const v = k % 2; // A or B; no extra random call, so the rest of the world stays where it was
@@ -857,9 +860,9 @@ function buildThings() {
     clouds.add(c);
   }
   scene.add(clouds);
-  return { clouds, cloudMat, lampMat, villages, houses, bush, deciduous, door };
+  return { treeSpots, clouds, cloudMat, lampMat, villages, houses, bush, deciduous, door };
 }
-const { clouds, cloudMat, lampMat, villages, houses, bush: bushMesh, deciduous, door: doorMesh } = buildThings();
+const { treeSpots, clouds, cloudMat, lampMat, villages, houses, bush: bushMesh, deciduous, door: doorMesh } = buildThings();
 
 // Small animals that wander (sheep in meadows, deer in forests) and birds
 // that circle in the sky. They are only for the feel of the world, so each
@@ -1623,16 +1626,19 @@ function walk(t, dt) {
   const step = (SPEED * Math.min(len, 1) * dt) / R;
   // Dec 7: mountains. Uphill is slower the steeper it is; where it is too steep
   // (about 55 degrees), try a little to the left or right, so you walk around it.
-  const here = surfaceRadius(n);
+  const here = surfaceRadius(n), landHere = landAt(n).value, inside = obstacleDepth(n);
   const tryDir = (turn) => {
     const m = move.clone().applyAxisAngle(n, turn).normalize();
     const nx = n.clone().applyAxisAngle(new THREE.Vector3().crossVectors(n, m).normalize(), step).normalize();
-    if (landAt(nx).value < 0.06) return null; // the sea (and the beach edge) stops you
+    const land = landAt(nx).value;
+    if (land < 0.06 && land <= landHere) return null; // the sea (and the beach edge) stops you; but you can always walk back inland (Dec 8: stuck at shores)
+    const d = obstacleDepth(nx);
+    if (d > 0 && d >= inside - 1e-6) return null;      // houses and trees are solid; if you are already inside one, you can walk out
     const slope = (surfaceRadius(nx) - here) / (step * R);
     return slope > TOO_STEEP ? null : { nx, m, slope };
   };
   let go = null;
-  for (const turn of [0, 0.6, -0.6, 1.1, -1.1]) { go = tryDir(turn); if (go) break; }
+  for (const turn of [0, 0.6, -0.6, 1.1, -1.1, 1.5, -1.5]) { go = tryDir(turn); if (go) break; } // slide along walls and coasts
   if (!go) { if (!toldSteep && landAt(n).land) { toldSteep = true; showPrompt("Too steep here. Walk around the mountain.", 3); } return; }
   const slow = go.slope > 0.4 ? Math.max(0.35, 1 - (go.slope - 0.4) * 0.6) : 1; // climbing is slow
   t.dir.copy(n.clone().applyAxisAngle(new THREE.Vector3().crossVectors(n, go.m).normalize(), step * slow).normalize());
@@ -2110,7 +2116,7 @@ function hidePrompt() { promptEl.classList.remove("show"); }
 // (a picture inside, a flower pot by the door outside).
 // ---------------------------------------------------------------------
 
-const DOOR_REACH = 0.25;          // how close to the door counts as "at the door" (small, so E near a house still calls)
+const DOOR_REACH = 0.3;           // how close to the door counts as "at the door" (Dec 8: 0.25 -> 0.3; houses are solid now, so you stand in front)
 const ENTER_COUNT = { "Europe": 3, "Asia": 3, "Africa": 3, "North America": 3, "South America": 2, "Oceania": 2 };
 
 const doors = (() => {
@@ -2380,7 +2386,12 @@ function doorKey(i) {
   }
   const t = travelers[i];
   const door = nearestDoor(t);
-  if (!door) return false;
+  if (!door) {
+    // by a house you can visit, but not at its door: say where the door is (Dec 8: "it often does not work")
+    const h = doors.find((d) => distOnPlanet(t.dir, d.house.dir) < 0.5);
+    if (h) { showPrompt("Go to the yellow door to go in.", 3); return true; }
+    return false;
+  }
   const other = travelers[1 - i];
   if (distOnPlanet(other.dir, door.dir) > DOOR_REACH * 1.3 || t.flight || other.flight) {
     showPrompt("The door opens when you are both here.", 3);
@@ -2622,11 +2633,61 @@ DOCK_PLACES.forEach(([name], i) => {
   dock.boat = addBoat(moor, side, docks.length - 1);
 });
 
+// ---------------------------------------------------------------------
+// Solid houses and trees (Dec 8, class play test: "you can walk through houses
+// and trees"). Houses are boxes turned like the house; trees are circles
+// around the trunk. They are kept in a grid, so a step only checks what is near.
+// Trees right by a door, a dock or the start are left out, so they never block those.
+// ---------------------------------------------------------------------
+const TRAVELER_R = 0.05;                  // how wide a traveler is (world units)
+const OB_CELL = 0.03;                     // grid cell on the unit sphere (about 0.3 world units)
+const obstacleGrid = new Map();
+const obCell = (n) => [Math.floor(n.x / OB_CELL), Math.floor(n.y / OB_CELL), Math.floor(n.z / OB_CELL)];
+function addObstacle(o) {
+  const [x, y, z] = obCell(o.n), key = x + "," + y + "," + z;
+  if (!obstacleGrid.has(key)) obstacleGrid.set(key, []);
+  obstacleGrid.get(key).push(o);
+}
+// How far a traveler standing at n would be inside a house or tree (0 = free).
+const _v = new THREE.Vector3();
+function obstacleDepth(n) {
+  const [x, y, z] = obCell(n);
+  let depth = 0;
+  for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (let dz = -1; dz <= 1; dz++) {
+    const list = obstacleGrid.get((x + dx) + "," + (y + dy) + "," + (z + dz));
+    if (!list) continue;
+    for (const o of list) {
+      if (o.r) { depth = Math.max(depth, o.r + TRAVELER_R - distOnPlanet(n, o.n)); continue; }
+      _v.copy(n).sub(o.n).multiplyScalar(R).applyQuaternion(o.qInv); // in the house's own frame (x across, z to the door)
+      const px = o.hx + TRAVELER_R - Math.abs(_v.x), pz = o.hz + TRAVELER_R - Math.abs(_v.z);
+      if (px > 0 && pz > 0) depth = Math.max(depth, Math.min(px, pz));
+    }
+  }
+  return depth;
+}
+(() => {
+  const m = new THREE.Matrix4(), p = new THREE.Vector3(), q = new THREE.Quaternion(), sc = new THREE.Vector3();
+  houses.forEach((h) => { // the walls are 0.32 x 0.28 (times the house size); the roof hangs over a little
+    placeOnSurface(m, h.dir, -0.02, h.scale, h.yaw); m.decompose(p, q, sc);
+    addObstacle({ n: h.dir.clone(), qInv: q.clone().invert(), hx: 0.17 * h.scale, hz: 0.15 * h.scale });
+  });
+  const keepFree = [...doors.map((d) => d.dir), ...docks.map((d) => d.shore), ...travelers.map((t) => t.start)];
+  treeSpots.forEach((t) => { if (keepFree.every((k) => distOnPlanet(k, t.n) > 0.35)) addObstacle(t); });
+})();
+
 function boatOf(t) { return t.boat == null ? null : boats[t.boat]; }
 function nearestBoat(t) {
   let best = -1, bd = Infinity;
   boats.forEach((b, i) => { const d = distOnPlanet(t.dir, b.dir); if (d < bd) { bd = d; best = i; } });
-  return bd < BOARD_REACH ? best : -1;
+  if (bd < BOARD_REACH) return best;
+  // Dec 8 (class play test: boarding often did not work): standing at the land end of a dock also counts
+  const dk = docks.find((d) => d.boat && distOnPlanet(t.dir, d.shore) < DOCK_REACH);
+  return dk ? boats.indexOf(dk.boat) : -1;
+}
+const DOCK_REACH = 0.4;
+function byBoat(t, bi) { // is this traveler by this boat (or at the land end of its dock)?
+  if (distOnPlanet(t.dir, boats[bi].dir) <= BOARD_REACH) return true;
+  return docks.some((d) => d.boat === boats[bi] && distOnPlanet(t.dir, d.shore) < DOCK_REACH);
 }
 function nearShore(b) { // is there land close ahead or around? returns a landing spot or null
   for (let r = 0.15; r <= 0.6; r += 0.15) {
@@ -2655,7 +2716,7 @@ function boatKey(i) {
   }
   const bi = nearestBoat(t);
   if (bi < 0) return false;
-  if (distOnPlanet(other.dir, boats[bi].dir) > BOARD_REACH || other.flight || t.flight) {
+  if (!byBoat(other, bi) || other.flight || t.flight) {
     showPrompt("The boat needs both of you.", 3);
     return true;
   }
@@ -3422,7 +3483,7 @@ function updateSigns() {
   for (const b of boats) if (!nb || nearest(b.dir) < nearest(nb.dir)) nb = b;
   for (const b of boats) {
     const at = b.dir.clone().multiplyScalar(R + 0.45);
-    showSign(b, at, close && !sailing && b === nb && nearest(b.dir) < SIGN_SHOW.boat, key, "Get on together", howMany(b.dir, BOARD_REACH));
+    showSign(b, at, close && !sailing && b === nb && nearest(b.dir) < SIGN_SHOW.boat, key, "Get on together", travelers.filter((t) => byBoat(t, boats.indexOf(b))).length);
   }
   for (const [thing, sign] of signs) { // boats can be removed (start over): remove their signs too
     if (thing.mesh && !boats.includes(thing)) { scene.remove(sign.sprite); signs.delete(thing); }
