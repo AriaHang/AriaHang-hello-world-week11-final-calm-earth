@@ -636,13 +636,21 @@ function buildThings() {
     g.setIndex(d.i);
     return g;
   };
-  const KAY_TRUNK = "#b0714c";
+  const KAY_TRUNK = "#b0714c", SAV_GREEN = C("#9fb064"); // savanna leaves: the old dry olive green
   const roundTrunks = ["Tree_1_A", "Tree_1_B"].map((n) => instanced(kay(n, "trunk"), "#ffffff", 700)); // colored per tree (darker in winter)
   const roundLeaves = ["Tree_1_A", "Tree_1_B"].map((n) => instanced(kay(n, "leaf"), "#ffffff", 700));
   const pineTrunks = ["Tree_4_A", "Tree_4_B"].map((n) => instanced(kay(n, "trunk"), KAY_TRUNK, 650));
   const pineLeaves = ["Tree_4_A", "Tree_4_B"].map((n) => instanced(kay(n, "leaf"), "#ffffff", 650));
   pineLeaves.forEach((mesh) => addSeasons(mesh.material, true)); // snow on pines in winter
   const ROUND_SIZE = new THREE.Matrix4().makeScale(0.8, 0.8, 0.8), PINE_SIZE = new THREE.Matrix4().makeScale(0.9, 0.9, 0.9);
+  // Dec 8: jungle (KayKit Tree_2, big blocky crowns), savanna (Tree_3, a wide umbrella), tundra shrubs (Bush_1, Bush_2), rocks (Rock_1, Rock_3).
+  const jungleTrunks = ["Tree_2_A", "Tree_2_B"].map((n) => instanced(kay(n, "trunk"), KAY_TRUNK, 480));
+  const jungleLeaves = ["Tree_2_A", "Tree_2_B"].map((n) => instanced(kay(n, "leaf"), "#ffffff", 480));
+  const savTrunk = instanced(kay("Tree_3_A", "trunk"), KAY_TRUNK, 220), savLeaf = instanced(kay("Tree_3_A", "leaf"), "#ffffff", 220);
+  const byWidth = (g, w) => { g.computeBoundingBox(); const b = g.boundingBox, k = w / Math.max(b.max.x - b.min.x, b.max.z - b.min.z); g.scale(k, k, k); return g; };
+  const shrubs2 = ["Bush_1_A", "Bush_2_A"].map((n) => instanced(byWidth(kay(n, "leaf"), 0.28).scale(1, 0.6, 1), "#ffffff", 240)); // low and wide, like the old tundra bushes
+  const rocks = ["Rock_1_A", "Rock_3_A"].map((n) => instanced(byWidth(kay(n, "trunk"), 0.24), "#ffffff", 400)); // a little smaller than the old stones (they looked big)
+  const JUNGLE_SIZE = new THREE.Matrix4().makeScale(0.78, 0.78, 0.78), SAV_SIZE = new THREE.Matrix4().makeScale(0.75, 0.75, 0.75);
   const bush = instanced(bushGeo, "#ffffff", 1600);
   const cone = instanced(pineGeo, "#ffffff", 1000);
   addSeasons(cone.material, true); // snow on pines in winter
@@ -651,7 +659,7 @@ function buildThings() {
   const rock = instanced(new THREE.DodecahedronGeometry(0.18, 1), "#ffffff", 700);
   const ball = bush; // older name
   // Prepare color buffers while count is full size (needed in r128).
-  [bush, cone, rock, ...roundLeaves, ...roundTrunks, ...pineLeaves].forEach((mesh) => { mesh.count = mesh.instanceMatrix.count; for (let i = 0; i < mesh.count; i++) mesh.setColorAt(i, C("#ffffff")); mesh.count = 0; });
+  [bush, cone, rock, ...roundLeaves, ...roundTrunks, ...pineLeaves, ...jungleLeaves, savLeaf, ...shrubs2, ...rocks].forEach((mesh) => { mesh.count = mesh.instanceMatrix.count; for (let i = 0; i < mesh.count; i++) mesh.setColorAt(i, C("#ffffff")); mesh.count = 0; });
 
   const plan = [ // biome, how many, what grows there
     ["taiga", 380, "pine"], ["forest", 360, "round"], ["jungle", 440, "jungle"], ["meadow", 130, "round"],
@@ -690,16 +698,16 @@ function buildThings() {
         addInstance(roundTrunks[v], m, ROUND_SIZE, C(KAY_TRUNK));
         addInstance(roundLeaves[v], m, ROUND_SIZE, col);
       } else if (kind === "jungle") {
-        addInstance(trunk, m, T(0, 0.15, 0));
-        const col = pick(kind === "jungle" ? jungleGreens : greens);
-        addInstance(bush, m, null, col);
-      } else if (kind === "flat") {
-        addInstance(trunk, m, T(0, 0.17, 0));
-        addInstance(flat, m, null);
+        const v = k % 2, col = pick(jungleGreens);
+        addInstance(jungleTrunks[v], m, JUNGLE_SIZE);
+        addInstance(jungleLeaves[v], m, JUNGLE_SIZE, col);
+      } else if (kind === "flat") { // savanna: a wide umbrella tree
+        addInstance(savTrunk, m, SAV_SIZE);
+        addInstance(savLeaf, m, SAV_SIZE, SAV_GREEN);
       } else if (kind === "cactus") {
         addInstance(cactus, m, null);
       } else if (kind === "shrub") {
-        addInstance(bush, m, T(0, -0.18, 0).multiply(new THREE.Matrix4().makeScale(0.55, 0.4, 0.55)), pick(shrubs));
+        addInstance(shrubs2[k % 2], m, null, pick(shrubs));
       } else if (kind === "med") {
         if (worldRandom() < 0.5) {
           addInstance(trunk, m, T(0, 0.1, 0));
@@ -757,7 +765,7 @@ function buildThings() {
     if (!spot) continue;
     const s = 0.25 + worldRandom() * 0.5;
     placeOnSurface(m, spot.n, -0.04, new THREE.Vector3(s, s * 0.6, s), worldRandom() * 6.28);
-    addInstance(rock, m, null, rockCols[Math.floor(worldRandom() * rockCols.length)]);
+    addInstance(rocks[k % 2], m, null, rockCols[Math.floor(worldRandom() * rockCols.length)]);
   }
 
   // Villages: small groups of houses in green places.
@@ -839,7 +847,7 @@ function buildThings() {
     addInstance(lamp, m, T(0, 0.6, 0));
   }
 
-  [trunk, ...roundTrunks, ...roundLeaves, ...pineTrunks, ...pineLeaves, cone, bush, flat, cactus, rock, tuft, posy, pad, wall, roof, door, win, chim, tower, band, lamp].forEach((mesh) => {
+  [trunk, ...roundTrunks, ...roundLeaves, ...pineTrunks, ...pineLeaves, ...jungleTrunks, ...jungleLeaves, savTrunk, savLeaf, ...shrubs2, ...rocks, cone, bush, flat, cactus, rock, tuft, posy, pad, wall, roof, door, win, chim, tower, band, lamp].forEach((mesh) => {
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
   });
