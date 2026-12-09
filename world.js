@@ -1232,7 +1232,7 @@ function setLook(i, look) {
   t.mats.cloth.color.set(COATS[L.coat]);
   if (old.hair !== L.hair || old.hairColor !== L.hairColor || !t.hair) {
     if (t.hair) { t.head.remove(t.hair); t.hair.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } }); }
-    t.hair = makeHair(L.hair, HAIR_COLORS[L.hairColor]); t.head.add(t.hair);
+    t.hair = makeHair(L.hair, HAIR_COLORS[L.hairColor]); t.head.add(t.hair); drawAfterCircle(t.hair);
   }
   if (t.hatId === "beanie" && old.coat !== L.coat) { t.hatId = ""; wear(i, "beanie"); } // the beanie matches the coat
 }
@@ -1244,7 +1244,7 @@ function wear(i, id) {
   t.head.remove(t.hat);
   t.hat.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } });
   t.hat = makeHat(id, t.look ? COATS[t.look.coat] : t.color);
-  t.head.add(t.hat);
+  t.head.add(t.hat); drawAfterCircle(t.hat);
   t.hatId = id; // online: sent with the position, so the friend sees it
 }
 
@@ -1252,6 +1252,8 @@ function wear(i, id) {
 // (models/kenney-rig.js, CC0) with our own soft parts on each bone: a round head with
 // our face, a rounded coat, short legs with shoes, round mittens. Walk, idle and sit come
 // from Kenney's animations; jumps, waves, rowing and flying are posed by hand on top.
+const drawAfterCircle = (obj) => obj.traverse((m) => { if (m.isMesh) m.renderOrder = Math.max(m.renderOrder, 2); });
+const LABEL_Y = 0.78 * PEOPLE + 0.18; // the number label just above the head (Dec 8: closer, the travelers are smaller)
 const RIG = window.KENNEY_RIG, RIG_SCALE = 1.05; // Kenney units -> body units (Dec 7: 20% smaller than first tried, "a bit big")
 const RIG_ARM = { "arm-left": new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI / 2),
   "arm-right": new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -Math.PI / 2) }; // our arms hang down; Kenney's point sideways
@@ -1333,21 +1335,27 @@ function makeTraveler(name, color, startDir, keys) {
   // The game swings these: armR is on the +x side (Kenney's "arm-left"), like before.
   body.userData.limbs = { legL: bones["leg-right"], legR: bones["leg-left"], armL: bones["arm-right"], armR: bones["arm-left"] };
   body.scale.setScalar(PEOPLE);
+  drawAfterCircle(body); // drawn after the ground circle, so the circle stays under them
   const label = makeLabel(name, color);
-  label.position.y = 1.0 * PEOPLE + 0.22;
+  label.position.y = LABEL_Y;
   const holder = new THREE.Group(); // the label is outside the scaled body, so it keeps its size
-  // A soft circle on the ground in the traveler's color, drawn on top of
-  // everything, so you can find yourself even under trees.
-  const spot = new THREE.Mesh(new THREE.RingGeometry(0.29 * PEOPLE, 0.42 * PEOPLE, 28),
-    new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.75, depthTest: false, side: THREE.DoubleSide }));
+  // A soft circle on the ground in the traveler's color. It is drawn over the ground and trees
+  // (so you can find yourself under trees) but before the travelers, so it is never on top of them
+  // (Dec 8 class feedback: "the circle covers the character, mostly on hills").
+  // It is not "transparent" for three.js, so it is drawn in the first pass, in renderOrder; its
+  // own blending still makes it see-through.
+  const spot = new THREE.Mesh(new THREE.RingGeometry(0.22 * PEOPLE, 0.31 * PEOPLE, 28),
+    new THREE.MeshBasicMaterial({ color, opacity: 0.45, depthTest: false, depthWrite: false, side: THREE.DoubleSide,
+      blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor }));
+  spot.material.transparent = false; // keep it in the first pass (see above); CustomBlending still blends
   spot.rotation.x = -Math.PI / 2;
   spot.position.y = 0.02;
-  spot.renderOrder = 9;
+  spot.renderOrder = 1;
   holder.add(body, label, spot);
   holder.userData = { label, spot };
   scene.add(holder);
   const hair = makeHair(0, HAIR_COLORS[name === "1" ? 1 : 3]);
-  head.add(hair);
+  head.add(hair); drawAfterCircle(hair);
   return { name, color, hat, hatId: "beanie", hair, mats: { cloth, skin }, look: { hair: 0, hairColor: name === "1" ? 1 : 3, skin: 1, coat: name === "1" ? 0 : 1 },
     body: holder, inner: body, head, rig: { bones, rest, walkW: 0 }, limbs: body.userData.limbs, dir: startDir.clone().normalize(), face: new THREE.Vector3(), keys, moving: false, start: startDir.clone().normalize() };
 }
@@ -1364,7 +1372,7 @@ function say(t, text, seconds = 3) {
     const canvas = document.createElement("canvas");
     const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(canvas), sizeAttenuation: false, depthTest: false, transparent: true }));
     sprite.renderOrder = 13;
-    sprite.position.y = PEOPLE + 0.42; // above the number label
+    sprite.position.y = LABEL_Y + 0.2; // above the number label
     // Traveler 1's bubble grows to the left, traveler 2's to the right, so two bubbles never cover each other.
     sprite.center.set(t === travelers[0] ? 0.88 : 0.12, 0.3);
     t.body.add(sprite);
@@ -2391,7 +2399,7 @@ function enterRoom(index, fromNetwork) {
   travelers.forEach((t) => {
     roomScene.add(t.body); t.body.quaternion.identity(); t.target = null;
     t.body.children[0].scale.setScalar(0.55);          // the room was made for this size
-    t.body.userData.label.position.y = 0.78;
+    t.body.userData.label.position.y = 0.68;
   });
   room.lookX = -0.9;
   if (!door.visited) { door.visited = true; door.pot.visible = true; }
@@ -2407,7 +2415,7 @@ function leaveRoom(fromNetwork) {
   travelers.forEach((t, i) => {
     scene.add(t.body);
     t.body.children[0].scale.setScalar(PEOPLE);
-    t.body.userData.label.position.y = 1.0 * PEOPLE + 0.22;
+    t.body.userData.label.position.y = LABEL_Y;
     // stand just outside the door, side by side
     const d = room.door.dir.clone();
     const side = new THREE.Vector3().crossVectors(d, Y_AXIS).normalize();
@@ -3267,7 +3275,7 @@ function startFishing(i, spot) {
   const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.024, 1.0, 6), paint({ color: "#7a5a3e" }));
   stick.position.y = 0.5; rod.add(stick);
   rod.position.set(0.105, 0.23, 0.115); rod.rotation.x = 0.9; // in the right hand, pointing up and forward
-  t.inner.add(rod);
+  t.inner.add(rod); drawAfterCircle(rod);
   const float = new THREE.Mesh(new THREE.SphereGeometry(0.04, 12, 8), new THREE.MeshBasicMaterial({ color: "#ff5a3c" })); // bright, easy to see
   scene.add(float);
   const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), lineMat);
