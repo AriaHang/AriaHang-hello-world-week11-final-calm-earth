@@ -3429,7 +3429,18 @@ function showCatchCard(t, fish, size, isNew) {
   card.querySelector(".cc-line").textContent = info.line;
   card.querySelector(".cc-tag").textContent = isNew ? "New in your album" : "Already in your album";
   card.classList.toggle("is-new", isNew);
-  card.hidden = false; card.classList.remove("show"); void card.offsetWidth; card.classList.add("show");
+  // Dec 13 (my play test: "in the corner nobody sees it"): next to your traveler, like the
+  // reference. Left of the traveler, or right if there is no room; on phones, above.
+  card.hidden = false; card.classList.remove("show");
+  const p = t.body.position.clone().addScaledVector(t.dir, 0.3).project(camera);
+  const W = innerWidth, H = innerHeight, x = (p.x + 1) / 2 * W, y = (1 - p.y) / 2 * H;
+  const cw = card.offsetWidth, ch = card.offsetHeight, gap = 50, edge = 12;
+  let left, top;
+  if (W < 700) { left = x - cw / 2; top = y - ch - gap; }
+  else { left = x - gap - cw < edge ? x + gap : x - gap - cw; top = y - ch / 2; }
+  card.style.left = Math.round(Math.min(Math.max(left, edge), W - cw - edge)) + "px";
+  card.style.top = Math.round(Math.min(Math.max(top, 80), H - ch - 90)) + "px";
+  void card.offsetWidth; card.classList.add("show");
   clearTimeout(cardTimer);
   cardTimer = setTimeout(() => { card.classList.remove("show"); cardTimer = setTimeout(() => { card.hidden = true; }, 500); }, 3400);
 }
@@ -3446,10 +3457,50 @@ function makeFishMesh(color) {
   drawAfterCircle(g);
   return g;
 }
-function splash(at, up) { // water drops
+// Dec 13 (my play test: the splash looked like yellow smoke, because it used the warm
+// sparkle picture): water drops and bubbles now have their own white and blue pictures.
+const dropTexture = (() => {
+  const c = document.createElement("canvas"); c.width = c.height = 32;
+  const g = c.getContext("2d"), grd = g.createRadialGradient(16, 16, 0, 16, 16, 15);
+  grd.addColorStop(0, "rgba(255,255,255,1)"); grd.addColorStop(0.5, "rgba(214,240,248,0.9)"); grd.addColorStop(1, "rgba(190,228,240,0)");
+  g.fillStyle = grd; g.fillRect(0, 0, 32, 32);
+  return new THREE.CanvasTexture(c);
+})();
+const bubbleTexture = (() => { // a clear bubble: a thin white ring and a small shine
+  const c = document.createElement("canvas"); c.width = c.height = 64;
+  const g = c.getContext("2d");
+  g.fillStyle = "rgba(220,245,250,0.25)"; g.beginPath(); g.arc(32, 32, 26, 0, Math.PI * 2); g.fill();
+  g.strokeStyle = "rgba(255,255,255,0.95)"; g.lineWidth = 5; g.stroke();
+  g.fillStyle = "rgba(255,255,255,0.95)"; g.beginPath(); g.arc(23, 22, 6, 0, Math.PI * 2); g.fill();
+  return new THREE.CanvasTexture(c);
+})();
+function splash(at, up) { // water drops that jump up and fade
   for (let k = 0; k < 10; k++) {
-    spark(at, k % 2 ? "#cfeaf2" : "#ffffff", 0.05 + Math.random() * 0.03, 0.3, false);
-    sparkles[sparkles.length - 1].v.addScaledVector(up, 0.35 + Math.random() * 0.25);
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: dropTexture, transparent: true, depthTest: false }));
+    s.scale.setScalar(0.035 + Math.random() * 0.025); s.renderOrder = 12; s.position.copy(at);
+    scene.add(s);
+    const v = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(0.3).addScaledVector(up, 0.35 + Math.random() * 0.25);
+    sparkles.push({ s, v, born: clock, parent: scene });
+  }
+}
+const bubbles = [];
+function bubble(spot) { // one bubble comes up on the water near the float, grows, and pops
+  const up = spot.clone().normalize();
+  const side = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5);
+  side.addScaledVector(up, -side.dot(up)).normalize().multiplyScalar(0.03 + Math.random() * 0.07);
+  const base = up.clone().multiplyScalar(R + 0.015).add(side);
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: bubbleTexture, transparent: true, depthWrite: false }));
+  s.renderOrder = 11; s.position.copy(base); s.scale.setScalar(0.001);
+  scene.add(s);
+  bubbles.push({ s, base, up, born: clock, life: 0.7 + Math.random() * 0.5, size: 0.03 + Math.random() * 0.025 });
+}
+function updateBubbles() {
+  for (let k = bubbles.length - 1; k >= 0; k--) {
+    const b = bubbles[k], u = (clock - b.born) / b.life;
+    if (u >= 1) { scene.remove(b.s); b.s.material.dispose(); bubbles.splice(k, 1); continue; }
+    b.s.scale.setScalar(b.size * (0.3 + 0.7 * Math.min(1, u * 2)) * (u > 0.85 ? 1.25 : 1)); // grows, then a little bigger as it pops
+    b.s.position.copy(b.base).addScaledVector(b.up, u * 0.03);
+    b.s.material.opacity = u > 0.85 ? (1 - u) / 0.15 : 0.95;
   }
 }
 function catchFish(i, kind, fromNetwork = false, size = 0) {
@@ -3468,6 +3519,7 @@ function catchFish(i, kind, fromNetwork = false, size = 0) {
   if (!fromNetwork && calm.onFish) calm.onFish("got", fish.kind, size);
 }
 function updateFishJumps() {
+  updateBubbles();
   for (let k = fishJumps.length - 1; k >= 0; k--) {
     const j = fishJumps[k], t = travelers[j.i], u = Math.min(1, (clock - j.born) / JUMP_TIME);
     const from = j.spot.clone().multiplyScalar(R + 0.01);
@@ -3523,9 +3575,15 @@ function updateFishing() {
     if (!f) return;
     if (t.moving || t.trying || room.active || t.boat != null) { if (!isRemote(t)) stopFishing(i); else if (room.active) stopFishing(i, true); return; }
     t.limbs.armR.rotation.x = -1.0; // hold the rod
-    const dip = f.phase === "bite" ? 0.05 + Math.sin(clock * 24) * 0.02 : Math.sin(clock * 2 + i) * 0.004; // Dec 13: a bigger, faster dip
-    if (f.phase === "bite" && Math.random() < 0.35) splash(f.float.position, f.spot);                     // and drops around it
+    // Dec 13: when a fish bites, the float bobs hard and bubbles come up around it;
+    // while you wait, a bubble now and then (a fish is near).
+    const dip = f.phase === "bite" ? 0.035 + Math.sin(clock * 16) * 0.035 : Math.sin(clock * 2 + i) * 0.006;
+    if (!f.nextBubble || clock > f.nextBubble) {
+      if (f.nextBubble) bubble(f.spot);
+      f.nextBubble = clock + (f.phase === "bite" ? 0.1 : 1 + Math.random() * 1.5);
+    }
     f.float.position.copy(f.spot).multiplyScalar(R + 0.01 - dip);
+    if (f.phase === "bite") f.float.position.add(new THREE.Vector3().crossVectors(f.spot, Y_AXIS).normalize().multiplyScalar(Math.sin(clock * 11) * 0.02)); // and sways
     const tip = f.rod.localToWorld(new THREE.Vector3(0, 1.0, 0));
     const pts = f.line.geometry.attributes.position;
     pts.setXYZ(0, tip.x, tip.y, tip.z); pts.setXYZ(1, f.float.position.x, f.float.position.y, f.float.position.z); pts.needsUpdate = true;
