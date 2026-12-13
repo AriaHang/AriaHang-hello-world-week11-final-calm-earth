@@ -1,145 +1,171 @@
 # Calm Earth
 
-**A calm 3D game on a small, real earth, for two friends.** When you walk close together, flowers grow between you and stay. Some things only happen when you are both there.
+**A game about exploring a small earth with your friend.** Walk together, try things, and see what happens. Some things only happen when you are both there.
+
+**Play:** https://ariahang.github.io/AriaHang-hello-world-week11-final-calm-earth/ · press the yellow **Play with a friend** button and let your friend scan the QR code. **2 players.**
 
 Aria (Xinyu Hang) · SVA MFA Interaction Design · Hello World: The Logic of Interaction · Final project, December 2026
 
-**Play online:** https://ariahang.github.io/AriaHang-hello-world-week11-final-calm-earth/
+## The world
 
-## What it is and who it is for
+A small earth with real coastlines, mountains, rivers and the animals of each continent. Day, night and the seasons follow the real clock where you stand. There are no tasks, timers or scores: when two travelers walk side by side, flowers grow between them and stay, so the earth slowly becomes a record of your trips.
 
-A small low-poly earth with real coastlines that two friends walk on together, on one screen or online. There are no tasks, timers or scores. When two travelers walk side by side, flowers grow on the path between them, so the earth slowly becomes a record of your trips.
+## Things to do
 
-It is for me and my friends, especially friends who live far away. The proposal and why I changed direction: [docs/proposal-nov23.md](docs/proposal-nov23.md).
+| Activity | Alone | Needs both of you | How |
+|---|---|---|---|
+| Walk and explore every continent | ✓ | | W A S D / arrow keys, or the joystick on a phone |
+| Grow flowers | | ✓ | Walk side by side, both moving |
+| Grow the big tree | | ✓ | Stand on the two glowing stones, one each |
+| Visit a house, sit on the sofa, find a hat | | ✓ | Both at the yellow door, then E |
+| Sail to another continent | drifts slowly | ✓ to get on, 5× faster rowing together | Both at a dock, then E |
+| Call your friend and fly to them | | ✓ | E to call; your friend answers |
+| Sit by the water | | ✓ | Stand still together by the sea or a lake |
+| High five | | ✓ | Both choose it in Emotes, close together |
+| Fish | ✓ | faster together | F by the water; press again when you see "!" |
+| Say hello to animals (they go into your album) | ✓ | | Click or tap an animal near you |
+| Change your look, wear the hats you found | ✓ | | Wardrobe (H) |
+| Emotes, actions, chat | ✓ | | Emotes (G), chat (C) |
+| Treasure map, album | ✓ | | Map (Q), Album (B) |
 
-## How to run it
+A **"?"** floats over things you can try. When both of you are there, it turns into a glowing key.
 
-1. **Online:** open the link above in Chrome, Safari or Edge on a computer.
-2. **From a fresh clone:** `git clone https://github.com/ariahang/AriaHang-hello-world-week11-final-calm-earth.git`, then double-click `index.html`. No install and no server.
-3. **With a friend far away:** on the online link, press **Play with a friend** and send the link or QR code.
+## Play with a friend
 
-Press **Space** to enter the earth. **How to play** (top right) lists everything in the game.
+1. Open the game and press **Play with a friend** (the yellow button at the top).
+2. Your friend **scans the QR code** with a phone, or you **copy the link** and send it.
+3. Your friend joins the same earth on their own device as traveler 2. You see "Your friend joined!"
+4. Explore together. Computers, iPads and phones can play together. **Up to 2 travelers.**
+
+No friend online? Two people can also play on **one computer**: traveler 1 uses W A S D and E, traveler 2 uses the arrow keys and Enter.
+
+<details>
+<summary><b>All controls</b></summary>
 
 | Action | Traveler 1 | Traveler 2 |
 |---|---|---|
 | Walk (and row a boat) | W A S D | Arrow keys |
-| Call your friend · go in a door · get on a boat (both stand there) | E | Enter |
+| Call · go in a door · get on a boat (both stand there) | E | Enter |
 | Look closer / whole earth | Space or double-click | |
-| Buttons on the right: Emotes (with actions) · Wardrobe · Map · Album | G · H · Q · B | G · H · Q · B |
+| Emotes (with actions) · Wardrobe · Map · Album | G · H · Q · B | G · H · Q · B |
 | Emotes · actions (jump, spin, dance, high five) | 1–3 · 4–7 | 8 9 0 · U I O P |
 | Chat · fish | C · F | C · / |
 | Time-lapse · next month · back to now | T · Shift+T · N | |
 | Sound · start over | M · R | |
 
-## What you can do
+**How to play** (top right) explains everything in the game too.
+</details>
 
-- **Walk together → flowers grow.** One person alone grows nothing.
-- **Things that need both of you:** two glowing stones (a big tree grows), houses you can enter (the door opens only when you are both there; sit on the sofa together to rest), boats (rowing together is about 5× faster), a high five.
-- **Calling and flying:** call your friend; an arrow shows where they are; if they answer, they can fly to you (then wait 45 s).
-- **A real earth:** real coastlines, mountain ranges, rivers and 12 kinds of land; day, night and seasons follow the real clock where you stand.
-- **Small moments, no tasks:** birds that fly away, sitting by the water, saying hello to animals of each continent, fishing, an album without a total, hats found in houses, a treasure map.
-- **Talking:** emotes, actions and a short chat.
+**Run it yourself:** `git clone https://github.com/ariahang/AriaHang-hello-world-week11-final-calm-earth.git`, then double-click `index.html`. No install and no server.
 
-## The key mechanism
-
-In `world.js`, `growFlowers()` holds the main rule:
-
-```js
-// "Together" = close AND both walking. One person alone grows nothing.
-if (!isTogether() || !a.moving || !b.moving || a.flight || b.flight) { lastSpawn = null; return; }
-const mid = a.dir.clone().add(b.dir).normalize();   // the point between the two
-if (lastSpawn && distOnPlanet(mid, lastSpawn) < STEP) return; // not too many flowers
-```
-
-The stones, doors, boats and the high five use the same idea: it only happens when **both** are there.
-
-## System diagram
+## How it works
 
 ![Hand-drawn system diagram of Calm Earth: person, browser, server, service provider](docs/system-diagram-hand-dec7.jpg)
 
-- **Input:** keyboard, mouse or touch, and on-screen buttons.
+- **Input:** keyboard, mouse or touch, and the buttons on screen.
 - **Processing:** all rules run in each player's browser (`world.js`); `online.js` sends and checks messages.
 - **What changes:** positions, flowers, the tree, visited houses, looks and the album. They live in browser memory and reset on reload.
 - **Output:** a 3D picture (WebGL), sounds made in code, signs and bubbles.
 - **Where it runs:** GitHub Pages only sends the files. Online, the two browsers talk directly (WebRTC); the PeerJS server only helps them find each other. Both computers build the same earth from one random seed, so the earth is never sent.
 
+The key rule, in `growFlowers()` (`world.js`). The stones, doors, boats and the high five use the same idea:
+
+```js
+// "Together" = close AND both walking. One person alone grows nothing.
+if (!isTogether() || !a.moving || !b.moving || a.flight || b.flight) { lastSpawn = null; return; }
+```
+
 Data model, network messages and how the world is generated: [docs/process.md](docs/process.md).
 
-## Process (short)
+## User testing and feedback
 
-Full record (decisions, observations, version log): [docs/process.md](docs/process.md).
+### Bruno (instructor), Dec 7, in class
 
-- **Nov 29:** changed from my first idea to "travel together"; chose walking together (calm, continuous) over pressing at the same time.
-- **Nov 29 – Dec 1:** 2D prototype → 3D small earth → online play, because my friend lives far away. A friend's test ("too small, finished fast, more connection") led to the stones, calling and flying.
-- **Dec 6:** my teacher's feedback (no task system, fix overlapping houses, gentle prompts, points of interest, better communication, performance). I made one small change at a time, tested it, then committed it.
-- **Dec 7 – 8:** free CC0 models for trees (KayKit) and animations for the travelers (Kenney), always recolored to my palette, and fixes from the class play test (below).
+Bruno played on my laptop, then joined from his phone by scanning the QR code, and we sailed a boat together. What happened:
 
-**One decision I can justify:** nothing important works alone. Flowers, the stones, doors and boats all need both players. Fishing is faster with a friend but works alone. This keeps "together" the core of every system without adding tasks or scores.
+| What I saw or heard | Status | Commit |
+|---|---|---|
+| He found the QR join only at the end of my demo ("that QR code was really cool… you didn't show me until the end") | Fixed: "Play with a friend" is the yellow button at the top; the panel says "Up to 2 travelers" | `633a250`, `e2664eb` |
+| He asked how many people can join | Fixed: the panel and this README say 2 | `633a250` |
+| Shadow performance (shadow map 2048); the far-view shadows were black and jumpy | Fixed: no shadows in the far view, 1024 up close | `83cef6e` |
+| On his phone the screen looked tiny | Partly fixed: the phone layout no longer overlaps; the top buttons are still small | `e2664eb` |
+| "It needs both": at first it was not clear that a thing needed two people | Planned: show a waiting state when one person is there | — |
+| Too many choices ("choice paralysis") | Planned: find which signs and make the order clearer | — |
+| It feels a little crowded ("you get stuck in between trees") | Planned: about 20% fewer decorative houses and forest trees | — |
+| The README should be simple: the world, the activities, one or two players, how to connect | Done: this page | (this change) |
+| "I don't think you need more interactions… just polish the ones" | My plan now: polish, no new features before the final | — |
 
-### Feedback from the class play test → fixes
+He also sent a pull request (#3) that made the opening smooth and fixed a memory leak; I merged it.
 
-Classmates played the game in class; these are their points, written down after playing. I fixed one at a time and checked each with test scripts and screenshots. **Not yet re-tested by the same classmates.**
+### Classmates, Dec 7, in class
+
+Classmates played the game and told me what went wrong. I fixed one point at a time and checked each with test scripts and screenshots. **Not yet re-tested by the same classmates.**
 
 | Feedback | What I changed | Commit |
 |---|---|---|
-| The circle under the character is too strong, and on hills it covers the character | Drawn under the travelers, smaller and lighter; labels closer to the head | `bd1c93d` |
+| The circle under the character is too strong, and on hills it covers the character | Drawn under the travelers, smaller and lighter | `bd1c93d` |
 | You can walk through houses and trees | Houses and trees are solid; you slide along them | `0eedd83` |
-| Going into a house should happen at the door, and it often did not work | A slightly bigger door area; beside the house, E says "Go to the yellow door" | `0eedd83` |
+| Going into a house only works at an exact spot | A slightly bigger door area; beside the house, E says "Go to the yellow door" | `0eedd83` |
 | Getting on the boat often did not work | Standing at the land end of the dock also counts | `0eedd83` |
-| The character gets stuck on shores and some ground | You can always walk back inland; blocked steps slide further to the side | `0eedd83` |
+| The character gets stuck on shores and some ground | You can always walk back inland | `0eedd83` |
+| "Everything in one bag" does not make sense | Four buttons on the right: Emotes, Wardrobe, Map, Album | `633a250` |
+| "I can't close this, there's no close button" | Every panel has the same ✕ Close at the top right | `633a250` |
+| Why is it so dark? (it was night) | Waiting: I will test night with more people first | — |
+| How do I fish? When do I press? | Planned: a clearer bite | — |
+| I want a real jump; make it more surprising, even ridiculous | Later, after the course | — |
 
-### One success, one limitation
+### My friend, online from far away
 
-- **Success:** the same "together" rule runs through every system, and online both screens stay in step (flowers, the tree, rooms, boats). Checked with test scripts in two browser tabs; walking together online was also tried with my friend on Nov 29.
-- **Limitation:** nothing is saved. Flowers, the album and visited houses reset on reload. Saving in a way both friends share would need a server, accounts and a privacy plan.
+My friend and I played online, each on our own device. *(Date, devices, what we tried, problems and my friend's words: to be added.)* An earlier friend's test (Nov 29) is in [docs/process.md](docs/process.md).
 
-### Known issues
+## Process, a decision, a success and a limitation
 
-- Animals and birds are not sent online, so two screens can show them in slightly different places.
-- Flicker and smoothness still need checking on a real older laptop and on phones.
-- Some school or company Wi-Fi blocks direct connections, so online play may not connect there.
+- **Nov 29:** changed from my first idea to "travel together"; chose walking together (calm, continuous) over pressing at the same time. 2D prototype → 3D small earth → online play, because my friend lives far away.
+- **Dec 6 – 8:** my teacher's and classmates' feedback, one small change at a time, tested, then committed. Free CC0 models (KayKit trees, Kenney animations), always recolored to my palette.
+- **Dec 12 – 13:** polish only (Bruno: "you have a lot of interactions… just polish"): performance, panels, phone layout, icons drawn for the game.
 
-## AI use
+**One decision:** nothing important works alone. Flowers, the stones, doors and boats need both players; fishing is only faster together. This keeps "together" at the center without tasks or scores.
 
-- **I did:** the idea and all direction changes, the core rule, which feedback to follow and which ideas to leave out, the visual direction, the hand-drawn system diagram, testing with my friend, and choosing every version.
-- **Claude (Anthropic) did:** wrote most of the code from my decisions, made the placeholder shapes, compared options, ran automated tests in a test browser, and helped me write the docs in simple English.
+**One success:** the same "together" rule runs through every system, and online both screens stay in step (flowers, the tree, rooms, boats). Bruno joined from his phone in class and we sailed together.
+
+**One limitation:** nothing is saved. Flowers, the album and visited houses reset on reload. Saving for both friends would need a server, accounts and a privacy plan.
+
+**Known issues:** animals and birds are not sent online, so two screens can show them in slightly different places; some school Wi-Fi blocks direct connections; smoothness still needs checking on an older laptop.
+
+**A method others can reuse:** [docs/notes-performance.md](docs/notes-performance.md): warm up before the game starts, never make new geometry every frame, and keep shadows only where they matter.
+
+## AI use and credits
+
+- **I did:** the idea and all direction changes, the core rule, which feedback to follow and which ideas to leave out, the visual direction, the hand-drawn system diagram, the tests with real people, and choosing every version.
+- **Claude (Anthropic) did:** wrote most of the code from my decisions, made the placeholder shapes and the icons, compared options, ran automated tests in a test browser, and helped me write the docs in simple English.
 - **There is no AI inside the game.** Nothing is sent to an AI service while you play.
 
-## Sources and credits
-
-- **Map:** coastlines from [Natural Earth](https://www.naturalearthdata.com/) (public domain) via [world-atlas](https://github.com/topojson/world-atlas) 2.0.2 (ISC). Mountains, rivers and kinds of land are traced roughly by hand.
+**Sources:**
+- **Map:** coastlines from [Natural Earth](https://www.naturalearthdata.com/) (public domain) via [world-atlas](https://github.com/topojson/world-atlas) 2.0.2 (ISC); mountains, rivers and kinds of land traced roughly by hand.
 - **Libraries (MIT, in `lib/` with licenses):** [three.js](https://threejs.org/) r128 (and its RoundedBoxGeometry), [PeerJS](https://peerjs.com/) 1.5.4, [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) 1.4.4.
-- **3D shapes:** trees, bushes and rocks from the [KayKit Forest Nature Pack](https://kaylousberg.itch.io/kaykit-forest) by Kay Lousberg (CC0); the travelers' skeleton and walk, idle and sit animations from [Kenney Mini Characters](https://kenney.nl/assets/mini-characters) by Kenney (CC0). Only shapes and animations are used, recolored in the game; the travelers' bodies, faces, hair and hats are my own. Conversion scripts are in `models/`.
-- **Performance fix:** a smoother opening (warm-up before the fly-in) and a fix for the dotted line filling graphics memory, by my instructor Bruno Kruse in [pull request #3](https://github.com/AriaHang/AriaHang-hello-world-week11-final-calm-earth/pull/3) (`warmup.js`). What I learned from it: [docs/notes-performance.md](docs/notes-performance.md).
-- **UI icons:** drawn for this game as small SVG pictures in `index.html` (made with Claude, in the game's colors, with an even cream outline like a sticker), not phone emoji.
+- **3D:** trees, bushes and rocks from the [KayKit Forest Nature Pack](https://kaylousberg.itch.io/kaykit-forest) by Kay Lousberg (CC0); the travelers' skeleton and walk, idle and sit animations from [Kenney Mini Characters](https://kenney.nl/assets/mini-characters) by Kenney (CC0). Recolored in the game; the travelers' bodies, faces, hair and hats are my own. Conversion scripts are in `models/`.
+- **Performance fix:** `warmup.js` and the dotted-line fix by my instructor Bruno Kruse, [pull request #3](https://github.com/AriaHang/AriaHang-hello-world-week11-final-calm-earth/pull/3).
+- **UI icons:** drawn for this game as small SVG pictures in `index.html`, not phone emoji.
 - **Service:** the free PeerJS server and Google's public STUN server, only to connect two devices.
-- **Inspiration (nothing copied):** *NAIAD*, *Sky: Children of the Light*, *Journey*, *Animal Crossing*, party games like *Eggy Party*.
-- **Sounds:** made in code. **Fonts:** only fonts already on your device.
+- **Inspiration (nothing copied):** *NAIAD*, *Sky: Children of the Light*, *Journey*, *Animal Crossing*, *It Takes Two*, party games like *Eggy Party*. **Sounds:** made in code. **Fonts:** only fonts already on your device.
 
-## Privacy
+## Privacy and accessibility
 
-- No accounts, no names, no saving. Nothing goes online until someone presses **Play with a friend**.
-- While connecting, the PeerJS and STUN servers see your IP address. After that, only game messages go between the two devices.
-- **Chat** goes straight from one device to the other and is not saved anywhere. It is shown as plain text, at most 60 letters.
-- Messages from the other device are checked, and strange ones are ignored.
-
-## Accessibility
-
-- Fully playable with a keyboard; buttons have a visible focus ring and text labels.
-- Travelers have numbers, not only colors. Hints are text, not only sound; sound can be turned off.
-- "Reduce motion" turns off the fly-in and pulsing.
-- To do: test with color-blind players and screen readers, and touch sizes on phones.
+- No accounts, no names, no saving. Nothing goes online until someone presses **Play with a friend**. While connecting, the PeerJS and STUN servers see your IP address; after that, only game messages go between the two devices.
+- **Chat** goes straight from one device to the other and is not saved anywhere; it is plain text, at most 60 letters. Strange messages from the other device are ignored.
+- Fully playable with a keyboard; buttons have a visible focus ring and text labels. Travelers have numbers, not only colors. Hints are text, not only sound; sound can be turned off. "Reduce motion" turns off the fly-in and pulsing.
+- To do: test with color-blind players, screen readers and more phones.
 
 ## Files
 
 ```
-index.html, style.css   the page
+index.html, style.css   the page (and the icons)
 world.js                the 3D world and all game rules
 online.js               online play, panels, touch joystick
+warmup.js               draws everything once before the opening (Bruno's PR #3)
 earth-data.js           the land map (from Natural Earth)
 lib/                    libraries I did not write (+ licenses)
 models/                 free CC0 shapes and animations as small JS data, and the scripts that convert them
 v1-2d/                  the first 2D prototype, kept as a record
-warmup.js               draws everything once before the opening (from Bruno's PR #3)
 docs/                   proposal, hand-drawn system diagram, process record, performance notes, dry-run plan
 ```
