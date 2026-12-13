@@ -3348,13 +3348,32 @@ function lakeEdge(n) { // degrees from the nearest lake edge (big if no lake is 
   for (const p of LAKE_V) best = Math.min(best, THREE.MathUtils.radToDeg(n.angleTo(p.dir) - p.r));
   return best;
 }
-function fishSpot(t) { // a spot on the water in front of you (or null)
-  const way = waterDirection(t.dir, [0.2, 0.4, 0.7, 1.0, 1.2]);
-  for (const r of [0.25, 0.35, 0.5, 0.7, 0.9, 1.1, 1.3, 1.5, 1.75, 2.0]) { // near first, so narrow lakes work
-    const p = t.dir.clone().addScaledVector(way, r / R).normalize();
-    if (!landAt(p).land) return p;
+function fishSpot(t) { // a spot on the water near you (or null)
+  // Dec 13: look all around (24 ways) for the nearest water, instead of one
+  // average "way to the water". On a thin sand bar with water on both sides the
+  // average pointed along the sand, so fishing failed. Among the ways that are
+  // about as near as the nearest, take the one you face.
+  const n = t.dir, east = new THREE.Vector3().crossVectors(Y_AXIS, n).normalize();
+  if (east.lengthSq() < 0.1) east.set(1, 0, 0);
+  const north = new THREE.Vector3().crossVectors(n, east);
+  const found = [];
+  for (let k = 0; k < 24; k++) {
+    const a = (k / 24) * Math.PI * 2, way = east.clone().multiplyScalar(Math.cos(a)).addScaledVector(north, Math.sin(a));
+    for (const r of [0.25, 0.35, 0.5, 0.7, 0.9, 1.1, 1.3, 1.5, 1.75, 2.0]) {
+      const p = n.clone().addScaledVector(way, r / R).normalize();
+      if (!landAt(p).land) { found.push({ r, way, p }); break; }
+    }
   }
-  return null;
+  if (!found.length) return null;
+  const nearest = Math.min(...found.map((f) => f.r));
+  const face = t.face && t.face.lengthSq() > 0.5 ? t.face : null;
+  let best = null, bestScore = -Infinity;
+  for (const f of found) {
+    if (f.r > nearest + 0.25) continue;
+    const score = face ? f.way.dot(face) : -f.r;
+    if (score > bestScore) { bestScore = score; best = f; }
+  }
+  return best.p;
 }
 function startFishing(i, spot) {
   const t = travelers[i];
