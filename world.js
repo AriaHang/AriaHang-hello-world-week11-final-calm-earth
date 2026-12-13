@@ -31,7 +31,7 @@ const sun = new THREE.DirectionalLight(0xfff1d8, 0.8);
 renderer.shadowMap.enabled = true;               // soft shadows in the close view
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.mapSize.set(1024, 1024); // Dec 12 (Bruno: shadow performance; 2048 was more than needed): 1024 is enough for the small close-view area
 sun.shadow.bias = -0.0008;
 sun.shadow.normalBias = 0.02;
 scene.add(sun.target);
@@ -3803,13 +3803,14 @@ function updateCamera(dt) {
   glow.material.uniforms.strength.value = 1 - s; // the air glow is for the whole-earth view only
   glow.visible = s < 0.98;
 
-  // Shadows only matter in the close view: only redraw them there (saves a lot of work).
+  // Shadows only in the close view. In the far view one shadow map over the whole planet was too coarse
+  // (black stripes over the land) and was only refreshed every 30 frames, so it jumped (Dec 12, Bruno and
+  // my own play test). Now the far view has no shadows: the shadow camera is moved to an empty spot
+  // outside the earth and drawn once. (Turning shadows off would make every material recompile, which stalls.)
   renderer.shadowMap.autoUpdate = s > 0.5;
   if (s <= 0.5) {
-    // Far view: one shadow map over the whole planet, refreshed now and then (cheaper).
     const sc = sun.shadow.camera;
-    if (sc.right !== 12) { sc.left = -12; sc.right = 12; sc.top = 12; sc.bottom = -12; sc.near = 40; sc.far = 80; sc.updateProjectionMatrix(); renderer.shadowMap.needsUpdate = true; }
-    if ((cam.shadowTick = (cam.shadowTick || 0) + 1) % 30 === 0) renderer.shadowMap.needsUpdate = true;
+    if (sc.right !== 0.01) { sc.left = -0.01; sc.right = 0.01; sc.top = 0.01; sc.bottom = -0.01; sc.near = 0.1; sc.far = 0.2; sc.updateProjectionMatrix(); renderer.shadowMap.needsUpdate = true; }
   }
   if (s > 0.5) {
     const g = cam.focus.clone().multiplyScalar(cam.groundR);
