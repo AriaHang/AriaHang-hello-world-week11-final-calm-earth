@@ -3335,9 +3335,15 @@ const FISH_WAIT = [2.5, 6];   // seconds before a bite (half if your friend fish
 const FISH_BITE = 1.3;        // seconds to press again when it bites
 const lineMat = new THREE.LineBasicMaterial({ color: "#f4efe4" });
 
+// Dec 13: fishing was too hard to start. "By the water" (SHORE) is only about
+// half a traveler wide, and the drawn coast is a little off from the real one,
+// so people at the water's edge were told to stand by the water. Fishing now
+// works up to FISH_SHORE from the coast (about 1.5 travelers wide).
+const FISH_SHORE = 2.5;   // degrees from the coast
+const NEAR_WATER = 6;     // closer than this: "a bit closer"
 function fishSpot(t) { // a spot on the water in front of you (or null)
   const way = waterDirection(t.dir);
-  for (const r of [0.5, 0.7, 0.9, 1.1]) {
+  for (const r of [0.5, 0.7, 0.9, 1.1, 1.3, 1.5]) {
     const p = t.dir.clone().addScaledVector(way, r / R).normalize();
     if (!landAt(p).land) return p;
   }
@@ -3433,8 +3439,9 @@ function fishKey(i) {
   if (!t || room.active || t.boat != null || t.flight || isRemote(t)) return;
   const f = t.fishing;
   if (!f) {
-    const spot = byWater(t.dir) ? fishSpot(t) : null;
-    if (!spot) { showPrompt("Stand by the water to fish.", 2.5); return; }
+    const here = landAt(t.dir);
+    const spot = here.land && here.coast < FISH_SHORE ? fishSpot(t) : null;
+    if (!spot) { showPrompt(here.land && here.coast < NEAR_WATER ? "A bit closer to the water, then F." : "Stand by the water to fish.", 2.5); return; }
     startFishing(i, spot);
     const other = travelers[1 - i];
     const friendClose = other.fishing && distOnPlanet(other.dir, t.dir) < 2;
