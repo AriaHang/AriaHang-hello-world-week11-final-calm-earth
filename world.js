@@ -2884,7 +2884,7 @@ const SHORE = 1.2;        // "by the water" = land less than this many degrees f
 const sit = { on: false, still: 0, k: 0, seaDir: new THREE.Vector3(), told: false };
 const byWater = (dir) => { const i = landAt(dir); return i.land && i.coast < SHORE; };
 
-function waterDirection(at) { // which way is the water from here? (average of the nearby water spots)
+function waterDirection(at, reach = [0.2, 0.4, 0.7]) { // which way is the water from here? (average of the nearby water spots)
   const east = new THREE.Vector3().crossVectors(Y_AXIS, at).normalize();
   if (east.lengthSq() < 0.1) east.set(1, 0, 0);
   const north = new THREE.Vector3().crossVectors(at, east);
@@ -2892,7 +2892,7 @@ function waterDirection(at) { // which way is the water from here? (average of t
   for (let k = 0; k < 16; k++) {
     const a = (k / 16) * Math.PI * 2;
     const way = east.clone().multiplyScalar(Math.cos(a)).addScaledVector(north, Math.sin(a));
-    for (const r of [0.2, 0.4, 0.7]) {
+    for (const r of reach) {
       const p = at.clone().addScaledVector(way, r / R).normalize();
       if (!landAt(p).land) { sum.add(way); break; }
     }
@@ -3338,9 +3338,9 @@ const lineMat = new THREE.LineBasicMaterial({ color: "#f4efe4" });
 // Dec 13: fishing was too hard to start. "By the water" (SHORE) is only about
 // half a traveler wide, and the drawn coast is a little off from the real one,
 // so people at the water's edge were told to stand by the water. Fishing now
-// works up to FISH_SHORE from the coast (about 1.5 travelers wide).
-const FISH_SHORE = 2.5;   // degrees from the coast
-const NEAR_WATER = 6;     // closer than this: "a bit closer"
+// works up to FISH_SHORE from the coast (Dec 13 evening: wider again, about 5 travelers).
+const FISH_SHORE = 4.5;   // degrees from the coast (Dec 13: 2.5 still felt tight; F is only for fishing)
+const NEAR_WATER = 8;     // closer than this: "a bit closer"
 // Lakes are added on top of the land map, so next to a lake "coast" still
 // says how far the sea is. For fishing, also count how far the lake edge is.
 function lakeEdge(n) { // degrees from the nearest lake edge (big if no lake is near)
@@ -3349,8 +3349,8 @@ function lakeEdge(n) { // degrees from the nearest lake edge (big if no lake is 
   return best;
 }
 function fishSpot(t) { // a spot on the water in front of you (or null)
-  const way = waterDirection(t.dir);
-  for (const r of [0.25, 0.35, 0.5, 0.7, 0.9, 1.1, 1.3, 1.5]) { // near first, so narrow lakes work
+  const way = waterDirection(t.dir, [0.2, 0.4, 0.7, 1.0, 1.2]);
+  for (const r of [0.25, 0.35, 0.5, 0.7, 0.9, 1.1, 1.3, 1.5, 1.75, 2.0]) { // near first, so narrow lakes work
     const p = t.dir.clone().addScaledVector(way, r / R).normalize();
     if (!landAt(p).land) return p;
   }
