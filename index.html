@@ -177,6 +177,17 @@
   <div id="signCard" class="sign-card" role="status" aria-live="polite" hidden><h3></h3><p></p></div>
   <p id="enterHint" class="enter-hint" hidden>Press <kbd>Space</kbd> to enter the earth</p>
   <p id="prompt" class="hint prompt" role="status" aria-live="polite"></p>
+  <!-- Dec 13: the name card for a catch (world.js: showCatchCard) -->
+  <div id="catchCard" class="catch-card" role="status" aria-live="polite" hidden>
+    <div class="cc-top">
+      <svg class="cc-fish" viewBox="0 0 56 32" aria-hidden="true"><path d="M6 16c8-11 26-13 36 0-10 13-28 11-36 0z"/><path d="M42 16l11-9v18z"/><circle class="cc-eye" cx="16" cy="14" r="2.4"/></svg>
+      <span class="cc-size"></span>
+    </div>
+    <p class="cc-who"></p>
+    <p class="cc-name"></p>
+    <p class="cc-line"></p>
+    <span class="cc-tag"></span>
+  </div>
   <button id="callBtn" class="call-btn" type="button" hidden>Call</button>
   <!-- Right: a column of buttons (Dec 12, class feedback: "everything in one bag does not make sense") -->
   <nav class="dock" aria-label="Emotes, wardrobe, map, album">

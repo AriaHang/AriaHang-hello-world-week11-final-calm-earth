@@ -3011,13 +3011,13 @@ const ANIMAL_NAMES = { sheep: "Sheep", deer: "Deer", duck: "Duck", panda: "Panda
   elephant: "Elephant", moose: "Moose", llama: "Llama", capybara: "Capybara", penguin: "Penguin" };
 const album = []; // { kind, name, place, date, photo }
 let pendingPhoto = null; // the animal to photograph right after the next picture is drawn
-function addToAlbum(kind, dir, name = ANIMAL_NAMES[kind] || kind) {
+function addToAlbum(kind, dir, name = ANIMAL_NAMES[kind] || kind, quiet = false) { // quiet: no prompt (the catch card says it)
   if (album.some((p) => p.kind === kind)) return false;
   const place = landAt(dir).name;
   const date = new Date(Date.now() + timeState.offset).toLocaleDateString("en-US", { month: "short", day: "numeric" });
   album.push({ kind, name, place, date, photo: null });
   pendingPhoto = { kind, dir: dir.clone() };
-  showPrompt(`A new page in your album: ${name}. (B to open)`, 4);
+  if (!quiet) showPrompt(`A new page in your album: ${name}. (B to open)`, 4);
   const btn = document.getElementById("albumBtn"); // Dec 13: the Album button glows too
   if (btn) { btn.classList.remove("glow"); void btn.offsetWidth; btn.classList.add("glow"); setTimeout(() => btn.classList.remove("glow"), 3200); }
   return true;
@@ -3404,6 +3404,35 @@ function stopFishing(i, fromNetwork = false) {
 // lands in your hands and the Album button glows. Both screens play it (the friend's "got").
 const FISH_COLORS = { koi: "#f08a4b", salmon: "#ef9a86", cod: "#a9b4a6", clownfish: "#f39a3d", piranha: "#c96a5a",
   catfish: "#8a7d6b", pufferfish: "#e8c86a", sardine: "#a8c4d4", golden: "#f3c25c" };
+// Dec 13 (my idea, from a fishing game reference): a name card for each catch, with
+// its size and one line about where it lives. Sizes are in cm, [smallest, biggest].
+const FISH_CARD = {
+  koi: { size: [30, 70], line: "drifts slowly in quiet Asian ponds" },
+  salmon: { size: [50, 90], line: "swims home to cold northern rivers" },
+  cod: { size: [40, 100], line: "likes the cold, deep sea" },
+  clownfish: { size: [6, 11], line: "hides in warm reefs near the sun" },
+  piranha: { size: [15, 30], line: "small and bold, from South American rivers" },
+  catfish: { size: [30, 90], line: "feels the muddy bottom with its whiskers" },
+  pufferfish: { size: [10, 40], line: "puffs up round when it gets scared" },
+  sardine: { size: [12, 20], line: "swims in big silver crowds, everywhere" },
+  golden: { size: [20, 40], line: "rare. Some say it brings good luck" },
+};
+let cardTimer = 0;
+function showCatchCard(t, fish, size, isNew) {
+  const card = document.getElementById("catchCard");
+  if (!card) return;
+  const info = FISH_CARD[fish.kind] || { line: "" };
+  card.style.setProperty("--fish", FISH_COLORS[fish.kind] || "#a8c4d4");
+  card.querySelector(".cc-who").textContent = isRemote(t) ? "Your friend caught" : net.mode === "local" ? `Traveler ${t.name} caught` : "You caught";
+  card.querySelector(".cc-name").textContent = fish.name;
+  card.querySelector(".cc-size").textContent = size ? `${size} cm` : "";
+  card.querySelector(".cc-line").textContent = info.line;
+  card.querySelector(".cc-tag").textContent = isNew ? "New in your album" : "Already in your album";
+  card.classList.toggle("is-new", isNew);
+  card.hidden = false; card.classList.remove("show"); void card.offsetWidth; card.classList.add("show");
+  clearTimeout(cardTimer);
+  cardTimer = setTimeout(() => { card.classList.remove("show"); cardTimer = setTimeout(() => { card.hidden = true; }, 500); }, 3400);
+}
 const JUMP_TIME = 1.2;
 const fishJumps = [];
 function makeFishMesh(color) {
@@ -3423,7 +3452,7 @@ function splash(at, up) { // water drops
     sparkles[sparkles.length - 1].v.addScaledVector(up, 0.35 + Math.random() * 0.25);
   }
 }
-function catchFish(i, kind, fromNetwork = false) {
+function catchFish(i, kind, fromNetwork = false, size = 0) {
   const t = travelers[i], f = t.fishing;
   const fish = kind === "golden" ? GOLDEN : FISH.find((x) => x.kind === kind);
   if (!fish) return;
@@ -3431,10 +3460,12 @@ function catchFish(i, kind, fromNetwork = false) {
   const mesh = makeFishMesh(FISH_COLORS[fish.kind] || "#a8c4d4");
   mesh.scale.setScalar(fish.kind === "golden" ? 1.3 : 1);
   scene.add(mesh);
-  fishJumps.push({ mesh, i, fish, spot, born: clock, top: false });
+  const range = (FISH_CARD[fish.kind] || {}).size;
+  if (!(size > 0 && size < 200)) size = range ? Math.round(range[0] + Math.random() * (range[1] - range[0])) : 0; // the friend sends theirs
+  fishJumps.push({ mesh, i, fish, spot, born: clock, top: false, size });
   splash(spot.clone().multiplyScalar(R + 0.02), spot);
   if (f) { f.phase = "done"; f.until = clock + JUMP_TIME + 0.2; } // put the rod away after the jump
-  if (!fromNetwork && calm.onFish) calm.onFish("got", fish.kind);
+  if (!fromNetwork && calm.onFish) calm.onFish("got", fish.kind, size);
 }
 function updateFishJumps() {
   for (let k = fishJumps.length - 1; k >= 0; k--) {
@@ -3451,10 +3482,9 @@ function updateFishJumps() {
     if (!j.top && u >= 0.5) {                                               // the top of the jump
       j.top = true;
       burst(pos, scene);
-      say(t, `Nice catch! ${j.fish.name}!`, 2.5);
       playChord();
-      const isNew = addToAlbum("fish-" + j.fish.kind, pos.clone().normalize(), j.fish.name); // photo mid-jump
-      if (!isNew) showPrompt(`${j.fish.name}! (already in your album)`, 2.5);
+      const isNew = addToAlbum("fish-" + j.fish.kind, pos.clone().normalize(), j.fish.name, true); // photo mid-jump
+      showCatchCard(t, j.fish, j.size, isNew);
     }
     if (u >= 1) { burst(to, scene); scene.remove(j.mesh); j.mesh.traverse((m) => { if (m.isMesh) m.geometry.dispose(); }); fishJumps.splice(k, 1); }
   }
@@ -3504,7 +3534,9 @@ function updateFishing() {
       f.phase = "bite"; f.until = clock + FISH_BITE; say(t, "!", FISH_BITE); tone(880, 0, 0.3, 0.05, "triangle"); tone(1175, 0.12, 0.25, 0.04, "triangle");
       // Dec 13 (classmates: "when do I press?"): say it in words the first three times
       t.bites = (t.bites || 0) + 1;
-      if (t.bites <= 3) showPrompt(`A bite! Press ${net.mode === "local" && i === 1 ? "/" : "F"} now!`, FISH_BITE);
+      // and every time when the float is off the screen (fishing from far back)
+      const sp = f.float.position.clone().project(camera), offScreen = Math.abs(sp.x) > 0.95 || Math.abs(sp.y) > 0.95 || sp.z > 1;
+      if (t.bites <= 3 || offScreen) showPrompt(`A bite! Press ${net.mode === "local" && i === 1 ? "/" : "F"} now!`, FISH_BITE);
     }
     else if (f.phase === "bite" && clock > f.until) { showPrompt("It got away.", 2); stopFishing(i); }
     else if (f.phase === "done" && clock > f.until) stopFishing(i);
