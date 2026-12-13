@@ -3018,6 +3018,8 @@ function addToAlbum(kind, dir, name = ANIMAL_NAMES[kind] || kind) {
   album.push({ kind, name, place, date, photo: null });
   pendingPhoto = { kind, dir: dir.clone() };
   showPrompt(`A new page in your album: ${name}. (B to open)`, 4);
+  const btn = document.getElementById("albumBtn"); // Dec 13: the Album button glows too
+  if (btn) { btn.classList.remove("glow"); void btn.offsetWidth; btn.classList.add("glow"); setTimeout(() => btn.classList.remove("glow"), 3200); }
   return true;
 }
 function takePhoto() { // crop a small picture around the animal from what was just drawn
@@ -3364,15 +3366,66 @@ function stopFishing(i, fromNetwork = false) {
   t.fishing = null;
   if (!fromNetwork && calm.onFish) calm.onFish("stop");
 }
+// Dec 13 (my play test: "you never see the fish you caught, so it does not feel like a catch"):
+// the fish jumps out of the water in an arc to you, flipping, with a splash; at the top of the
+// jump, sparkles and "Nice catch!", and its album page (the photo is taken mid-jump); then it
+// lands in your hands and the Album button glows. Both screens play it (the friend's "got").
+const FISH_COLORS = { koi: "#f08a4b", salmon: "#ef9a86", cod: "#a9b4a6", clownfish: "#f39a3d", piranha: "#c96a5a",
+  catfish: "#8a7d6b", pufferfish: "#e8c86a", sardine: "#a8c4d4", golden: "#f3c25c" };
+const JUMP_TIME = 1.2;
+const fishJumps = [];
+function makeFishMesh(color) {
+  const g = new THREE.Group(), mat = paint({ color, brush: 0.05 });
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.05, 14, 10), mat); body.scale.set(0.7, 0.9, 1.6); g.add(body);
+  const tail = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.07, 4), mat); tail.rotation.x = Math.PI / 2; tail.scale.set(0.25, 1, 1); tail.position.z = -0.1; g.add(tail);
+  const fin = new THREE.Mesh(new THREE.ConeGeometry(0.02, 0.05, 4), mat); fin.position.y = 0.045; fin.scale.set(0.3, 1, 1); g.add(fin);
+  const eye = new THREE.MeshBasicMaterial({ color: "#2b2730" });
+  [-1, 1].forEach((sx) => { const e = new THREE.Mesh(new THREE.SphereGeometry(0.009, 6, 4), eye); e.position.set(sx * 0.03, 0.012, 0.05); g.add(e); });
+  g.userData.tail = tail;
+  drawAfterCircle(g);
+  return g;
+}
+function splash(at, up) { // water drops
+  for (let k = 0; k < 10; k++) {
+    spark(at, k % 2 ? "#cfeaf2" : "#ffffff", 0.05 + Math.random() * 0.03, 0.3, false);
+    sparkles[sparkles.length - 1].v.addScaledVector(up, 0.35 + Math.random() * 0.25);
+  }
+}
 function catchFish(i, kind, fromNetwork = false) {
   const t = travelers[i], f = t.fishing;
   const fish = kind === "golden" ? GOLDEN : FISH.find((x) => x.kind === kind);
   if (!fish) return;
-  say(t, `\u{1F41F} ${fish.name}!`, 3);
-  addToAlbum("fish-" + fish.kind, f ? f.spot : t.dir, fish.name);
-  if (f) { f.phase = "done"; f.until = clock + 1.2; } // put the rod away soon
-  playChord();
+  const spot = f ? f.spot.clone() : t.dir.clone();
+  const mesh = makeFishMesh(FISH_COLORS[fish.kind] || "#a8c4d4");
+  mesh.scale.setScalar(fish.kind === "golden" ? 1.3 : 1);
+  scene.add(mesh);
+  fishJumps.push({ mesh, i, fish, spot, born: clock, top: false });
+  splash(spot.clone().multiplyScalar(R + 0.02), spot);
+  if (f) { f.phase = "done"; f.until = clock + JUMP_TIME + 0.2; } // put the rod away after the jump
   if (!fromNetwork && calm.onFish) calm.onFish("got", fish.kind);
+}
+function updateFishJumps() {
+  for (let k = fishJumps.length - 1; k >= 0; k--) {
+    const j = fishJumps[k], t = travelers[j.i], u = Math.min(1, (clock - j.born) / JUMP_TIME);
+    const from = j.spot.clone().multiplyScalar(R + 0.01);
+    const to = t.body.position.clone().addScaledVector(t.dir, 0.55 * PEOPLE);   // your hands
+    const up = from.clone().normalize();
+    const pos = from.clone().lerp(to, u).addScaledVector(up, Math.sin(Math.PI * u) * 0.45);
+    const next = from.clone().lerp(to, Math.min(1, u + 0.02)).addScaledVector(up, Math.sin(Math.PI * Math.min(1, u + 0.02)) * 0.45);
+    j.mesh.position.copy(pos);
+    j.mesh.up.copy(up); j.mesh.lookAt(next);
+    j.mesh.rotateZ(u * Math.PI * 2);                                        // a flip in the air
+    j.mesh.userData.tail.rotation.y = Math.sin(clock * 30) * 0.5;           // the tail wiggles
+    if (!j.top && u >= 0.5) {                                               // the top of the jump
+      j.top = true;
+      burst(pos, scene);
+      say(t, `Nice catch! ${j.fish.name}!`, 2.5);
+      playChord();
+      const isNew = addToAlbum("fish-" + j.fish.kind, pos.clone().normalize(), j.fish.name); // photo mid-jump
+      if (!isNew) showPrompt(`${j.fish.name}! (already in your album)`, 2.5);
+    }
+    if (u >= 1) { burst(to, scene); scene.remove(j.mesh); j.mesh.traverse((m) => { if (m.isMesh) m.geometry.dispose(); }); fishJumps.splice(k, 1); }
+  }
 }
 
 function fishKey(i) {
@@ -3403,13 +3456,19 @@ function updateFishing() {
     if (!f) return;
     if (t.moving || t.trying || room.active || t.boat != null) { if (!isRemote(t)) stopFishing(i); else if (room.active) stopFishing(i, true); return; }
     t.limbs.armR.rotation.x = -1.0; // hold the rod
-    const dip = f.phase === "bite" ? 0.03 + Math.sin(clock * 20) * 0.012 : Math.sin(clock * 2 + i) * 0.004;
+    const dip = f.phase === "bite" ? 0.05 + Math.sin(clock * 24) * 0.02 : Math.sin(clock * 2 + i) * 0.004; // Dec 13: a bigger, faster dip
+    if (f.phase === "bite" && Math.random() < 0.35) splash(f.float.position, f.spot);                     // and drops around it
     f.float.position.copy(f.spot).multiplyScalar(R + 0.01 - dip);
     const tip = f.rod.localToWorld(new THREE.Vector3(0, 1.0, 0));
     const pts = f.line.geometry.attributes.position;
     pts.setXYZ(0, tip.x, tip.y, tip.z); pts.setXYZ(1, f.float.position.x, f.float.position.y, f.float.position.z); pts.needsUpdate = true;
     if (isRemote(t)) return; // the friend's own computer decides bites
-    if (f.phase === "wait" && clock > f.until) { f.phase = "bite"; f.until = clock + FISH_BITE; say(t, "!", FISH_BITE); tone(880, 0, 0.3, 0.05, "triangle"); }
+    if (f.phase === "wait" && clock > f.until) {
+      f.phase = "bite"; f.until = clock + FISH_BITE; say(t, "!", FISH_BITE); tone(880, 0, 0.3, 0.05, "triangle"); tone(1175, 0.12, 0.25, 0.04, "triangle");
+      // Dec 13 (classmates: "when do I press?"): say it in words the first three times
+      t.bites = (t.bites || 0) + 1;
+      if (t.bites <= 3) showPrompt(`A bite! Press ${net.mode === "local" && i === 1 ? "/" : "F"} now!`, FISH_BITE);
+    }
     else if (f.phase === "bite" && clock > f.until) { showPrompt("It got away.", 2); stopFishing(i); }
     else if (f.phase === "done" && clock > f.until) stopFishing(i);
   });
@@ -3931,6 +3990,7 @@ function playChord() { // the wonder: a slow, warm chord
   [261.63, 329.63, 392, 523.25, 659.25].forEach((f, k) => tone(f, k * 0.25, 3.5, 0.05, "sine"));
 }
 function tone(freq, delay, len, vol, type) {
+  if (!sound.on || !sound.ctx) return; // Dec 13: no sound yet (or sound off) -> skip, instead of an error that stopped fishing
   const now = sound.ctx.currentTime + delay;
   const osc = sound.ctx.createOscillator(), g = sound.ctx.createGain();
   osc.type = type; osc.frequency.value = freq;
@@ -3995,6 +4055,7 @@ function loop(now) {
   updateActions(dt);
   flightLook();
   updateFishing();
+  updateFishJumps();
   updateContinent(dt);
   clouds.rotation.y += dt * 0.01;
   updateAnimals(dt);

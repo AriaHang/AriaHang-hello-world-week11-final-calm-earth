@@ -400,3 +400,7 @@ body.bright .side-panel { background: rgba(255, 250, 240, 0.6); color: #2f2a24; 
   .prompt { bottom: auto; top: calc(108px + env(safe-area-inset-top, 0px)); }
   .chat-log { bottom: calc(150px + env(safe-area-inset-bottom, 0px)); left: 180px; }
 }
+/* Dec 13: the Album button glows when a new page is added (a caught fish, a new animal) */
+@keyframes albumGlow { 0%, 100% { box-shadow: 0 0 0 0 rgba(243, 194, 92, 0); } 40% { box-shadow: 0 0 0 6px rgba(243, 194, 92, 0.85); } }
+.dock button.glow { animation: albumGlow 1s ease-in-out 3; }
+@media (prefers-reduced-motion: reduce) { .dock button.glow { animation: none; outline: 3px solid #f3c25c; } }
