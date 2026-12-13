@@ -3341,9 +3341,16 @@ const lineMat = new THREE.LineBasicMaterial({ color: "#f4efe4" });
 // works up to FISH_SHORE from the coast (about 1.5 travelers wide).
 const FISH_SHORE = 2.5;   // degrees from the coast
 const NEAR_WATER = 6;     // closer than this: "a bit closer"
+// Lakes are added on top of the land map, so next to a lake "coast" still
+// says how far the sea is. For fishing, also count how far the lake edge is.
+function lakeEdge(n) { // degrees from the nearest lake edge (big if no lake is near)
+  let best = 99;
+  for (const p of LAKE_V) best = Math.min(best, THREE.MathUtils.radToDeg(n.angleTo(p.dir) - p.r));
+  return best;
+}
 function fishSpot(t) { // a spot on the water in front of you (or null)
   const way = waterDirection(t.dir);
-  for (const r of [0.5, 0.7, 0.9, 1.1, 1.3, 1.5]) {
+  for (const r of [0.25, 0.35, 0.5, 0.7, 0.9, 1.1, 1.3, 1.5]) { // near first, so narrow lakes work
     const p = t.dir.clone().addScaledVector(way, r / R).normalize();
     if (!landAt(p).land) return p;
   }
@@ -3439,9 +3446,13 @@ function fishKey(i) {
   if (!t || room.active || t.boat != null || t.flight || isRemote(t)) return;
   const f = t.fishing;
   if (!f) {
-    const here = landAt(t.dir);
-    const spot = here.land && here.coast < FISH_SHORE ? fishSpot(t) : null;
-    if (!spot) { showPrompt(here.land && here.coast < NEAR_WATER ? "A bit closer to the water, then F." : "Stand by the water to fish.", 2.5); return; }
+    const here = landAt(t.dir), shore = Math.min(here.coast, lakeEdge(t.dir));
+    const spot = here.land && shore < FISH_SHORE ? fishSpot(t) : null;
+    if (!spot) {
+      const say = nearRiver(t.dir, 0.5) ? "Rivers are too small. Find the sea or a lake."
+        : here.land && shore < NEAR_WATER ? "A bit closer to the water, then F." : "Stand by the water to fish.";
+      showPrompt(say, 2.5); return;
+    }
     startFishing(i, spot);
     const other = travelers[1 - i];
     const friendClose = other.fishing && distOnPlanet(other.dir, t.dir) < 2;
