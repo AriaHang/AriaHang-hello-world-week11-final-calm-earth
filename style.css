@@ -145,7 +145,7 @@ kbd {
   border: 1px solid var(--chip-line); border-radius: 4px;
   padding: 0 5px; margin-right: 2px; background: var(--chip);
 }
-.placeholder-note { /* Dec 7: under the title, so the bag has the bottom-right corner */
+.placeholder-note { /* Dec 7: under the title, so the buttons have the bottom-right corner */
   left: 24px; top: calc(72px + env(safe-area-inset-top, 0px)); text-align: left !important;
   font-size: 12px; color: var(--soft); max-width: 260px; text-align: right;
 }
@@ -167,7 +167,7 @@ kbd {
   flex: 1; min-width: 0; font: inherit; font-size: 13px; color: var(--text);
   background: rgba(0,0,0,0.25); border: 1px solid var(--chip-line); border-radius: 8px; padding: 7px 10px;
 }
-#joinClose { margin-top: 16px; }
+.join-note { margin: 14px 0 0; font-size: 14px; color: var(--soft); }
 .whoami {
   position: fixed; left: 24px; top: calc(80px + env(safe-area-inset-top, 0px)); margin: 0; z-index: 2;
   font-size: 14px; color: var(--soft);
@@ -218,7 +218,7 @@ kbd {
   background: linear-gradient(#a8874f, #e2cfa5 45%, #9c7c48);
 }
 .map-panel::before { top: -7px; } .map-panel::after { bottom: -7px; }
-#mapClose { color: #3f3328; background: #efe2c4; border-color: #b8995f; }
+.map-panel .panel-head { width: 100%; color: #3f3328; }
 @media (prefers-reduced-motion: reduce) { .map-panel { transition: none; } }
 /* The album (world.js: album; online.js fills it) */
 .album-panel {
@@ -237,39 +237,46 @@ kbd {
 .album-card figcaption { margin-top: 6px; font-size: 13px; line-height: 1.35; }
 .album-card strong { display: block; font-size: 15px; }
 .album-empty { margin: 0; opacity: 0.8; }
-#albumClose { align-self: center; color: #3f3328; background: #efe2c4; border-color: #b8995f; }
+
 /* Wardrobe: hair, colors and hats */
 .ward-panel { max-height: calc(100% - 220px); overflow: auto; }
 .ward-title { flex-basis: 100%; margin: 6px 0 0; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; opacity: 0.75; }
 .swatches { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 6px; }
 .swatch { width: 28px; height: 28px; min-width: 0; padding: 0; border-radius: 50%; border: 2px solid rgba(255,255,255,0.6); }
 .swatch[aria-pressed="true"] { outline: 3px solid currentColor; outline-offset: 1px; }
-/* ---------- Dec 7: party-game style layout ----------
-   right: the bag button; bottom: the chat bar; left: the chat list */
-.bag-btn {
+/* ---------- Dec 12: buttons on the right, and one way to close every panel ----------
+   right: Emotes, Wardrobe, Map, Album; bottom: the chat bar; left: the chat list */
+.dock {
   position: fixed; z-index: 4; right: 24px; bottom: calc(24px + env(safe-area-inset-bottom, 0px));
-  width: 72px; height: 72px; border-radius: 22px; padding: 0; font-size: 30px;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0;
+  display: flex; flex-direction: column; gap: 10px;
 }
-.bag-btn span { font-size: 12px; }
-.bag-panel {
-  position: fixed; z-index: 6; right: 24px; bottom: calc(108px + env(safe-area-inset-bottom, 0px));
-  width: min(360px, calc(100% - 48px)); padding: 14px 16px 16px; border-radius: 18px;
-  background: rgba(20, 34, 44, 0.95); color: #eef3ef; border: 1px solid var(--chip-line);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+.dock button {
+  position: relative; width: 72px; height: 64px; padding: 4px 0 0; border-radius: 18px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 12px;
 }
-body.bright .bag-panel { background: rgba(255, 250, 240, 0.97); color: #2f2a24; }
-.bag-panel[hidden] { display: none; }
-.bag-title { margin: 6px 0 6px; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; opacity: 0.75; }
-.bag-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
-.bag-grid button {
+.dock .ico { font-size: 24px; line-height: 1; }
+.dock kbd { position: absolute; top: 4px; right: 4px; font-size: 10px; padding: 0 4px; margin: 0; }
+.dock button[aria-expanded="true"] { outline: 3px solid var(--text); outline-offset: 1px; }
+/* Panels that open beside the buttons */
+.side-panel {
+  position: fixed; z-index: 6; right: 112px; bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  width: min(380px, calc(100% - 136px)); max-height: calc(100% - 140px); overflow: auto; padding: 12px 14px 14px;
+  border-radius: 18px; background: rgba(20, 34, 44, 0.95); color: #eef3ef; border: 1px solid var(--chip-line);
+  display: flex; flex-direction: column; gap: 8px; font-size: 14px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+}
+body.bright .side-panel { background: rgba(255, 250, 240, 0.97); color: #2f2a24; }
+.side-panel[hidden] { display: none; }
+.emote-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.emote-grid button {
   display: flex; flex-direction: column; align-items: center; gap: 4px;
   padding: 10px 4px 8px; border-radius: 14px; font-size: 22px; min-height: 64px;
 }
-.bag-grid button span { font-size: 12px; line-height: 1.2; }
-.keys-panel { right: 24px; bottom: calc(108px + env(safe-area-inset-bottom, 0px)); width: min(520px, calc(100% - 48px)); }
-.keys-panel p { margin: 0; font-size: 13px; line-height: 1.6; }
-.keys-panel button { align-self: flex-end; }
+.emote-grid button span { font-size: 12px; line-height: 1.2; }
+/* The same header on every panel: its name on the left, "✕ Close" on the right */
+.panel-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 4px; text-align: left; }
+.panel-head h2 { margin: 0; font-size: 20px; font-weight: 400; }
+.panel-close { flex: none; min-height: 36px; padding: 6px 12px; font-size: 14px; }
+.map-panel .panel-close, .album-panel .panel-close, .help-panel .panel-close { color: #3f3328; background: #efe2c4; border-color: #b8995f; }
 
 .chat-bar {
   position: fixed; z-index: 4; left: 50%; transform: translateX(-50%);
@@ -304,15 +311,15 @@ body.bright .bag-panel { background: rgba(255, 250, 240, 0.97); color: #2f2a24; 
 .hint { bottom: calc(120px + env(safe-area-inset-bottom, 0px)); }
 .prompt { bottom: calc(170px + env(safe-area-inset-bottom, 0px)); }
 @media (pointer: coarse) {
-  .bag-btn { bottom: calc(140px + env(safe-area-inset-bottom, 0px)); }
-  .bag-panel, .keys-panel { bottom: calc(224px + env(safe-area-inset-bottom, 0px)); }
+  .dock kbd { display: none; } /* no keyboard on a phone */
+  .panel-close { min-height: 44px; }
   .chat-bar, .quick-row { width: calc(100% - 360px); min-width: 220px; }
 }
 @media (max-width: 700px) {
   .chat-bar, .quick-row { left: 16px; right: 16px; width: auto; transform: none; bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
   .quick-row { bottom: calc(142px + env(safe-area-inset-bottom, 0px)); }
 }
-/* How to play (the Settings button, or "How to play" in the bag) */
+/* How to play (the button at the top right) */
 .help-panel {
   position: fixed; z-index: 8; left: 50%; top: 50%; transform: translate(-50%, -50%);
   width: min(640px, calc(100% - 32px)); max-height: calc(100% - 120px); overflow: auto;
@@ -320,8 +327,6 @@ body.bright .bag-panel { background: rgba(255, 250, 240, 0.97); color: #2f2a24; 
   box-shadow: 0 18px 50px rgba(0, 0, 0, 0.35); font-size: 15px; line-height: 1.55;
 }
 .help-panel[hidden] { display: none; }
-.help-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.help-head h2 { margin: 0; font-size: 24px; font-weight: 400; }
 .help-panel button { color: #2f2a24; background: #efe2c4; border-color: #c8b48a; }
 .help-lead { margin: 8px 0 4px; color: #5b5146; }
 .help-panel h3 { margin: 16px 0 4px; font-size: 16px; color: #8a5a1a; }
@@ -348,3 +353,16 @@ body.bright .bag-panel { background: rgba(255, 250, 240, 0.97); color: #2f2a24; 
 .sign-card[hidden] { display: none; }
 .sign-card h3 { margin: 0 0 4px; font-size: 16px; color: #8a5a1a; font-weight: 600; }
 .sign-card p { margin: 0; font-size: 14px; line-height: 1.45; }
+/* Short screens (a phone turned sideways): smaller buttons so the column fits */
+@media (max-height: 520px) {
+  .dock { gap: 6px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
+  .dock button { width: 60px; height: 52px; }
+  .dock .ico { font-size: 20px; }
+  .side-panel { bottom: calc(12px + env(safe-area-inset-bottom, 0px)); right: 84px; max-height: calc(100% - 24px); }
+}
+/* Narrow screens (a phone held upright): the chat bar is full width, so the buttons sit above it */
+@media (max-width: 700px) {
+  .dock { bottom: calc(150px + env(safe-area-inset-bottom, 0px)); right: 16px; }
+  .side-panel { bottom: calc(150px + env(safe-area-inset-bottom, 0px)); right: 100px; width: calc(100% - 116px); max-height: calc(100% - 260px); }
+  .emote-grid { grid-template-columns: repeat(3, 1fr); }
+}

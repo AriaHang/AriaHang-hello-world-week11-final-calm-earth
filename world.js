@@ -1569,7 +1569,7 @@ window.addEventListener("keydown", (e) => {
   if (e.code === "KeyC" && calm.openChat) { e.preventDefault(); calm.openChat(); }
   if (e.code === "KeyG" && calm.openBag) calm.openBag();
   if (e.code === "KeyH" && calm.openWardrobe) calm.openWardrobe();
-  if (e.code === "KeyQ") toggleMap();
+  if (e.code === "KeyQ") (calm.openMap || toggleMap)();
   if (e.code === "KeyF") fishKey(net.mode === "local" ? 0 : net.me);
   if (e.code === "Slash" && net.mode === "local") fishKey(1);
   if (e.code === "KeyB" && calm.openAlbum) calm.openAlbum();

@@ -18,16 +18,16 @@ It is for me and my friends, especially friends who live far away. The proposal 
 2. **From a fresh clone:** `git clone https://github.com/ariahang/AriaHang-hello-world-week11-final-calm-earth.git`, then double-click `index.html`. No install and no server.
 3. **With a friend far away:** on the online link, press **Play with a friend** and send the link or QR code.
 
-Press **Space** to enter the earth. **⚙️ Settings → How to play** lists everything in the game.
+Press **Space** to enter the earth. **❔ How to play** (top right) lists everything in the game.
 
 | Action | Traveler 1 | Traveler 2 |
 |---|---|---|
 | Walk (and row a boat) | W A S D | Arrow keys |
 | Call your friend · go in a door · get on a boat (both stand there) | E | Enter |
 | Look closer / whole earth | Space or double-click | |
-| Bag (emotes, actions, wardrobe, map, album) | G | G |
+| Buttons on the right: Emotes (with actions) · Wardrobe · Map · Album | G · H · Q · B | G · H · Q · B |
 | Emotes · actions (jump, spin, dance, high five) | 1–3 · 4–7 | 8 9 0 · U I O P |
-| Chat · wardrobe · fish · album · map | C · H · F · B · Q | C · H · / · B · Q |
+| Chat · fish | C · F | C · / |
 | Time-lapse · next month · back to now | T · Shift+T · N | |
 | Sound · start over | M · R | |
 

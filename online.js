@@ -265,8 +265,7 @@ function closePanel() {
   joinPanel.hidden = true;
   joinBtn.setAttribute("aria-expanded", "false");
 }
-joinBtn.addEventListener("click", () => (joinPanel.hidden ? openPanel() : closePanel()));
-$("joinClose").addEventListener("click", () => { closePanel(); joinBtn.focus(); });
+joinBtn.addEventListener("click", () => (joinPanel.hidden ? (closePanelsBut("joinPanel"), openPanel()) : closePanel()));
 $("copyBtn").addEventListener("click", async () => {
   const input = $("inviteLink");
   try { await navigator.clipboard.writeText(input.value); } catch (e) { input.select(); document.execCommand("copy"); }
@@ -329,26 +328,47 @@ if (window.matchMedia("(pointer: coarse)").matches) {
   setInterval(() => { if (active !== null && me().input) me().input.time = performance.now(); }, 100);
 }
 
-// ---------- the bag (Dec 7): emotes, actions, wardrobe, map, album, keys ----------
-const closeBag = () => { $("bagPanel").hidden = true; $("bagBtn").setAttribute("aria-expanded", "false"); };
+// ---------- panels (Dec 12, class feedback) ----------
+// Every panel closes the same way: "✕ Close" at its top right, the same button again, or Esc.
+// Opening one panel closes the others. Buttons on the right: Emotes, Wardrobe, Map, Album.
+const panelClosers = {}; // panel id -> how to close it
+function closePanelsBut(keep) {
+  for (const id in panelClosers) if (id !== keep && !$(id).hidden) panelClosers[id]();
+}
+function setPanel(id, btnId, show) { // show or hide a simple panel, and tell its button
+  $(id).hidden = !show;
+  if (btnId) $(btnId).setAttribute("aria-expanded", String(show));
+  if (show) closePanelsBut(id);
+}
+panelClosers.joinPanel = closePanel;
 {
-  const btn = $("bagBtn"), panel = $("bagPanel");
-  const open = (show) => { panel.hidden = !show; btn.setAttribute("aria-expanded", String(show)); };
-  calm.openBag = () => open(panel.hidden);
-  btn.addEventListener("click", () => open(panel.hidden));
-  panel.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => {
-    const who = calm.net.mode === "local" ? 0 : calm.net.me; // on one screen the bag is for traveler 1
+  // Emotes and actions (they used to be in the bag)
+  const open = (show) => setPanel("emotePanel", "emoteBtn", show);
+  panelClosers.emotePanel = () => open(false);
+  calm.openBag = () => open($("emotePanel").hidden); // G
+  $("emoteBtn").addEventListener("click", () => open($("emotePanel").hidden));
+  $("emotePanel").querySelectorAll("button[data-act], button[data-emote]").forEach((b) => b.addEventListener("click", () => {
+    const who = calm.net.mode === "local" ? 0 : calm.net.me; // on one screen the buttons are for traveler 1
     if (b.dataset.act != null) calm.act(who, Number(b.dataset.act));
-    else if (b.dataset.emote != null) calm.emote(who, Number(b.dataset.emote));
-    else if (b.dataset.open === "ward") calm.openWardrobe();
-    else if (b.dataset.open === "map") calm.toggleMap(true);
-    else if (b.dataset.open === "album") calm.openAlbum();
-    else if (b.dataset.open === "keys") $("keysPanel").hidden = !$("keysPanel").hidden;
+    else calm.emote(who, Number(b.dataset.emote));
     open(false);
   }));
-  const help = (show) => { $("keysPanel").hidden = !show; $("helpBtn").setAttribute("aria-expanded", String(show)); if (show) $("keysClose").focus(); };
-  $("keysClose").addEventListener("click", () => help(false));
-  $("helpBtn").addEventListener("click", () => help($("keysPanel").hidden)); // Settings: how to play
+  // How to play (top right)
+  const help = (show) => setPanel("keysPanel", "helpBtn", show);
+  panelClosers.keysPanel = () => help(false);
+  $("helpBtn").addEventListener("click", () => help($("keysPanel").hidden));
+  // The map (drawn in world.js)
+  const map = (show) => { if (show) closePanelsBut("mapPanel"); calm.toggleMap(show); $("mapBtn").setAttribute("aria-expanded", String(show)); };
+  panelClosers.mapPanel = () => map(false);
+  const mapOpen = () => $("mapPanel").classList.contains("open"); // (it folds away over 0.45 s)
+  calm.openMap = () => map(!mapOpen()); // Q
+  $("mapBtn").addEventListener("click", () => map(!mapOpen()));
+  // Every "✕ Close" button
+  document.querySelectorAll(".panel-close").forEach((b) => b.addEventListener("click", () => {
+    const id = b.closest("section").id;
+    if (panelClosers[id]) panelClosers[id]();
+  }));
+  window.addEventListener("keydown", (e) => { if (e.key === "Escape") closePanelsBut(null); });
 }
 
 // ---------- chat bar (bottom) and quick phrases ----------
@@ -377,7 +397,7 @@ let sayTimes = []; // when the friend's last messages came (to ignore flooding)
 
 // ---------- wardrobe (hats) ----------
 {
-  const btn = $("bagBtn"), panel = $("wardPanel"), list = $("wardList"), who = $("wardWho");
+  const panel = $("wardPanel"), list = $("wardList"), who = $("wardWho");
   let wearer = 0; // on one screen: who wears it
   const fill = () => {
     list.textContent = "";
@@ -417,12 +437,13 @@ let sayTimes = []; // when the friend's last messages came (to ignore flooding)
     });
   };
   const open = (show) => {
-    panel.hidden = !show;
+    setPanel("wardPanel", "wardBtn", show);
     who.hidden = calm.net.mode !== "local";
-    if (show) { closeBag(); fill(); }
+    if (show) fill();
   };
-  calm.openWardrobe = () => open(panel.hidden);
-  window.addEventListener("keydown", (e) => { if (e.key === "Escape") open(false); });
+  panelClosers.wardPanel = () => open(false);
+  calm.openWardrobe = () => open(panel.hidden); // H
+  $("wardBtn").addEventListener("click", () => open(panel.hidden));
   who.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => {
     wearer = Number(b.dataset.who);
     who.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
@@ -430,8 +451,6 @@ let sayTimes = []; // when the friend's last messages came (to ignore flooding)
   }));
 }
 
-// ---------- treasure map buttons ----------
-$("mapClose").addEventListener("click", () => calm.toggleMap(false));
 
 // ---------- album ----------
 {
@@ -453,8 +472,8 @@ $("mapClose").addEventListener("click", () => calm.toggleMap(false));
       fig.appendChild(cap); list.appendChild(fig);
     });
   };
-  const open = (show) => { panel.hidden = !show; if (show) { closeBag(); fill(); } };
-  calm.openAlbum = () => open(panel.hidden);
-  $("albumClose").addEventListener("click", () => open(false));
+  const open = (show) => { setPanel("albumPanel", "albumBtn", show); if (show) fill(); };
+  panelClosers.albumPanel = () => open(false);
+  calm.openAlbum = () => open(panel.hidden); // B
+  $("albumBtn").addEventListener("click", () => open(panel.hidden));
 }
-window.addEventListener("keydown", (e) => { if (e.key === "Escape") { $("albumPanel").hidden = true; $("keysPanel").hidden = true; closeBag(); } });
