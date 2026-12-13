@@ -1803,14 +1803,17 @@ function updateFlowers() {
 const lineGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
 const line = new THREE.Line(lineGeo, new THREE.LineDashedMaterial({ color: "#ffffff", dashSize: 0.12, gapSize: 0.18, transparent: true, opacity: 0.8 }));
 scene.add(line);
+line.computeLineDistances();
+const lineA = new THREE.Vector3(), lineB = new THREE.Vector3();
 function updateLine() {
   line.visible = isTogether();
   if (!line.visible) return;
   const [a, b] = travelers;
-  lineGeo.setFromPoints([
-    a.body.position.clone().addScaledVector(a.dir, 0.35 * PEOPLE),
-    b.body.position.clone().addScaledVector(b.dir, 0.35 * PEOPLE)]);
-  line.computeLineDistances();
+  lineA.copy(a.body.position).addScaledVector(a.dir, 0.35 * PEOPLE);
+  lineB.copy(b.body.position).addScaledVector(b.dir, 0.35 * PEOPLE);
+  // Move the two ends of the same line. (Making a new line every frame left the old one in graphics memory.)
+  lineGeo.attributes.position.setXYZ(0, lineA.x, lineA.y, lineA.z).setXYZ(1, lineB.x, lineB.y, lineB.z).needsUpdate = true;
+  lineGeo.attributes.lineDistance.setX(1, lineA.distanceTo(lineB)).needsUpdate = true;
 }
 
 // ---------------------------------------------------------------------
@@ -3999,6 +4002,10 @@ function loop(now) {
   if (pendingPhoto) takePhoto(); // right after drawing, while the picture is still there
   requestAnimationFrame(loop);
 }
+// Warm-up (warmup.js): draw the house rooms and the whole earth once before the opening, so the fly-in does not stop
+// to prepare shaders and pictures. The earth is drawn last, so it is the picture that shows.
+warmUp(renderer, roomScene, roomCam, () => renderer.render(roomScene, roomCam));
+warmUp(renderer, scene, camera, () => renderer.render(scene, camera));
 requestAnimationFrame(loop);
 document.getElementById("loading").classList.add("done"); // the earth is ready
 
