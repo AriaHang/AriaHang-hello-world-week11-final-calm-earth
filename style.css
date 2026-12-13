@@ -257,7 +257,12 @@ kbd {
   position: relative; width: 72px; height: 64px; padding: 4px 0 0; border-radius: 18px;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 12px;
 }
-.dock .ico { font-size: 24px; line-height: 1; }
+/* Dec 13: icons drawn for the game (inline SVG in index.html), not phone emoji */
+.dock .ico { width: 32px; height: 32px; overflow: visible; }
+.emote-grid .ico { width: 34px; height: 34px; overflow: visible; }
+.ico-inline { width: 22px; height: 22px; vertical-align: -6px; margin-right: 6px; overflow: visible; }
+.ico-chat { width: 22px; height: 22px; vertical-align: -5px; overflow: visible; }
+.ico-x { width: 14px; height: 14px; vertical-align: -2px; margin-right: 5px; }
 .dock kbd { position: absolute; top: 4px; right: 4px; font-size: 10px; padding: 0 4px; margin: 0; }
 .dock button[aria-expanded="true"] { outline: 3px solid var(--text); outline-offset: 1px; }
 /* Panels that open beside the buttons */
@@ -363,7 +368,7 @@ body.bright .side-panel { background: rgba(255, 250, 240, 0.6); color: #2f2a24; 
 @media (max-height: 520px) {
   .dock { gap: 6px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
   .dock button { width: 60px; height: 52px; }
-  .dock .ico { font-size: 20px; }
+  .dock .ico { width: 26px; height: 26px; }
   .side-panel { bottom: calc(12px + env(safe-area-inset-bottom, 0px)); right: 84px; max-height: calc(100% - 24px); }
 }
 /* Narrow screens (a phone held upright): the chat bar is full width, so the buttons sit above it */

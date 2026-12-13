@@ -7,6 +7,126 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
+  <!-- Calm Earth UI icons, Dec 13. Drawn for the game: soft round shapes, the game's colors,
+       one outline color (#4a3b30) and width (2.4). 48 x 48. -->
+  <defs>
+    <!-- an even cream outline around each icon, like a sticker (same width in every direction) -->
+    <filter id="sticker" x="-20%" y="-20%" width="140%" height="140%">
+      <feMorphology in="SourceAlpha" operator="dilate" radius="2.2" result="grow"/>
+      <feFlood flood-color="#f7f1e6"/><feComposite in2="grow" operator="in" result="edge"/>
+      <feMerge><feMergeNode in="edge"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <style>.ci-o{stroke:#4a3b30;stroke-width:2.4;stroke-linejoin:round;stroke-linecap:round}.ci-l{fill:none;stroke:#4a3b30;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}.ci-hl{fill:#fff;opacity:.55}</style>
+  </defs>
+
+  <!-- wave: an open hand with two small motion lines -->
+  <symbol id="i-wave" viewBox="0 0 48 48">
+    <path class="ci-o" fill="#f3d2b3" d="M15 26 V15 a3 3 0 0 1 6 0 V23 V11 a3 3 0 0 1 6 0 V23 V13 a3 3 0 0 1 6 0 V25 V19 a3 3 0 0 1 6 0 V30 c0 8 -6 13 -13 13 c-5 0 -8 -2 -11 -6 l-5 -7 a3 3 0 0 1 5 -4 z"/>
+    <path class="ci-l" d="M9 12 q-3 4 0 8 M6 9 q-5 7 0 14"/>
+  </symbol>
+
+  <!-- heart -->
+  <symbol id="i-heart" viewBox="0 0 48 48">
+    <path class="ci-o" fill="#e8897f" d="M24 41 C12 33 6 26 6 18 a9 9 0 0 1 18 -3 a9 9 0 0 1 18 3 c0 8 -6 15 -18 23 z"/>
+    <ellipse class="ci-hl" cx="15" cy="16" rx="3.5" ry="2.2" transform="rotate(-35 15 16)"/>
+  </symbol>
+
+  <!-- follow me: two footprints and a little arrow -->
+  <symbol id="i-follow" viewBox="0 0 48 48">
+    <ellipse class="ci-o" fill="#9cc394" cx="14" cy="31" rx="5" ry="7.5" transform="rotate(-12 14 31)"/>
+    <circle class="ci-o" fill="#9cc394" cx="16.5" cy="20" r="2.6"/>
+    <ellipse class="ci-o" fill="#9cc394" cx="27" cy="23" rx="5" ry="7.5" transform="rotate(12 27 23)"/>
+    <circle class="ci-o" fill="#9cc394" cx="25" cy="12" r="2.6"/>
+    <path class="ci-l" d="M34 36 h9 M39 32 l4 4 l-4 4"/>
+  </symbol>
+
+  <!-- jump: a round up arrow with bounce lines -->
+  <symbol id="i-jump" viewBox="0 0 48 48">
+    <path class="ci-o" fill="#8fc0d6" d="M24 6 L37 20 H29 V31 a3 3 0 0 1 -3 3 h-4 a3 3 0 0 1 -3 -3 V20 H11 z"/>
+    <path class="ci-l" d="M13 40 h22 M17 45 h14"/>
+  </symbol>
+
+  <!-- spin: a curling arrow -->
+  <symbol id="i-spin" viewBox="0 0 48 48">
+    <path d="M24 9 a15 15 0 1 1 -14 10" fill="none" stroke="#4a3b30" stroke-width="8" stroke-linecap="round"/>
+    <path d="M24 9 a15 15 0 1 1 -14 10" fill="none" stroke="#b3a6d6" stroke-width="3.4" stroke-linecap="round"/>
+    <path class="ci-o" fill="#b3a6d6" d="M4 18 L12 12 L16 22 z"/>
+    <circle class="ci-o" fill="#f3c25c" cx="24" cy="24" r="4"/>
+  </symbol>
+
+  <!-- dance: two music notes -->
+  <symbol id="i-dance" viewBox="0 0 48 48">
+    <path class="ci-l" d="M17 33 V11 L37 7 V29"/>
+    <path class="ci-l" d="M17 16 L37 12"/>
+    <ellipse class="ci-o" fill="#e39a62" cx="12.5" cy="34" rx="5.5" ry="4.5" transform="rotate(-20 12.5 34)"/>
+    <ellipse class="ci-o" fill="#dba3bd" cx="32.5" cy="30" rx="5.5" ry="4.5" transform="rotate(-20 32.5 30)"/>
+  </symbol>
+
+  <!-- high five: two palms meeting, a small spark -->
+  <symbol id="i-five" viewBox="0 0 48 48">
+    <path class="ci-o" fill="#f3d2b3" d="M22 44 c-7 0 -12 -5 -12 -12 V21 a2.6 2.6 0 0 1 5 0 V26 V14 a2.6 2.6 0 0 1 5 0 V24 V16 a2.6 2.6 0 0 1 2 -2.5 z"/>
+    <path class="ci-o" fill="#c9926a" d="M26 44 c7 0 12 -5 12 -12 V21 a2.6 2.6 0 0 0 -5 0 V26 V14 a2.6 2.6 0 0 0 -5 0 V24 V16 a2.6 2.6 0 0 0 -2 -2.5 z"/>
+    <path class="ci-l" d="M24 4 v5 M16 7 l2.5 3.5 M32 7 l-2.5 3.5"/>
+  </symbol>
+
+  <!-- side button: emotes (a round smiling face with blush) -->
+  <symbol id="i-emotes" viewBox="0 0 48 48">
+    <circle class="ci-o" fill="#f3c25c" cx="24" cy="24" r="18"/>
+    <circle fill="#4a3b30" cx="18" cy="21" r="2.4"/><circle fill="#4a3b30" cx="30" cy="21" r="2.4"/>
+    <ellipse fill="#e8897f" opacity=".7" cx="14.5" cy="28" rx="3.4" ry="2"/><ellipse fill="#e8897f" opacity=".7" cx="33.5" cy="28" rx="3.4" ry="2"/>
+    <path class="ci-l" d="M19 29 q5 5 10 0"/>
+    <ellipse class="ci-hl" cx="16" cy="13" rx="4" ry="2.2" transform="rotate(-30 16 13)"/>
+  </symbol>
+
+  <!-- side button: wardrobe (a knit hat with a pompom) -->
+  <symbol id="i-wardrobe" viewBox="0 0 48 48">
+    <path class="ci-o" fill="#e29468" d="M9 32 c0 -12 7 -20 15 -20 s15 8 15 20 z"/>
+    <rect class="ci-o" fill="#f7f1e6" x="7" y="30" width="34" height="9" rx="4.5"/>
+    <path class="ci-l" d="M17 31 v7 M24 31 v7 M31 31 v7"/>
+    <circle class="ci-o" fill="#f7f1e6" cx="24" cy="10" r="4.5"/>
+  </symbol>
+
+  <!-- side button: map (folded paper with a red X and a path) -->
+  <symbol id="i-map" viewBox="0 0 48 48">
+    <path class="ci-o" fill="#ecd6a6" d="M6 12 L17 8 L31 12 L42 8 V36 L31 40 L17 36 L6 40 z"/>
+    <path class="ci-l" d="M17 8 V36 M31 12 V40" opacity=".55"/>
+    <path fill="none" stroke="#7aa3bd" stroke-width="2.2" stroke-dasharray="2 3" stroke-linecap="round" d="M11 33 q6 -10 14 -6 t10 -12"/>
+    <path fill="none" stroke="#cc5a50" stroke-width="3" stroke-linecap="round" d="M32 13 l5 5 M37 13 l-5 5"/>
+  </symbol>
+
+  <!-- side button: album (a book with a small photo) -->
+  <symbol id="i-album" viewBox="0 0 48 48">
+    <rect class="ci-o" fill="#9cc394" x="9" y="7" width="30" height="35" rx="4"/>
+    <path class="ci-l" d="M14 7 V42"/>
+    <rect class="ci-o" fill="#f7f1e6" x="19" y="14" width="15" height="13" rx="2"/>
+    <path fill="#7aa3bd" d="M20.5 25.5 l4 -5 l3 3.5 l2 -2 l3 3.5 z"/>
+    <circle fill="#f3c25c" cx="29.5" cy="18" r="1.8"/>
+  </symbol>
+
+  <!-- play with a friend: the two travelers, side by side (their colors) -->
+  <symbol id="i-friend" viewBox="0 0 48 48">
+    <path class="ci-o" fill="#3d6f8f" d="M3 44 c0 -8 4 -12 11 -12 s11 4 11 12 z"/>
+    <circle class="ci-o" fill="#f3dcc7" cx="14" cy="21" r="8"/>
+    <path class="ci-o" fill="#3d6f8f" d="M6 19 a8 8 0 0 1 16 0 z"/>
+    <path class="ci-o" fill="#b0556a" d="M23 44 c0 -8 4 -12 11 -12 s11 4 11 12 z"/>
+    <circle class="ci-o" fill="#f3dcc7" cx="34" cy="21" r="8"/>
+    <path class="ci-o" fill="#b0556a" d="M26 19 a8 8 0 0 1 16 0 z"/>
+    <path fill="#e8897f" d="M24 9 c-2 -3 -6 -1 -4 2 l4 3 l4 -3 c2 -3 -2 -5 -4 -2 z"/>
+  </symbol>
+
+  <!-- quick phrases: a speech bubble with three dots -->
+  <symbol id="i-chat" viewBox="0 0 48 48">
+    <path class="ci-o" fill="#f7f1e6" d="M8 12 a6 6 0 0 1 6 -6 h20 a6 6 0 0 1 6 6 v14 a6 6 0 0 1 -6 6 h-12 l-8 8 v-8 h-0 a6 6 0 0 1 -6 -6 z"/>
+    <circle fill="#7aa3bd" cx="17" cy="19" r="2.6"/><circle fill="#e29468" cx="24" cy="19" r="2.6"/><circle fill="#9cc394" cx="31" cy="19" r="2.6"/>
+  </symbol>
+
+  <!-- close: a soft x (uses the text color) -->
+  <symbol id="i-close" viewBox="0 0 48 48">
+    <path d="M15 15 L33 33 M33 15 L15 33" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>
+  </symbol>
+</svg>
+
   <div id="loading" class="loading"><p class="loading-title">Calm Earth</p><p class="loading-sub">Building a small earth…</p></div>
   <div id="intro" class="intro" hidden aria-live="polite">
     <h2>Calm Earth</h2>
@@ -25,12 +145,12 @@
   <div class="corner top-right">
     <button id="viewBtn" type="button">Look closer</button>
     <button id="soundBtn" type="button" aria-pressed="true">Sound on</button>
-    <button id="joinBtn" type="button" aria-expanded="false" aria-controls="joinPanel">&#x1F46B; Play with a friend</button>
+    <button id="joinBtn" type="button" aria-expanded="false" aria-controls="joinPanel"><svg class="ico-inline" viewBox="0 0 48 48" aria-hidden="true"><g filter="url(#sticker)"><use href="#i-friend"/></g></svg>Play with a friend</button>
     <button id="helpBtn" type="button" aria-expanded="false" aria-controls="keysPanel">How to play</button>
   </div>
 
   <section id="joinPanel" class="join" hidden aria-label="Play with a friend">
-    <div class="panel-head"><h2>Play with a friend</h2><button class="panel-close" type="button" aria-label="Close">&#x2715; Close</button></div>
+    <div class="panel-head"><h2>Play with a friend</h2><button class="panel-close" type="button" aria-label="Close"><svg class="ico-x" viewBox="0 0 48 48" aria-hidden="true"><use href="#i-close"/></svg>Close</button></div>
     <p class="join-status" id="joinStatus">Getting ready…</p>
     <div class="invite">
       <div class="qr" id="qr"></div>
@@ -60,25 +180,25 @@
   <button id="callBtn" class="call-btn" type="button" hidden>Call</button>
   <!-- Right: a column of buttons (Dec 12, class feedback: "everything in one bag does not make sense") -->
   <nav class="dock" aria-label="Emotes, wardrobe, map, album">
-    <button id="emoteBtn" type="button" aria-expanded="false" aria-controls="emotePanel"><span class="ico" aria-hidden="true">&#x1F60A;</span><span>Emotes</span><kbd>G</kbd></button>
-    <button id="wardBtn" type="button" aria-expanded="false" aria-controls="wardPanel"><span class="ico" aria-hidden="true">&#x1F452;</span><span>Wardrobe</span><kbd>H</kbd></button>
-    <button id="mapBtn" type="button" aria-expanded="false" aria-controls="mapPanel"><span class="ico" aria-hidden="true">&#x1F5FA;&#xFE0F;</span><span>Map</span><kbd>Q</kbd></button>
-    <button id="albumBtn" type="button" aria-expanded="false" aria-controls="albumPanel"><span class="ico" aria-hidden="true">&#x1F4D6;</span><span>Album</span><kbd>B</kbd></button>
+    <button id="emoteBtn" type="button" aria-expanded="false" aria-controls="emotePanel"><svg class="ico" viewBox="0 0 48 48" aria-hidden="true"><g filter="url(#sticker)"><use href="#i-emotes"/></g></svg><span>Emotes</span><kbd>G</kbd></button>
+    <button id="wardBtn" type="button" aria-expanded="false" aria-controls="wardPanel"><svg class="ico" viewBox="0 0 48 48" aria-hidden="true"><g filter="url(#sticker)"><use href="#i-wardrobe"/></g></svg><span>Wardrobe</span><kbd>H</kbd></button>
+    <button id="mapBtn" type="button" aria-expanded="false" aria-controls="mapPanel"><svg class="ico" viewBox="0 0 48 48" aria-hidden="true"><g filter="url(#sticker)"><use href="#i-map"/></g></svg><span>Map</span><kbd>Q</kbd></button>
+    <button id="albumBtn" type="button" aria-expanded="false" aria-controls="albumPanel"><svg class="ico" viewBox="0 0 48 48" aria-hidden="true"><g filter="url(#sticker)"><use href="#i-album"/></g></svg><span>Album</span><kbd>B</kbd></button>
   </nav>
   <section id="emotePanel" class="side-panel emote-panel" hidden aria-label="Emotes">
-    <div class="panel-head"><h2>Emotes</h2><button class="panel-close" type="button" aria-label="Close">&#x2715; Close</button></div>
+    <div class="panel-head"><h2>Emotes</h2><button class="panel-close" type="button" aria-label="Close"><svg class="ico-x" viewBox="0 0 48 48" aria-hidden="true"><use href="#i-close"/></svg>Close</button></div>
     <div class="emote-grid">
-      <button type="button" data-emote="0">&#x1F44B;<span>Wave</span></button>
-      <button type="button" data-emote="1">&#x2764;&#xFE0F;<span>Heart</span></button>
-      <button type="button" data-emote="2">&#x1F449;<span>Follow me</span></button>
-      <button type="button" data-act="0">&#x2B06;&#xFE0F;<span>Jump</span></button>
-      <button type="button" data-act="1">&#x1F300;<span>Spin</span></button>
-      <button type="button" data-act="2">&#x1F483;<span>Dance</span></button>
-      <button type="button" data-act="3">&#x1F64C;<span>High five</span></button>
+      <button type="button" data-emote="0"><svg class="ico" viewBox="0 0 48 48" aria-hidden="true"><g filter="url(#sticker)"><use href="#i-wave"/></g></svg><span>Wave</span></button>
+      <button type="button" data-emote="1"><svg class="ico" viewBox="0 0 48 48" aria-hidden="true"><g filter="url(#sticker)"><use href="#i-heart"/></g></svg><span>Heart</span></button>
+      <button type="button" data-emote="2"><svg class="ico" viewBox="0 0 48 48" aria-hidden="true"><g filter="url(#sticker)"><use href="#i-follow"/></g></svg><span>Follow me</span></button>
+      <button type="button" data-act="0"><svg class="ico" viewBox="0 0 48 48" aria-hidden="true"><g filter="url(#sticker)"><use href="#i-jump"/></g></svg><span>Jump</span></button>
+      <button type="button" data-act="1"><svg class="ico" viewBox="0 0 48 48" aria-hidden="true"><g filter="url(#sticker)"><use href="#i-spin"/></g></svg><span>Spin</span></button>
+      <button type="button" data-act="2"><svg class="ico" viewBox="0 0 48 48" aria-hidden="true"><g filter="url(#sticker)"><use href="#i-dance"/></g></svg><span>Dance</span></button>
+      <button type="button" data-act="3"><svg class="ico" viewBox="0 0 48 48" aria-hidden="true"><g filter="url(#sticker)"><use href="#i-five"/></g></svg><span>High five</span></button>
     </div>
   </section>
   <section id="keysPanel" class="help-panel" hidden aria-label="How to play">
-    <div class="panel-head"><h2>How to play</h2><button class="panel-close" type="button" aria-label="Close">&#x2715; Close</button></div>
+    <div class="panel-head"><h2>How to play</h2><button class="panel-close" type="button" aria-label="Close"><svg class="ico-x" viewBox="0 0 48 48" aria-hidden="true"><use href="#i-close"/></svg>Close</button></div>
     <p class="help-lead">Calm Earth has no tasks and no score. Walk with your friend, find small things, and some of them only happen when you are both there.</p>
 
     <h3>Walk and look</h3>
@@ -131,20 +251,20 @@
   </div>
   <form id="chatForm" class="chat-bar" autocomplete="off">
     <button id="chatWho" type="button" hidden aria-label="Who says it: traveler 1">1</button>
-    <button id="quickBtn" type="button" aria-label="Quick phrases" aria-expanded="false">&#x1F4AC;</button>
+    <button id="quickBtn" type="button" aria-label="Quick phrases" aria-expanded="false"><svg class="ico-chat" viewBox="0 0 48 48" aria-hidden="true"><g filter="url(#sticker)"><use href="#i-chat"/></g></svg></button>
     <input id="chatInput" type="text" maxlength="60" placeholder="Say something to your friend (C)" aria-label="Your message">
     <button type="submit">Send</button>
   </form>
   <section id="mapPanel" class="map-panel" hidden aria-label="Treasure map">
-    <div class="panel-head"><h2>Treasure map</h2><button class="panel-close" type="button" aria-label="Close">&#x2715; Close</button></div>
+    <div class="panel-head"><h2>Treasure map</h2><button class="panel-close" type="button" aria-label="Close"><svg class="ico-x" viewBox="0 0 48 48" aria-hidden="true"><use href="#i-close"/></svg>Close</button></div>
     <canvas id="mapCanvas" width="960" height="480" role="img" aria-label="A paper map of the earth: you, your friend, the stones, the landmarks, houses and docks"></canvas>
   </section>
   <section id="albumPanel" class="album-panel" hidden aria-label="Our album">
-    <div class="panel-head"><h2>Our album</h2><button class="panel-close" type="button" aria-label="Close">&#x2715; Close</button></div>
+    <div class="panel-head"><h2>Our album</h2><button class="panel-close" type="button" aria-label="Close"><svg class="ico-x" viewBox="0 0 48 48" aria-hidden="true"><use href="#i-close"/></svg>Close</button></div>
     <div id="albumList" class="album-list"></div>
   </section>
   <section id="wardPanel" class="side-panel ward-panel" hidden aria-label="Wardrobe">
-    <div class="panel-head"><h2>Wardrobe</h2><button class="panel-close" type="button" aria-label="Close">&#x2715; Close</button></div>
+    <div class="panel-head"><h2>Wardrobe</h2><button class="panel-close" type="button" aria-label="Close"><svg class="ico-x" viewBox="0 0 48 48" aria-hidden="true"><use href="#i-close"/></svg>Close</button></div>
     <div id="wardWho" class="chat-who" hidden>
       Who: <button type="button" data-who="0" aria-pressed="true">1</button><button type="button" data-who="1" aria-pressed="false">2</button>
     </div>
