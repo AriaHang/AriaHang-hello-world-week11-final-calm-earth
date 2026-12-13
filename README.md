@@ -114,9 +114,11 @@ Classmates played the game and told me what went wrong. I fixed one point at a t
 | How do I fish? When do I press? | Planned: a clearer bite | — |
 | I want a real jump; make it more surprising, even ridiculous | Later, after the course | — |
 
-### My friend, online from far away
+### My friend in Taiwan, online, Nov 29
 
-My friend and I played online, each on our own device. *(Date, devices, what we tried, problems and my friend's words: to be added.)* An earlier friend's test (Nov 29) is in [docs/process.md](docs/process.md).
+My friend in Taiwan and I played online from far away, each on our own device. This is why the game is online at all. My friend's feedback (close to their words, translated): add more to explore, like stepping on something to trigger an interaction; the land is too small and finished fast; more detail; more connection between the two players; look at *Sky: Children of the Light*.
+
+What I changed: the two glowing stones, calling and flying to your friend, slower walking, then bigger and more detailed continents. I did not write down what my friend did while playing, only the feedback afterwards; next time I will. More in [docs/process.md](docs/process.md).
 
 ## Process, a decision, a success and a limitation
 
