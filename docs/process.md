@@ -27,7 +27,7 @@ The short version is in the [README](../README.md). This file keeps the details:
 | Dec 7 | Travelers: Kenney's skeleton and animations with my own parts | I tried three versions: a big-head version (looked like a doll), Kenney's models made rounder by code (looked melted), and Kenney's skeleton with my own parts (kept my face, colors and wardrobe, and walks naturally). |
 | Dec 8 | README made short; details moved here | My teacher said the README was too long. |
 
-## Observation: my friend's test (Nov 29, my friend in Taiwan, online)
+## Observation: my friend's test (Nov 29, online from far away)
 
 **Setup.** A friend (F) and I played online on our own devices. I did not give one clear task, and I did not say F could stop at any time; next time I will.
 

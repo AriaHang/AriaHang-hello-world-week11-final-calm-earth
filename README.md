@@ -114,9 +114,9 @@ Classmates played the game and told me what went wrong. I fixed one point at a t
 | How do I fish? When do I press? | Planned: a clearer bite | — |
 | I want a real jump; make it more surprising, even ridiculous | Later, after the course | — |
 
-### My friend in Taiwan, online, Nov 29
+### Remote online test with a friend, Nov 29
 
-My friend in Taiwan and I played online from far away, each on our own device. This is why the game is online at all. My friend's feedback (close to their words, translated): add more to explore, like stepping on something to trigger an interaction; the land is too small and finished fast; more detail; more connection between the two players; look at *Sky: Children of the Light*.
+A friend and I played online from far away, each on our own device. This is why the game is online at all. My friend's feedback (close to their words, translated): add more to explore, like stepping on something to trigger an interaction; the land is too small and finished fast; more detail; more connection between the two players; look at *Sky: Children of the Light*.
 
 What I changed: the two glowing stones, calling and flying to your friend, slower walking, then bigger and more detailed continents. I did not write down what my friend did while playing, only the feedback afterwards; next time I will. More in [docs/process.md](docs/process.md).
 
@@ -128,9 +128,9 @@ What I changed: the two glowing stones, calling and flying to your friend, slowe
 
 **One decision:** nothing important works alone. Flowers, the stones, doors and boats need both players; fishing is only faster together. This keeps "together" at the center without tasks or scores.
 
-**One success:** the same "together" rule runs through every system, and online both screens stay in step (flowers, the tree, rooms, boats). Bruno joined from his phone in class and we sailed together.
+**One success:** I kept my idea from the proposal to the end: most interactions only happen when **both** players are there (flowers, the stones, doors, boats, the high five). Along the way I was tempted to make it a one-player game, but I kept it for two, because playing together is the point.
 
-**One limitation:** nothing is saved. Flowers, the album and visited houses reset on reload. Saving for both friends would need a server, accounts and a privacy plan.
+**One limitation:** nothing is saved; flowers, the album and visited houses reset on reload. And with the time I had, the visuals and some interactions are not as fine as I wanted. With more time I would make both more detailed.
 
 **Known issues:** animals and birds are not sent online, so two screens can show them in slightly different places; some school Wi-Fi blocks direct connections; smoothness still needs checking on an older laptop.
 
