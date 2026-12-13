@@ -110,6 +110,7 @@ Classmates played the game in class; these are their points, written down after 
 - **Map:** coastlines from [Natural Earth](https://www.naturalearthdata.com/) (public domain) via [world-atlas](https://github.com/topojson/world-atlas) 2.0.2 (ISC). Mountains, rivers and kinds of land are traced roughly by hand.
 - **Libraries (MIT, in `lib/` with licenses):** [three.js](https://threejs.org/) r128 (and its RoundedBoxGeometry), [PeerJS](https://peerjs.com/) 1.5.4, [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) 1.4.4.
 - **3D shapes:** trees, bushes and rocks from the [KayKit Forest Nature Pack](https://kaylousberg.itch.io/kaykit-forest) by Kay Lousberg (CC0); the travelers' skeleton and walk, idle and sit animations from [Kenney Mini Characters](https://kenney.nl/assets/mini-characters) by Kenney (CC0). Only shapes and animations are used, recolored in the game; the travelers' bodies, faces, hair and hats are my own. Conversion scripts are in `models/`.
+- **Performance fix:** a smoother opening (warm-up before the fly-in) and a fix for the dotted line filling graphics memory, by my instructor Bruno Kruse in [pull request #3](https://github.com/AriaHang/AriaHang-hello-world-week11-final-calm-earth/pull/3) (`warmup.js`). What I learned from it: [docs/notes-performance.md](docs/notes-performance.md).
 - **Service:** the free PeerJS server and Google's public STUN server, only to connect two devices.
 - **Inspiration (nothing copied):** *NAIAD*, *Sky: Children of the Light*, *Journey*, *Animal Crossing*, party games like *Eggy Party*.
 - **Sounds:** made in code. **Fonts:** only fonts already on your device.
@@ -138,5 +139,6 @@ earth-data.js           the land map (from Natural Earth)
 lib/                    libraries I did not write (+ licenses)
 models/                 free CC0 shapes and animations as small JS data, and the scripts that convert them
 v1-2d/                  the first 2D prototype, kept as a record
-docs/                   proposal, hand-drawn system diagram, process record, dry-run plan
+warmup.js               draws everything once before the opening (from Bruno's PR #3)
+docs/                   proposal, hand-drawn system diagram, process record, performance notes, dry-run plan
 ```
