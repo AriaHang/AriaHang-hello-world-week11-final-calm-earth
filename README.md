@@ -18,7 +18,7 @@ It is for me and my friends, especially friends who live far away. The proposal 
 2. **From a fresh clone:** `git clone https://github.com/ariahang/AriaHang-hello-world-week11-final-calm-earth.git`, then double-click `index.html`. No install and no server.
 3. **With a friend far away:** on the online link, press **Play with a friend** and send the link or QR code.
 
-Press **Space** to enter the earth. **❔ How to play** (top right) lists everything in the game.
+Press **Space** to enter the earth. **How to play** (top right) lists everything in the game.
 
 | Action | Traveler 1 | Traveler 2 |
 |---|---|---|

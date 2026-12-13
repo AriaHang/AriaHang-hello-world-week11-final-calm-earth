@@ -60,6 +60,9 @@ button {
   backdrop-filter: blur(6px);
 }
 button:hover { background: rgba(15, 36, 48, 0.8); }
+/* Dec 12 (Bruno: the QR code was "really cool" but hidden): the one warm, filled button at the top */
+#joinBtn { background: #f3c25c; color: #2b2016; border-color: #f3c25c; font-weight: 600; }
+#joinBtn:hover { background: #f7d27f; }
 button:focus-visible { outline: 2px solid #f3d36b; outline-offset: 2px; }
 
 .bottom-left {
@@ -261,10 +264,13 @@ kbd {
 .side-panel {
   position: fixed; z-index: 6; right: 112px; bottom: calc(24px + env(safe-area-inset-bottom, 0px));
   width: min(380px, calc(100% - 136px)); max-height: calc(100% - 140px); overflow: auto; padding: 12px 14px 14px;
-  border-radius: 18px; background: rgba(20, 34, 44, 0.95); color: #eef3ef; border: 1px solid var(--chip-line);
-  display: flex; flex-direction: column; gap: 8px; font-size: 14px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+  border-radius: 18px; color: #eef3ef; border: 1px solid var(--chip-line);
+  /* Dec 12: see-through (frosted glass), so the earth and your traveler still show behind it, mostly on phones */
+  background: rgba(20, 34, 44, 0.5); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  display: flex; flex-direction: column; gap: 8px; font-size: 14px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
 }
-body.bright .side-panel { background: rgba(255, 250, 240, 0.97); color: #2f2a24; }
+body.bright .side-panel { background: rgba(255, 250, 240, 0.6); color: #2f2a24; text-shadow: none; }
 .side-panel[hidden] { display: none; }
 .emote-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .emote-grid button {
@@ -365,4 +371,27 @@ body.bright .side-panel { background: rgba(255, 250, 240, 0.97); color: #2f2a24;
   .dock { bottom: calc(150px + env(safe-area-inset-bottom, 0px)); right: 16px; }
   .side-panel { bottom: calc(150px + env(safe-area-inset-bottom, 0px)); right: 100px; width: calc(100% - 116px); max-height: calc(100% - 260px); }
   .emote-grid { grid-template-columns: repeat(3, 1fr); }
+}
+/* ---------- Dec 12: phones and tablets ----------
+   The joystick sat on top of the time and place text. Now the time and place sit under the title,
+   the joystick sits above the chat bar, and the hints sit above the joystick. */
+@media (pointer: coarse) {
+  .clock { top: calc(84px + env(safe-area-inset-top, 0px)); bottom: auto; font-size: 13px; }
+  .bottom-left { top: calc(126px + env(safe-area-inset-top, 0px)); bottom: auto; font-size: 20px; }
+}
+@media (pointer: coarse) and (max-width: 700px) { /* upright */
+  .stick { bottom: calc(150px + env(safe-area-inset-bottom, 0px)); }
+  .hint { bottom: calc(330px + env(safe-area-inset-bottom, 0px)); max-width: calc(100% - 140px); }
+  .prompt { bottom: calc(400px + env(safe-area-inset-bottom, 0px)); max-width: calc(100% - 140px); }
+  .chat-log { bottom: calc(300px + env(safe-area-inset-bottom, 0px)); }
+}
+@media (pointer: coarse) and (max-height: 520px) { /* sideways */
+  .placeholder-note { display: none; }
+  .clock { top: calc(70px + env(safe-area-inset-top, 0px)); }
+  .bottom-left { top: calc(108px + env(safe-area-inset-top, 0px)); }
+  .stick { bottom: calc(16px + env(safe-area-inset-bottom, 0px)); width: 120px; height: 120px; }
+  .stick #knob { left: 30px; top: 30px; width: 60px; height: 60px; }
+  .hint { bottom: auto; top: calc(64px + env(safe-area-inset-top, 0px)); }
+  .prompt { bottom: auto; top: calc(108px + env(safe-area-inset-top, 0px)); }
+  .chat-log { bottom: calc(150px + env(safe-area-inset-bottom, 0px)); left: 180px; }
 }
