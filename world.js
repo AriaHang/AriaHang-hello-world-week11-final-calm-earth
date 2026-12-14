@@ -2447,10 +2447,18 @@ const STYLES = {
 };
 
 // Dec 13 (my play test): inside a house the side walls and the ceiling beam flickered while
-// walking and for about two seconds after. They are seen at a slant, and the brush pattern
-// turned into pixel noise there that jumped as the camera slid. The room is plain paint
-// (still toon shading); outside is unchanged.
-function lam(color) { return paint({ color, brush: 0 }); }
+// walking and for about two seconds after. First try: drop the brush pattern (not enough).
+// What it really was: the toon material
+// lights in a few steps, and where a wall's light falls right on a step, pixels next to each other
+// flip between the two steps, and they shimmer when the camera moves. Inside, a smooth (Lambert)
+// material has no steps, so nothing can flip.
+// The smooth material came out darker than the toon one under the same lights, so each room
+// surface also gives off a little of its own color (emissive). The travelers keep the same light.
+function lam(color) {
+  const m = new THREE.MeshLambertMaterial({ color });
+  m.emissive.set(color).multiplyScalar(0.42);
+  return m;
+}
 function box(w, h, d, color, x, y, z) { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), lam(color)); b.position.set(x, y, z); return b; }
 
 function buildRoom(door) {
@@ -2872,7 +2880,7 @@ function updateRoom(dt) {
   travelers.forEach((t, i) => {
     const p = room.pos[i], s = room.seats && room.seated[i] >= 0 ? room.seats[room.seated[i]] : null;
     if (s) { // sitting on a chair or the sofa, or lying on the bed
-      t.body.position.set(s.x, s.lie ? s.y + 0.06 : s.y - 0.1, s.lie ? s.z + 0.12 : s.z);
+      t.body.position.set(s.x, s.lie ? s.y + 0.11 : s.y + 0.02, s.lie ? s.z + 0.12 : s.z); // (measured: in the sit pose the hips are 0.015 above the feet point, so this puts them on the seat)
       t.body.rotation.set(s.lie ? -Math.PI / 2 : 0, s.rot, 0, "YXZ");
       animateTraveler(t, dt, s.lie ? false : 1);
       t.body.userData.spot.visible = false; t.body.userData.label.visible = true;
