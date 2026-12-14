@@ -1602,8 +1602,9 @@ function updateActions(dt) {
   for (let k = sparkles.length - 1; k >= 0; k--) {
     const p = sparkles[k], age = clock - p.born;
     p.s.position.addScaledVector(p.v, dt);
-    p.s.material.opacity = Math.max(0, 1 - age);
-    if (age > 1) { p.parent.remove(p.s); p.s.material.dispose(); sparkles.splice(k, 1); }
+    const life = p.life || 1; // (Dec 13: falling petals live longer)
+    p.s.material.opacity = Math.max(0, 1 - age / life);
+    if (age > life) { p.parent.remove(p.s); p.s.material.dispose(); sparkles.splice(k, 1); }
   }
 }
 
@@ -1933,7 +1934,7 @@ const TREE_AT = fromLatLon(52.6, 12);
 const STONE_REACH = 0.3;  // how close counts as "standing on it" (the stones are bigger now)
 const WONDER_HOLD = 1.2;  // both must stand there this long (seconds)
 
-const wonder = { done: false, hold: 0, grownAt: -1, stoneMeshes: [], rings: [], tree: null, toldNear: false };
+const wonder = { done: false, hold: 0, grownAt: null, stoneMeshes: [], rings: [], tree: null, toldNear: false };
 
 function buildWonder() {
   STONES.forEach((dir) => {
@@ -1949,22 +1950,43 @@ function buildWonder() {
     scene.add(g);
     wonder.stoneMeshes.push(stone);
   });
-  // The tree (hidden until it grows).
+  // The tree (hidden until it grows). Dec 13 (my feedback: a stick with four
+  // gems looked abstract): a blossom tree. A gently bent trunk with two branches,
+  // round blossom clusters in pinks and peach, and a few small glowing gold fruits
+  // for luck. Each part has a time to appear: the trunk grows up first, then the
+  // branches, then the blossoms pop open one by one, then the fruits light up.
   const tree = new THREE.Group();
-  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.2, 1.3, 7), paint({ color: "#8a6a4a", flatShading: true }));
-  trunk.position.y = 0.65;
-  tree.add(trunk);
-  [["#f2a7b8", 0, 1.6, 0, 0.75], ["#f3d36b", 0.45, 1.35, 0.2, 0.5], ["#f6c2cf", -0.4, 1.4, -0.15, 0.55], ["#ffe3a3", 0.05, 2.05, -0.1, 0.45]]
-    .forEach(([c, x, y, z, r]) => {
-      const leaf = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 0), paint({ color: c, flatShading: true }));
-      leaf.position.set(x, y, z);
-      tree.add(leaf);
-    });
+  wonder.parts = [];
+  const bark = paint({ color: "#8a6a4a", flatShading: true });
+  const part = (obj, delay, dur, pop) => { obj.userData.full = obj.scale.clone(); obj.scale.setScalar(0.0001); wonder.parts.push({ obj, delay, dur, pop }); tree.add(obj); return obj; };
+  const limb = (r0, r1, len, x, y, z, rx, rz, delay) => { // a piece of trunk or branch that grows out from its base
+    const g = new THREE.CylinderGeometry(r1, r0, len, 7); g.translate(0, len / 2, 0);
+    const m = new THREE.Mesh(g, bark); m.position.set(x, y, z); m.rotation.set(rx, 0, rz); m.castShadow = true;
+    return part(m, delay, 0.9, false);
+  };
+  limb(0.2, 0.15, 0.75, 0, 0, 0, 0, 0.06, 0);                 // trunk, lower
+  limb(0.15, 0.11, 0.65, -0.045, 0.73, 0, 0, -0.14, 0.6);     // trunk, upper (bends back a little)
+  limb(0.09, 0.05, 0.7, 0.03, 1.15, 0.02, 0.15, -0.85, 1.1);  // branch to the right
+  limb(0.08, 0.045, 0.6, 0.02, 1.2, -0.02, -0.2, 0.9, 1.25);  // branch to the left
+  const blossom = (c, x, y, z, r, delay) => {
+    const m = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), paint({ color: c, flatShading: true }));
+    m.position.set(x, y, z); m.scale.set(1, 0.82, 1); m.castShadow = true;
+    m.userData.sway = Math.random() * 6.28;
+    return part(m, delay, 0.55, true);
+  };
+  [["#f2a7b8", 0.0, 1.85, 0.0, 0.5, 1.8], ["#f6c2cf", 0.62, 1.62, 0.12, 0.38, 2.0], ["#f4b3a0", -0.58, 1.66, -0.1, 0.4, 2.15],
+   ["#f9d3dc", 0.3, 2.15, -0.15, 0.36, 2.3], ["#ef98ab", -0.3, 2.1, 0.2, 0.34, 2.45], ["#f6c2cf", 0.12, 1.55, 0.42, 0.32, 2.6],
+   ["#f4b3a0", -0.12, 1.6, -0.45, 0.3, 2.75], ["#fbe0e6", 0.85, 1.85, -0.2, 0.26, 2.9], ["#f2a7b8", -0.82, 1.92, 0.15, 0.26, 3.05]]
+    .forEach(([c, x, y, z, r, d]) => blossom(c, x, y, z, r, d));
+  const fruitMat = addNightLight(new THREE.MeshBasicMaterial({ color: "#ffd66b" }), "1.0, 0.84, 0.42", "1.0, 0.88, 0.5");
+  [[0.42, 1.42, 0.3], [-0.4, 1.48, 0.28], [0.15, 1.4, -0.35], [0.66, 1.45, -0.15], [-0.62, 1.5, -0.22]].forEach(([x, y, z], k) => {
+    const f = new THREE.Mesh(new THREE.IcosahedronGeometry(0.07, 0), fruitMat); f.position.set(x, y, z);
+    part(f, 3.4 + k * 0.15, 0.4, true);
+  });
   const holder = new THREE.Group();
   holder.add(tree);
   const m = new THREE.Matrix4(); placeOnSurface(m, TREE_AT, -0.05, 0.55, 0.6); // about 4x a traveler: big, but still a tree
   holder.applyMatrix4(m);
-  tree.scale.setScalar(0.001);
   tree.visible = false;
   scene.add(holder);
   wonder.tree = tree;
@@ -1988,10 +2010,27 @@ function updateWonder(dt) {
     wonder.toldNear = true;
     showPrompt("Two glowing stones. Stand on them together.", 5);
   }
-  // Grow the tree slowly after the wonder happens.
-  if (wonder.grownAt >= 0) {
-    const t = Math.min((clock - wonder.grownAt) / 4, 1);
-    wonder.tree.scale.setScalar(Math.max(1 - Math.pow(1 - t, 3), 0.001));
+  // Grow the tree after the wonder happens: each part at its own time (about 4 seconds in all),
+  // the blossoms and fruits with a little bounce. Then the blossoms sway in the wind.
+  if (wonder.grownAt !== null) { // (Dec 13: not ">= 0": the clock is below 0 during the intro)
+    const t = clock - wonder.grownAt;
+    for (const p of wonder.parts) {
+      const u = THREE.MathUtils.clamp((t - p.delay) / p.dur, 0, 1);
+      const k = p.pop ? 1 + 2.70158 * Math.pow(u - 1, 3) + 1.70158 * Math.pow(u - 1, 2) // ease out with a little overshoot (a pop)
+        : 1 - Math.pow(1 - u, 3);
+      const f = p.obj.userData.full;
+      p.obj.scale.set(f.x * Math.max(k, 0.0001), f.y * Math.max(k, 0.0001), f.z * Math.max(k, 0.0001));
+      if (p.pop && u >= 1 && p.obj.userData.sway !== undefined) p.obj.rotation.z = Math.sin(clock * 1.2 + p.obj.userData.sway) * 0.05; // a little wind
+    }
+    // now and then a petal falls (only when someone is near, so it costs nothing far away)
+    if (t > 4.5 && clock > (wonder.nextPetal || 0) && travelers.some((tr) => distOnPlanet(tr.dir, TREE_AT) < 3)) {
+      wonder.nextPetal = clock + 0.5 + Math.random() * 0.6;
+      const at = wonder.tree.localToWorld(new THREE.Vector3((Math.random() - 0.5) * 1.6, 1.5 + Math.random() * 0.5, (Math.random() - 0.5) * 1.2));
+      const up = at.clone().normalize(), side = new THREE.Vector3().crossVectors(up, Y_AXIS).normalize();
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: dropTexture, color: "#f7b6c6", transparent: true, depthWrite: false }));
+      s.scale.setScalar(0.035); s.position.copy(at); scene.add(s);
+      sparkles.push({ s, v: up.multiplyScalar(-0.18).addScaledVector(side, (Math.random() - 0.5) * 0.12), born: clock, parent: scene, life: 3 });
+    }
   }
   if (wonder.done || net.mode === "guest") return; // the host decides online
   const [a, b] = travelers;
@@ -2011,7 +2050,7 @@ function triggerWonder(instant) {
   if (wonder.done) return;
   wonder.done = true;
   wonder.tree.visible = true;
-  wonder.grownAt = instant ? clock - 4 : clock;
+  wonder.grownAt = instant ? clock - 10 : clock; // instant (joining late): already grown
   if (!instant) {
     playChord();
     showPrompt("Something grew because you were both here.", 6);
@@ -4251,8 +4290,8 @@ function startOver(fromNetwork = false) {
   flowers.length = 0;
   flowerParts.forEach((m) => { m.count = 0; });
   travelers.forEach((t) => { t.dir.copy(t.start); t.face.set(0, 0, 0); t.target = null; t.flight = null; t.lift = 0; t.lastFlight = -999; });
-  wonder.done = false; wonder.hold = 0; wonder.grownAt = -1; wonder.toldAlone = false; wonder.aloneTime = 0; wonder.toldNear = false;
-  wonder.tree.visible = false; wonder.tree.scale.setScalar(0.001);
+  wonder.done = false; wonder.hold = 0; wonder.grownAt = null; wonder.toldAlone = false; wonder.aloneTime = 0; wonder.toldNear = false;
+  wonder.tree.visible = false; wonder.parts.forEach((p) => p.obj.scale.setScalar(0.0001));
   offer.to = -1; hidePrompt();
   lastSpawn = null;
   everGrew = false; walkNoFlower = 0; hintDone = false; hintTime = 0;
