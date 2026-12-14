@@ -183,8 +183,8 @@ My own play test and classmates' notes: the text looked like a browser default, 
 **Last play test (Dec 14, morning).** I played it once more, with a friend, and fixed what bothered us:
 
 - Jumping no longer leaves a ring of yellow-looking dust, and makes no sound when you jump or land (also inside the houses). The star trail behind a long flight is gone too.
-- The background sound was a looping noise that sounded like a computer fan. First I took it out for a few soft low notes, but that was too sleepy and empty. The middle way: a very soft wind (about a third as loud, slowly rising and falling) and one or two brighter notes every 3 to 6 seconds.
-- Walking together made a note very often. Now it is at most about one note a second, and quieter.
+- The background sound was a looping noise that sounded like a computer fan. Now, when you are not walking together, there is only a very soft wind (about a third as loud, slowly rising and falling). I tried soft notes now and then instead, but they made you sleepy.
+- Walking together made a long note very often and was too busy; one slow note a second was sleepy. Now each new flower plays the next note of a little tune that walks up and down the scale, as a short soft pluck, about three notes a second at most.
 - You can call your friend to fly to you whenever they cannot see you on their screen, not only when you are very far apart (my friend's idea).
 - "No hat" in the wardrobe: the travelers always wore a hat; now you can take it off.
 - Hold hands (the one new feature after the stopping date): standing or walking right next to each other, each traveler reaches out to the other.

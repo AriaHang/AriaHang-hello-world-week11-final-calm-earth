@@ -4742,10 +4742,9 @@ const SCALE_OF = { meadow: "green", forest: "green", jungle: "green", savanna: "
 // Dec 14 (my note: the background sounded like a computer fan, always on and too thick):
 // no more noise. Instead, every few seconds one or two soft, low notes from a calm scale,
 // with long quiet gaps between them.
-// Same day, after listening: those notes were too low and sleepy, and the game felt empty
-// with no air at all. The middle way: notes one step brighter (around middle C to the C above),
-// a little more often, and a very soft, slowly breathing wind under them (much quieter than the old noise).
-const CALM_NOTES = [261.63, 293.66, 329.63, 392.0, 440.0, 523.25]; // C D E G A C
+// Same day, after listening twice: notes now and then made you sleepy, and no air at all felt empty.
+// So when you are not walking together there is only a very soft, slowly breathing wind (about a
+// third of the old noise); the music comes from walking together (playNote below).
 const WIND_LEVEL = 0.009; // the old noise was 0.025
 function startSound() {
   if (sound.ctx) return;
@@ -4762,31 +4761,25 @@ function startSound() {
   src.connect(filter).connect(vol).connect(sound.ctx.destination);
   src.start(); breath.start();
   sound.wind = vol; sound.windDepth = depth;
-  const next = () => {
-    if (sound.on && sound.ctx && sound.ctx.state === "running") {
-      const f = CALM_NOTES[Math.floor(Math.random() * CALM_NOTES.length)];
-      tone(f, 0, 3, 0.02, "sine");
-      if (Math.random() < 0.5) tone(f * 1.25, 0.5, 2.6, 0.013, "sine"); // sometimes a second note, a third above
-    }
-    setTimeout(next, 3000 + Math.random() * 3000); // a gap of 3 to 6 seconds
-  };
-  setTimeout(next, 1500);
 }
 
+// Walking together (Dec 14, third try): a little tune, not single slow notes. Each new flower
+// plays the next note of a short melody that walks up and down the scale, as a soft "pluck"
+// (quick start, quick fade), at most about three notes a second. The first version (every
+// 0.15 s, long notes) was too busy; one long note a second made you sleepy.
+let tuneStep = 0, tuneDir = 1;
 function playNote(biome) {
   if (!sound.on || !sound.ctx) return;
   const now = sound.ctx.currentTime;
-  if (now - sound.last < 0.9) return; // Dec 14 (my note: walking together was too loud): at most about one note a second
+  if (now - sound.last < 0.32) return;
   sound.last = now;
   const notes = SCALES[SCALE_OF[biome]] || SCALES.green;
-  const osc = sound.ctx.createOscillator(), vol = sound.ctx.createGain();
-  osc.type = "sine";
-  osc.frequency.value = notes[Math.floor(Math.random() * notes.length)]; // (back at the first pitch: an octave lower was too sleepy)
-  vol.gain.setValueAtTime(0.0001, now);
-  vol.gain.exponentialRampToValueAtTime(0.035, now + 0.08); // quieter, and a soft start
-  vol.gain.exponentialRampToValueAtTime(0.0001, now + 1.2);
-  osc.connect(vol).connect(sound.ctx.destination);
-  osc.start(now); osc.stop(now + 1.25);
+  tuneStep += tuneDir;
+  if (tuneStep >= notes.length - 1 || tuneStep <= 0 || Math.random() < 0.2) tuneDir = -tuneDir; // turn around at the ends, and now and then
+  tuneStep = Math.max(0, Math.min(notes.length - 1, tuneStep));
+  const f = notes[tuneStep];
+  tone(f, 0, 0.45, 0.03, "triangle");     // the pluck
+  tone(f * 2, 0, 0.25, 0.008, "sine");    // a little sparkle an octave up
 }
 
 // A call: two notes, a little different for each traveler.
