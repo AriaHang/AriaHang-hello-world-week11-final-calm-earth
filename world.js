@@ -1965,21 +1965,21 @@ function buildWonder() {
     return part(m, delay, 0.9, false);
   };
   limb(0.2, 0.15, 0.75, 0, 0, 0, 0, 0.06, 0);                 // trunk, lower
-  limb(0.15, 0.11, 0.65, -0.045, 0.73, 0, 0, -0.14, 0.6);     // trunk, upper (bends back a little)
-  limb(0.09, 0.05, 0.7, 0.03, 1.15, 0.02, 0.15, -0.85, 1.1);  // branch to the right
-  limb(0.08, 0.045, 0.6, 0.02, 1.2, -0.02, -0.2, 0.9, 1.25);  // branch to the left
+  limb(0.15, 0.11, 0.5, -0.045, 0.73, 0, 0, -0.14, 0.6);      // trunk, upper (bends back a little; Dec 13: shorter, a lower crown)
+  limb(0.09, 0.05, 0.7, 0.03, 1.0, 0.02, 0.15, -0.85, 1.1);   // branch to the right
+  limb(0.08, 0.045, 0.6, 0.02, 1.05, -0.02, -0.2, 0.9, 1.25); // branch to the left
   const blossom = (c, x, y, z, r, delay) => {
     const m = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), paint({ color: c, flatShading: true }));
     m.position.set(x, y, z); m.scale.set(1, 0.82, 1); m.castShadow = true;
     m.userData.sway = Math.random() * 6.28;
     return part(m, delay, 0.55, true);
   };
-  [["#f2a7b8", 0.0, 1.85, 0.0, 0.5, 1.8], ["#f6c2cf", 0.62, 1.62, 0.12, 0.38, 2.0], ["#f4b3a0", -0.58, 1.66, -0.1, 0.4, 2.15],
-   ["#f9d3dc", 0.3, 2.15, -0.15, 0.36, 2.3], ["#ef98ab", -0.3, 2.1, 0.2, 0.34, 2.45], ["#f6c2cf", 0.12, 1.55, 0.42, 0.32, 2.6],
-   ["#f4b3a0", -0.12, 1.6, -0.45, 0.3, 2.75], ["#fbe0e6", 0.85, 1.85, -0.2, 0.26, 2.9], ["#f2a7b8", -0.82, 1.92, 0.15, 0.26, 3.05]]
+  [["#f2a7b8", 0.0, 1.70, 0.0, 0.5, 1.8], ["#f6c2cf", 0.62, 1.47, 0.12, 0.38, 2.0], ["#f4b3a0", -0.58, 1.51, -0.1, 0.4, 2.15],
+   ["#f9d3dc", 0.3, 2.00, -0.15, 0.36, 2.3], ["#ef98ab", -0.3, 1.95, 0.2, 0.34, 2.45], ["#f6c2cf", 0.12, 1.40, 0.42, 0.32, 2.6],
+   ["#f4b3a0", -0.12, 1.45, -0.45, 0.3, 2.75], ["#fbe0e6", 0.85, 1.70, -0.2, 0.26, 2.9], ["#f2a7b8", -0.82, 1.77, 0.15, 0.26, 3.05]]
     .forEach(([c, x, y, z, r, d]) => blossom(c, x, y, z, r, d));
   const fruitMat = addNightLight(new THREE.MeshBasicMaterial({ color: "#ffd66b" }), "1.0, 0.84, 0.42", "1.0, 0.88, 0.5");
-  [[0.42, 1.42, 0.3], [-0.4, 1.48, 0.28], [0.15, 1.4, -0.35], [0.66, 1.45, -0.15], [-0.62, 1.5, -0.22]].forEach(([x, y, z], k) => {
+  [[0.42, 1.27, 0.3], [-0.4, 1.33, 0.28], [0.15, 1.25, -0.35], [0.66, 1.30, -0.15], [-0.62, 1.35, -0.22]].forEach(([x, y, z], k) => {
     const f = new THREE.Mesh(new THREE.IcosahedronGeometry(0.07, 0), fruitMat); f.position.set(x, y, z);
     part(f, 3.4 + k * 0.15, 0.4, true);
   });
@@ -2025,7 +2025,7 @@ function updateWonder(dt) {
     // now and then a petal falls (only when someone is near, so it costs nothing far away)
     if (t > 4.5 && clock > (wonder.nextPetal || 0) && travelers.some((tr) => distOnPlanet(tr.dir, TREE_AT) < 3)) {
       wonder.nextPetal = clock + 0.5 + Math.random() * 0.6;
-      const at = wonder.tree.localToWorld(new THREE.Vector3((Math.random() - 0.5) * 1.6, 1.5 + Math.random() * 0.5, (Math.random() - 0.5) * 1.2));
+      const at = wonder.tree.localToWorld(new THREE.Vector3((Math.random() - 0.5) * 1.6, 1.35 + Math.random() * 0.5, (Math.random() - 0.5) * 1.2));
       const up = at.clone().normalize(), side = new THREE.Vector3().crossVectors(up, Y_AXIS).normalize();
       const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: dropTexture, color: "#f7b6c6", transparent: true, depthWrite: false }));
       s.scale.setScalar(0.035); s.position.copy(at); scene.add(s);
