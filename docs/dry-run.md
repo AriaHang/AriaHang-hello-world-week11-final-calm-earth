@@ -37,4 +37,4 @@ I fixed the smaller problems too, one change and one test at a time (fishing fee
 
 ## Stopping date
 
-**December 13, 2026.** After that day, only fixes, documentation and rehearsal. One exception, my own choice on the morning of December 14 after a last play test: the two travelers hold hands when they stand or walk side by side.
+**December 13, 2026.** After that day, only fixes, documentation and rehearsal. Small exceptions, my own choice on the morning of December 14 after a last play test: the two travelers hold hands when they stand or walk side by side, the wardrobe has "No hat", and you can call your friend whenever they can't see you.

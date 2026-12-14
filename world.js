@@ -1248,6 +1248,7 @@ function makeLabel(text, color) { // a number that always faces the camera
 // Sizes are in "body" units: the head is a ball of radius 0.165 at height 0.7.
 const HATS = [
   { id: "beanie", name: "Your own hat", from: null },
+  { id: "none", name: "No hat", from: null }, // Dec 14 (a friend's note: "they always wear a hat"): you can take it off
   { id: "flowers", name: "Flower crown", from: "Europe" },
   { id: "rain", name: "Rain hat", from: "Asia" },
   { id: "sun", name: "Straw sun hat", from: "Africa" },
@@ -1255,7 +1256,7 @@ const HATS = [
   { id: "leaf", name: "Leaf hat", from: "South America" },
   { id: "bucket", name: "Bucket hat", from: "Oceania" },
 ];
-const wardrobe = { found: new Set(["beanie"]), extras: new Set() };
+const wardrobe = { found: new Set(["beanie", "none"]), extras: new Set() };
 
 // ---------------------------------------------------------------------
 // Dec 13 (my idea, from play tests: "the houses are only something you can go into"):
@@ -1319,6 +1320,7 @@ function setExtra(i, id) {
 }
 function makeHat(id, color) {
   const g = new THREE.Group();
+  if (id === "none") return g; // no hat: an empty group, so the rest of the code needs no change
   const put = (geo, col, x, y, z) => { const m = new THREE.Mesh(geo, paint({ color: col })); m.position.set(x, y, z); m.castShadow = true; g.add(m); return m; };
   const dome = (r, col, y) => put(new THREE.SphereGeometry(r, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.48), col, 0, y, -0.005);
   if (id === "flowers") {
@@ -2237,7 +2239,8 @@ function callOut(i, fromNetwork) {
   if (!otherHere) return;
   if (t.boat != null || other.boat != null) return; // nobody flies into the sea
   const oi = 1 - i;
-  if (distOnPlanet(t.dir, other.dir) < FAR_FOR_FLIGHT) return;
+  // Far away, or (Dec 14, my friend's idea) simply not on the screen: then the friend can fly to you.
+  if (distOnPlanet(t.dir, other.dir) < FAR_FOR_FLIGHT && !t.offScreen) return;
   const wait = FLIGHT_REST - (clock - (other.lastFlight || -999));
   if (wait > 0) { showPrompt(`Your friend is calling. You can fly again in ${Math.ceil(wait)} s.`, 4); return; }
   offer.to = oi; offer.until = clock + ANSWER_TIME;
@@ -2368,11 +2371,12 @@ function updateArrows() {
     // The number and the ground circle are drawn on top, so hide them behind the planet.
     t.body.userData.label.visible = !hidden;
     t.body.userData.spot.visible = !hidden;
-    // Online, only show the friend's arrow (you always know where you are).
-    if (net.mode !== "local" && i === net.me) { el.hidden = true; return; }
     projV.copy(p).project(camera);
     let x = (projV.x + 1) / 2 * w, y = (1 - projV.y) / 2 * h;
     const onScreen = !hidden && projV.z < 1 && x > 0 && x < w && y > 0 && y < h;
+    t.offScreen = !onScreen; // Dec 14: used by the call (you can call when your friend can't see you)
+    // Online, only show the friend's arrow (you always know where you are).
+    if (net.mode !== "local" && i === net.me) { el.hidden = true; return; }
     if (onScreen) { el.hidden = true; return; }
     if (projV.z > 1) { x = w - x; y = h - y; } // behind the camera: flip
     const cx = w / 2, cy = h / 2, dx = x - cx, dy = y - cy;

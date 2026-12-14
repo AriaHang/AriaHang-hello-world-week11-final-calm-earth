@@ -21,7 +21,7 @@ A small earth with real coastlines, mountains, rivers and the animals of each co
 | Open a chest in a house: a souvenir for the Bag, or something to wear | | ✓ | Both by the chest, then E |
 | Sit on a chair, lie on the bed | ✓ | | E by it, inside a house |
 | Sail to another continent | drifts slowly | ✓ to get on, 5× faster rowing together | Both at a dock, then E |
-| Call your friend and fly to them | | ✓ | E to call; your friend answers |
+| Call your friend and fly to them | | ✓ | E to call when your friend is far away or can't see you; they answer |
 | Sit by the water | | ✓ | Stand still together by the sea or a lake |
 | High five | | ✓ | Both choose it in Emotes, close together |
 | Hold hands | | ✓ | Stand or walk right next to each other: each reaches out to the friend (Dec 14) |
@@ -137,7 +137,7 @@ What I changed: the two glowing stones, calling and flying to your friend, slowe
 
 ## Process, a decision, a success and a limitation
 
-**Stopping date: December 13, 2026.** After that day only fixes, documentation and rehearsal, with one exception I chose on the morning of December 14 after a last play test: holding hands when you stand or walk side by side. The same play test also took out the landing dust and every jump sound, and replaced the background noise (it sounded like a computer fan) with a few soft notes now and then. What people did at the Dec 7 dry run, the one change I chose and what I leave alone: [docs/dry-run.md](docs/dry-run.md).
+**Stopping date: December 13, 2026.** After that day only fixes, documentation and rehearsal, with small exceptions I chose on the morning of December 14 after a last play test: holding hands when you stand or walk side by side, a "No hat" choice, and calling when your friend can't see you. The same play test also took out the landing dust and every jump sound, and replaced the background noise (it sounded like a computer fan) with a few soft notes now and then. See *Last play test* below. What people did at the Dec 7 dry run, the one change I chose and what I leave alone: [docs/dry-run.md](docs/dry-run.md).
 
 - **Nov 29:** changed from my first idea to "travel together"; chose walking together (calm, continuous) over pressing at the same time. 2D prototype → 3D small earth → online play, because my friend lives far away.
 - **Dec 6 – 8:** my teacher's and classmates' feedback, one small change at a time, tested, then committed. Free CC0 models (KayKit trees, Kenney animations), always recolored to my palette.
@@ -179,6 +179,15 @@ My own play test and classmates' notes: the text looked like a browser default, 
 **Inside the houses.** You sit on the seat (not in it), the bed fits two travelers, and the walls no longer shimmer while you walk (the toon light changed in steps, and pixels at a step flipped as the camera moved; the room now uses smooth light).
 
 ![Before and after: the bed](docs/images/compare-bed.jpg)
+
+**Last play test (Dec 14, morning).** I played it once more, with a friend, and fixed what bothered us:
+
+- Jumping no longer leaves a ring of yellow-looking dust, and makes no sound when you jump or land (also inside the houses). The star trail behind a long flight is gone too.
+- The background sound was a looping noise that sounded like a computer fan. Now there is mostly quiet, with one or two soft low notes every 4 to 8 seconds.
+- Walking together made a note very often. Now it is at most about one note a second, lower and quieter.
+- You can call your friend to fly to you whenever they cannot see you on their screen, not only when you are very far apart (my friend's idea).
+- "No hat" in the wardrobe: the travelers always wore a hat; now you can take it off.
+- Hold hands (the one new feature after the stopping date): standing or walking right next to each other, each traveler reaches out to the other.
 
 **Performance check (Dec 14).** Measured in a test browser: no memory growth while walking together for 15 s (Bruno's line fix holds), nothing loaded that is not used. The biggest per-frame cost in code was the 360 animals, which made about 4,000 throwaway objects every frame; they now reuse a few, with exactly the same result (checked with the same random numbers) and about 14% less time. Still open: tree shadows (see *Known issues*).
 
