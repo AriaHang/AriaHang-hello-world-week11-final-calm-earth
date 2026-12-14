@@ -650,3 +650,47 @@ button, .hint, .toast, .enter-hint, .chat-panel, .chat-form input, .chat-bar inp
 .map-panel canvas, .qr, .album-card, .album-card img, .album-card .no-photo, .bag-ico { border-radius: var(--r-in); }
 kbd, .chat-log b, .cc-tag { border-radius: var(--r-tag); }
 .call-btn, .jump-btn, .round-btn, .album-del, .swatch, .stick, #knob, .chat-bar #chatWho, .arrow-num { border-radius: 50%; }
+
+/* ---------- Dec 14: phones and tablets, checked piece by piece (no overlaps) ----------
+   Tested on iPhone 13 and SE (upright and sideways) and iPad (upright and sideways) with
+   the hint, a prompt, two chat lines, Jump and Call all showing (test: mobile_overlap.py).
+   Rule: one message line in one place at a time; a newer prompt hides the hint under it. */
+body:has(#prompt.show) #hint.show { opacity: 0; }
+@media (pointer: coarse) {
+  .hint, .prompt { font-size: var(--fs-s); }
+}
+/* tablets (touch, wider than a phone) */
+@media (pointer: coarse) and (min-width: 701px) and (min-height: 521px) {
+  .call-btn { right: auto; left: 264px; bottom: calc(150px + env(safe-area-inset-bottom, 0px)); width: 72px; height: 72px; }
+  .chat-log { bottom: calc(266px + env(safe-area-inset-bottom, 0px)); }
+  .hint, .prompt { top: auto; bottom: calc(76px + env(safe-area-inset-bottom, 0px)); max-width: min(560px, calc(100% - 360px)); }
+}
+/* phones upright */
+@media (pointer: coarse) and (max-width: 700px) and (min-height: 521px) {
+  .top-right { gap: 6px; }
+  .top-right button { font-size: var(--fs-xs); padding: 6px 10px; }
+  .hint, .prompt { top: calc(184px + env(safe-area-inset-top, 0px)); bottom: auto; left: 16px; right: 100px; transform: none; max-width: none; }
+  .chat-log { left: 16px; width: calc(100% - 116px); bottom: calc(272px + env(safe-area-inset-bottom, 0px)); }
+  .jump-btn { left: 148px; bottom: calc(170px + env(safe-area-inset-bottom, 0px)); width: 64px; height: 64px; }
+  .call-btn { left: 220px; bottom: calc(170px + env(safe-area-inset-bottom, 0px)); width: 64px; height: 64px; }
+}
+/* phones sideways */
+@media (pointer: coarse) and (max-height: 520px) {
+  .jump-btn { left: 24px; bottom: calc(128px + env(safe-area-inset-bottom, 0px)); }
+  .call-btn { left: 96px; bottom: calc(128px + env(safe-area-inset-bottom, 0px)); }
+  .hint, .prompt { top: calc(70px + env(safe-area-inset-top, 0px)); bottom: auto; left: 290px; right: 100px; transform: none; max-width: none; }
+  .chat-log { left: 290px; width: min(320px, calc(100% - 390px)); bottom: calc(72px + env(safe-area-inset-bottom, 0px)); }
+}
+@media (pointer: coarse) and (max-height: 520px) {
+  .top-left .tagline { display: none; } /* sideways the screen is short: title, time and place only */
+  .top-left .bottom-left { font-size: var(--fs-l); }
+}
+@media (pointer: coarse) and (max-height: 520px) {
+  /* a small phone on its side is also narrower than 700px: keep one row of top buttons, and the chat bar between the stick and the right column */
+  .top-right { flex-wrap: nowrap; max-width: none; gap: 6px; }
+  .top-right button { font-size: var(--fs-xs); padding: 6px 10px; }
+  .chat-bar, .quick-row { left: 140px; right: 96px; width: auto; transform: none; }
+  .chat-bar { bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
+  .dock { bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
+  .quick-row { bottom: calc(58px + env(safe-area-inset-bottom, 0px)); }
+}
