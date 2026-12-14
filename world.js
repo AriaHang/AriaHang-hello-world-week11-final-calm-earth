@@ -2124,7 +2124,7 @@ function callKey(i) {
   if (boatKey(i)) return;            // by a boat: get on / get off
   if (travelers[i].boat != null) return;
   if (doorKey(i)) return;            // at a door: go in / go out
-  if (room.active) return;           // no calling or flying inside a house
+  if (room.active) { seatKey(i); return; } // inside: sit down, lie down, or get up (no calling or flying)
   if (offer.to === i && clock < offer.until) { startFlight(i); return; }
   callOut(i, false);
   if (calm.onCall) calm.onCall();
@@ -2478,6 +2478,14 @@ function addRoomDetails(g, st, biome) {
   cyl(0.06, 0.035, 0.03, "#c9a27c", 0.24, 0.305, -0.0);
   [["#e8735a", 0.22, -0.01], ["#f3d36b", 0.26, 0.01], ["#9bb592", 0.24, 0.02]].forEach(([c, x, z]) => ball(0.018, c, x, 0.33, z));
 
+  // Dec 13 (play tests: "you cannot do anything with the furniture"): places to sit or lie down.
+  // rot: which way you face; lie: lie on your back, head toward the pillow (-z).
+  room.seats = [
+    { x: -0.32, z: 0.1, y: 0.17, rot: Math.PI / 2, word: "sit" }, { x: 0.52, z: 0.1, y: 0.17, rot: -Math.PI / 2, word: "sit" },   // the two chairs
+    { x: room.sofa.x - 0.2, z: room.sofa.y - 0.36, y: 0.19, rot: 0, word: "sit" }, { x: room.sofa.x + 0.2, z: room.sofa.y - 0.36, y: 0.19, rot: 0, word: "sit" }, // the sofa
+    { x: W / 2 - 0.6, z: -D / 2 + 0.62, y: 0.2, rot: 0, lie: true, word: "lie down" }, { x: W / 2 - 0.3, z: -D / 2 + 0.62, y: 0.2, rot: 0, lie: true, word: "lie down" }, // the bed
+  ];
+  room.seated = [-1, -1]; room.toldSeat = false;
   // Two chairs at the table.
   [[-0.32, 1], [0.52, -1]].forEach(([x, side]) => {
     g.add(box(0.2, 0.03, 0.2, "#9a7a5a", x, 0.17, 0.1));
@@ -2640,6 +2648,7 @@ function walkInRoom(i, dt) {
   const len = Math.hypot(x, y);
   t.moving = len > 0.1;
   if (!t.moving) return;
+  if (room.seated && room.seated[i] >= 0) room.seated[i] = -1; // walking gets you up
   x /= Math.max(len, 1); y /= Math.max(len, 1);
   p.x += x * 0.55 * dt; p.y -= y * 0.55 * dt;           // "up" walks toward the back wall
   room.face[i] = Math.atan2(x, -y);
@@ -2652,6 +2661,20 @@ function walkInRoom(i, dt) {
   }
 }
 
+// E by a chair, the sofa or the bed: sit or lie down there. E again (or walking) gets you up.
+function nearSeat(i) {
+  if (!room.seats) return -1;
+  let best = -1, bd = 0.42;
+  room.seats.forEach((s, k) => { const d = Math.hypot(room.pos[i].x - s.x, room.pos[i].y - s.z); if (d < bd && !room.seated.includes(k)) { bd = d; best = k; } });
+  return best;
+}
+function seatKey(i) {
+  if (isRemote(travelers[i])) return;
+  if (room.seated[i] >= 0) { room.seated[i] = -1; return; }
+  const k = nearSeat(i);
+  if (k >= 0) room.seated[i] = k;
+}
+
 const HOOK = new THREE.Vector2(-ROOM.w / 2 + 0.2, 0.85); // where the coat hook is (room x, z)
 function updateRoom(dt) {
   [0, 1].forEach((i) => walkInRoom(i, dt));
@@ -2659,7 +2682,14 @@ function updateRoom(dt) {
   const [a, b] = room.pos, gap = a.distanceTo(b);
   if (gap < 0.22 && gap > 1e-4 && net.mode === "local") { const push = b.clone().sub(a).multiplyScalar((0.22 - gap) / gap / 2); a.sub(push); b.add(push); }
   travelers.forEach((t, i) => {
-    const p = room.pos[i];
+    const p = room.pos[i], s = room.seats && room.seated[i] >= 0 ? room.seats[room.seated[i]] : null;
+    if (s) { // sitting on a chair or the sofa, or lying on the bed
+      t.body.position.set(s.x, s.lie ? s.y + 0.06 : s.y - 0.1, s.lie ? s.z + 0.12 : s.z);
+      t.body.rotation.set(s.lie ? -Math.PI / 2 : 0, s.rot, 0, "YXZ");
+      animateTraveler(t, dt, s.lie ? false : 1);
+      t.body.userData.spot.visible = false; t.body.userData.label.visible = true;
+      return;
+    }
     t.body.position.set(p.x, Math.abs(Math.sin(clock * 9 + i)) * (t.moving ? 0.02 : 0), p.y);
     t.body.rotation.set(0, room.face[i], 0);
     animateTraveler(t, dt, false);
@@ -2676,6 +2706,11 @@ function updateRoom(dt) {
   const both = onSofa(a) && onSofa(b);
   room.restHold = both ? room.restHold + dt : 0;
   if (room.restHold > 1.5 && !room.door.rested && net.mode !== "guest") { restTogether(false); }
+  // Near a chair, the sofa or the bed: say how to use it (once per visit).
+  if (!room.toldSeat) {
+    const me = net.mode === "local" ? 0 : net.me, k = room.seated[me] < 0 ? nearSeat(me) : -1;
+    if (k >= 0) { room.toldSeat = true; showPrompt(`Press E to ${room.seats[k].word}.`, 3); }
+  }
   // Near the door: say how to go out.
   const mine = net.mode === "local" ? [0, 1] : [net.me];
   const atExit = mine.some((i) => room.pos[i].distanceTo(room.exit) < 0.35);
@@ -4545,4 +4580,4 @@ document.getElementById("loading").classList.add("done"); // the earth is ready
 // For testing in the browser console.
 window.calm = { travelers, flowers, cam, sound, toggleView, net, addFlower, startOver, toast: null,
   wonder, triggerWonder, callOut, callKey, offer, doors, room, enterRoom, leaveRoom, restTogether,
-  timeState, setTime, sunDir, season, boats, docks, getOn, getOff, nearShore, petAnimal, animalCount: animals.list.length, emote, say, chat, CHAT_MAX, act, HATS, wardrobe, wear, LANDMARKS, toggleMap, visited, album, addToAlbum, removeAlbumPage, jumpKey, dress, HAIR_STYLES, HAIR_COLORS, SKINS, COATS, setLook, lookCode, startFishing, stopFishing, catchFish, fishSpot };
+  timeState, setTime, sunDir, season, boats, docks, getOn, getOff, nearShore, petAnimal, animalCount: animals.list.length, emote, say, chat, CHAT_MAX, act, HATS, wardrobe, wear, LANDMARKS, toggleMap, visited, album, addToAlbum, removeAlbumPage, jumpKey, dress, seatKey, HAIR_STYLES, HAIR_COLORS, SKINS, COATS, setLook, lookCode, startFishing, stopFishing, catchFish, fishSpot };

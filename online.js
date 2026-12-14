@@ -76,11 +76,13 @@ function onMessage(msg) {
       const b = calm.boats[msg.boat[0]], d = vec3(msg.boat.slice(1, 4)), f = vec3(msg.boat.slice(4, 7));
       if (b && d && f) { b.target = (b.target || b.dir.clone()).fromArray(d); b.targetFace = (b.targetFace || b.face.clone()).fromArray(f); b.targetSpeed = Math.max(0, Math.min(2, msg.boat[7])); }
     }
-    if (Array.isArray(msg.room) && msg.room.length === 3 && msg.room.every(Number.isFinite)) {
+    if (Array.isArray(msg.room) && (msg.room.length === 3 || msg.room.length === 4) && msg.room.every(Number.isFinite)) {
       const oi = calm.net.me === 0 ? 1 : 0;
       other.roomTarget = (other.roomTarget || calm.room.pos[oi].clone()).set(
         Math.max(-2, Math.min(2, msg.room[0])), Math.max(-2, Math.min(2, msg.room[1])));
       calm.room.face[oi] = msg.room[2];
+      const seat = msg.room.length === 4 ? Math.round(msg.room[3]) : -1; // Dec 13: sitting or lying (an index in room.seats, or -1)
+      if (calm.room.seated) calm.room.seated[oi] = calm.room.seats && seat >= 0 && seat < calm.room.seats.length ? seat : -1;
     }
   } else if (msg.type === "flower" && calm.net.mode === "guest") {
     addSafeFlower(msg.f, false);
@@ -165,7 +167,7 @@ setInterval(() => {
   send({ type: "pos", dir: me.dir.toArray(), face: me.face.toArray(), moving: me.moving, trying: !!me.trying, hat: me.hatId, lift: +(me.lift || 0).toFixed(2), jump: me.jump ? 1 : 0, look: calm.lookCode(me.look),
          row: me.row ? me.row.toArray() : null,
          boat: b && calm.net.mode === "host" ? [bi, ...b.dir.toArray(), ...b.face.toArray(), b.speed] : null,
-         room: r ? [r.x, r.y, calm.room.face[calm.net.me]] : null });
+         room: r ? [r.x, r.y, calm.room.face[calm.net.me], calm.room.seated ? calm.room.seated[calm.net.me] : -1] : null });
 }, SEND_EVERY);
 
 // world.js calls these when something happens here.
