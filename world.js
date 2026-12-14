@@ -840,7 +840,20 @@ function buildThings() {
     return false;
   });
   houses.length = 0;
+  // Dec 13 (my feedback: the houses all look the same): each continent has its own roof and wall
+  // colors (picked with the same random number as before, so nothing else changes).
+  const LOOK = {
+    "Europe": { roof: ["#d9937a", "#b86f5a", "#8796a8"], wall: ["#f5eee0", "#efe4cf", "#f3e6d3"] },
+    "Asia": { roof: ["#4f7f7a", "#b5524a", "#3f6670"], wall: ["#f3e6d3", "#e9e4d8", "#f5eee0"] },
+    "Africa": { roof: ["#c9a46a", "#b8915a", "#d4b47a"], wall: ["#e8c49a", "#e0a98c", "#ecd2a8"] },
+    "North America": { roof: ["#7f9aa6", "#9bb592", "#8a6f5a"], wall: ["#eef0ec", "#dfe8ea", "#f2efe6"] },
+    "South America": { roof: ["#e07a4a", "#d9937a", "#c96a44"], wall: ["#f3d36b", "#9fd2c9", "#f2b4c0"] },
+    "Oceania": { roof: ["#7fb3ad", "#8fb8d4", "#6fa3c0"], wall: ["#f6f1e6", "#efe4cf", "#fbf7ee"] },
+  };
+  const pick = (list, col) => list[Math.abs(Math.round((col.r * 7 + col.g * 13 + col.b * 17) * 10)) % list.length];
   for (const h of keep) {
+    const look = LOOK[h.name];
+    if (look) { h.roofCol = C(pick(look.roof, h.roofCol)); h.wallCol = C(pick(look.wall, h.wallCol)); }
     placeOnSurface(m, h.dir, -0.02, h.scale, h.yaw);
     addInstance(wall, m, T(0, 0.11, 0), h.wallCol);
     addInstance(roof, m, T(0, 0.3, 0), h.roofCol);
@@ -2558,6 +2571,31 @@ function addRoomDetails(g, st, biome) {
   } else { // books: a globe on the shelf, a pile of books on the floor
     ball(0.06, "#7fb3ad", -W / 2 + 0.65, 0.78, -D / 2 + 0.12);
     [["#c86f5a", 0.02], ["#5e7f9a", 0.05], ["#d9b35a", 0.08]].forEach(([c, y]) => g.add(box(0.18, 0.03, 0.13, c, -W / 2 + 0.95, y, -D / 2 + 0.2)));
+  }
+  // Dec 13 (my feedback: the houses feel the same): one small thing that belongs to the continent.
+  const where = room.door && room.door.name;
+  if (where === "Europe") { // a row of small flower pots on the window sill
+    [-0.55, -0.42, -0.18, -0.05].forEach((x, k) => { cyl(0.025, 0.02, 0.04, "#c8714f", x, 0.43, back + 0.07, 8); ball(0.024, ["#f2a7b8", "#f3d36b", "#ffffff", "#e8735a"][k], x, 0.475, back + 0.07); });
+  } else if (where === "Asia") { // a red paper lantern hanging by the window
+    g.add(box(0.006, 0.18, 0.006, "#3f3328", 0.35, H - 0.09, back + 0.25));
+    cyl(0.075, 0.075, 0.14, "#d9534f", 0.35, H - 0.27, back + 0.25, 12).scale.set(1, 1, 1);
+    ball(0.085, "#e0614f", 0.35, H - 0.27, back + 0.25).scale.set(1, 0.85, 1);
+    cyl(0.05, 0.05, 0.02, "#d9b35a", 0.35, H - 0.19, back + 0.25); cyl(0.05, 0.05, 0.02, "#d9b35a", 0.35, H - 0.35, back + 0.25);
+    glow(0.03, "#ffe1a8", 0.35, H - 0.27, back + 0.25);
+  } else if (where === "Africa") { // a tall clay pot with stripes
+    cyl(0.07, 0.09, 0.3, "#c47a4a", right - 0.15, 0.15, 0.55, 12); cyl(0.05, 0.07, 0.05, "#c47a4a", right - 0.15, 0.32, 0.55, 12);
+    [0.08, 0.16, 0.24].forEach((y) => cyl(0.093, 0.093, 0.018, y === 0.16 ? "#3f3328" : "#f3d36b", right - 0.15, y, 0.55, 12));
+  } else if (where === "North America") { // a red and black checked blanket over the sofa
+    for (let k = 0; k < 6; k++) g.add(box(0.08, 0.022, 0.3, k % 2 ? "#2f2b2c" : "#c0453a", room.sofa.x - 0.2 + k * 0.08, 0.205, room.sofa.y - 0.38));
+  } else if (where === "South America") { // a string of small colored flags along the top of the back wall
+    g.add(box(1.6, 0.006, 0.006, "#3f3328", 0.2, H - 0.12, back + 0.05));
+    ["#e8735a", "#f3d36b", "#5ab0e8", "#9cc394", "#f2a7b8", "#c9b6e8", "#e8735a", "#f3d36b"].forEach((c, k) => {
+      const f = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.1, 3), lam(c)); f.rotation.x = Math.PI; f.position.set(-0.5 + k * 0.2, H - 0.18, back + 0.05); g.add(f);
+    });
+  } else if (where === "Oceania") { // a surfboard leaning on the wall, and two shells
+    const board = cyl(0.07, 0.07, 0.62, "#5ab0e8", right - 0.08, 0.32, 0.65, 14); board.scale.set(1, 1, 0.18); board.rotation.z = 0.12;
+    g.add(box(0.012, 0.6, 0.02, "#ffffff", right - 0.09, 0.32, 0.65));
+    ball(0.035, "#f6d7c0", right - 0.3, 0.02, 0.75).scale.set(1, 0.5, 1); ball(0.03, "#f2b4c0", right - 0.38, 0.02, 0.68).scale.set(1, 0.5, 1);
   }
 }
 
