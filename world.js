@@ -3279,46 +3279,102 @@ function updateHearts(dt) {
 function buildLandmark(l) {
   const g = new THREE.Group();
   const put = (geo, color, x, y, z, flat = true) => { const m = new THREE.Mesh(geo, paint({ color, flatShading: flat })); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; g.add(m); return m; };
+  // Dec 13 (my feedback: the landmarks looked rough): each one remade with more shape,
+  // still low-poly like the rest of the world.
+  const rnd = seededRandom(Math.round(l.lat * 1000 + l.lon * 7)); // its own random numbers, so the world after it does not change
+  const blob = (r, detail, color, x, y, z, sx = 1, sy = 1, sz = 1) => { const m = put(new THREE.IcosahedronGeometry(r, detail), color, x, y, z); m.scale.set(sx, sy, sz); return m; };
   if (l.kind === "windmill") {
     put(new THREE.SphereGeometry(1, 16, 10), "#9bc47a", 0, -0.62, 0).scale.set(1, 0.7, 1);         // the hill
-    put(new THREE.CylinderGeometry(0.16, 0.24, 0.9, 10), "#f4ecdd", 0, 0.45, 0);
-    put(new THREE.ConeGeometry(0.24, 0.3, 10), "#9a6a4a", 0, 1.05, 0);
-    const sails = new THREE.Group(); sails.position.set(0, 0.85, 0.24);
-    for (let k = 0; k < 4; k++) {
+    put(new THREE.CylinderGeometry(0.17, 0.25, 0.9, 10), "#f4ecdd", 0, 0.45, 0);                    // the tower
+    put(new THREE.CylinderGeometry(0.27, 0.27, 0.04, 14), "#9a6a4a", 0, 0.66, 0);                   // a little balcony ring
+    put(new THREE.ConeGeometry(0.25, 0.32, 10), "#9a6a4a", 0, 1.06, 0);                             // the cap
+    put(new THREE.BoxGeometry(0.1, 0.18, 0.04), "#7a5a3e", 0, 0.09, 0.235);                         // a door
+    put(new THREE.BoxGeometry(0.07, 0.08, 0.03), "#bfe3f2", 0, 0.42, 0.2);                          // a window
+    put(new THREE.CylinderGeometry(0.035, 0.035, 0.12, 8), "#7a5a3e", 0, 0.85, 0.2).rotation.x = Math.PI / 2; // the axle
+    const sails = new THREE.Group(); sails.position.set(0, 0.85, 0.27);
+    const wood = paint({ color: "#8a6a4a" }), cloth = paint({ color: "#f3ead8" });
+    for (let k = 0; k < 4; k++) { // classic sails: a long spar with a lattice frame on one side
       const arm = new THREE.Group(); arm.rotation.z = k * Math.PI / 2;
-      const s = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.62, 0.012), paint({ color: "#efe4cf" })); s.position.y = 0.34; arm.add(s);
+      const spar = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.66, 0.02), wood); spar.position.y = 0.33; arm.add(spar);
+      const sail = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.5, 0.008), cloth); sail.position.set(0.075, 0.4, -0.005); arm.add(sail);
+      for (let r = 0; r < 5; r++) { const bar = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.012, 0.016), wood); bar.position.set(0.075, 0.18 + r * 0.11, 0.004); arm.add(bar); }
+      const edge = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.5, 0.016), wood); edge.position.set(0.145, 0.4, 0.004); arm.add(edge);
       sails.add(arm);
     }
     g.add(sails); l.spin = sails;
   } else if (l.kind === "blossom") {
-    [[0, 0, 1.2], [0.6, 0.3, 0.9], [-0.55, 0.25, 1.0], [0.2, -0.6, 0.85], [-0.4, -0.5, 0.95]].forEach(([x, z, s]) => {
-      put(new THREE.CylinderGeometry(0.04 * s, 0.07 * s, 0.6 * s, 7), "#7a5a4a", x, 0.3 * s, z);
-      [["#f6c2cf", 0, 0.75, 0, 0.32], ["#f2a7b8", 0.18, 0.66, 0.08, 0.24], ["#fbe0e6", -0.16, 0.7, -0.06, 0.25]].forEach(([c, dx, dy, dz, r]) =>
-        put(new THREE.IcosahedronGeometry(r * s, 0), c, x + dx * s, dy * s, z + dz * s));
+    // a grove of small blossom trees, like the lucky tree, with fallen petals around
+    [[0, 0, 1.2], [0.62, 0.32, 0.9], [-0.58, 0.26, 1.0], [0.22, -0.62, 0.85], [-0.42, -0.52, 0.95]].forEach(([x, z, s]) => {
+      put(new THREE.CylinderGeometry(0.035 * s, 0.065 * s, 0.55 * s, 7), "#7a5a4a", x, 0.27 * s, z).rotation.z = (rnd() - 0.5) * 0.25;
+      [["#f6c2cf", 0, 0.66, 0, 0.26], ["#f2a7b8", 0.2, 0.58, 0.08, 0.19], ["#fbe0e6", -0.18, 0.6, -0.06, 0.2], ["#f4b3a0", 0.04, 0.78, -0.12, 0.17], ["#ef98ab", -0.06, 0.56, 0.18, 0.16]]
+        .forEach(([c, dx, dy, dz, r]) => blob(r * s, 1, c, x + dx * s, dy * s, z + dz * s, 1, 0.82, 1));
     });
+    for (let k = 0; k < 40; k++) { // petals on the grass
+      const a = rnd() * Math.PI * 2, d = 0.2 + rnd() * 1.1;
+      put(new THREE.CircleGeometry(0.035, 5), ["#f6c2cf", "#fbe0e6", "#f2a7b8"][k % 3], Math.cos(a) * d, 0.012, Math.sin(a) * d).rotation.x = -Math.PI / 2;
+    }
   } else if (l.kind === "baobab") {
-    put(new THREE.CylinderGeometry(0.3, 0.42, 1.05, 10), "#b8916b", 0, 0.52, 0);           // a fat, short trunk
-    for (let k = 0; k < 6; k++) {
-      const a = (k / 6) * Math.PI * 2, br = put(new THREE.CylinderGeometry(0.04, 0.09, 0.6, 6), "#a98262", Math.cos(a) * 0.3, 1.2, Math.sin(a) * 0.3);
-      br.rotation.set(Math.sin(a) * 0.9, 0, -Math.cos(a) * 0.9);                           // branches spread out
-      put(new THREE.IcosahedronGeometry(0.24, 0), "#7f9a55", Math.cos(a) * 0.6, 1.42, Math.sin(a) * 0.6).scale.y = 0.55;
+    // the bottle-shaped trunk of a real baobab: wide in the middle, narrow at the top
+    const prof = [[0.0, 0], [0.42, 0], [0.5, 0.15], [0.52, 0.4], [0.46, 0.7], [0.32, 0.95], [0.2, 1.12], [0.16, 1.2]].map(([r, y]) => new THREE.Vector2(r, y));
+    const trunk = put(new THREE.LatheGeometry(prof, 11), "#b39272", 0, 0, 0);
+    trunk.scale.set(1, 1, 0.92);
+    for (let k = 0; k < 7; k++) { // short, thick branches at the top, each with a small crown of leaves
+      const a = (k / 7) * Math.PI * 2 + rnd() * 0.4, tilt = 0.7 + rnd() * 0.35, len = 0.32 + rnd() * 0.18;
+      const br = put(new THREE.CylinderGeometry(0.035, 0.075, len, 6), "#a98262", 0, 0, 0);
+      br.geometry.translate(0, len / 2, 0); br.position.set(Math.cos(a) * 0.1, 1.15, Math.sin(a) * 0.1);
+      br.rotation.set(Math.sin(a) * tilt, 0, -Math.cos(a) * tilt);
+      const tip = new THREE.Vector3(0, len, 0).applyEuler(br.rotation).add(br.position);
+      blob(0.13 + rnd() * 0.05, 1, k % 2 ? "#8aa65a" : "#7f9a55", tip.x, tip.y + 0.04, tip.z, 1.2, 0.5, 1.2);
     }
   } else if (l.kind === "redwood") {
     put(new THREE.CylinderGeometry(0.12, 0.24, 2.6, 9), "#8a4f3a", 0, 1.3, 0);
     [[0.75, 1.3, 0.7], [0.62, 1.8, 0.6], [0.48, 2.25, 0.5], [0.32, 2.65, 0.45]].forEach(([r, y, h]) => put(new THREE.ConeGeometry(r, h, 9), "#2f5d43", 0, y, 0));
   } else if (l.kind === "waterfall") {
-    put(new THREE.BoxGeometry(1.5, 1.0, 0.6), "#9aa58a", 0, 0.5, -0.3);
-    put(new THREE.BoxGeometry(1.6, 0.12, 0.7), "#5e7d4a", 0, 1.04, -0.3);                           // green on top
+    // a U-shaped cliff of stacked rocks, moss and bushes on top, water falling in a curtain
+    // that bends out at the top, white foam where it lands, and a round pool with stones
+    const rock = ["#9aa58a", "#8d987e", "#a7b096"];
+    for (let k = 0; k < 14; k++) {
+      const a = Math.PI * (0.05 + 0.9 * (k % 7) / 6), row = k < 7 ? 0 : 1;
+      const mid = Math.abs(Math.cos(a)) < 0.3;                       // leave a notch in the middle for the water
+      const r = 0.82 + rnd() * 0.12 + (mid ? 0.32 : 0), y = row ? 0.75 : 0.32;
+      blob(0.34 + rnd() * 0.1, 0, rock[k % 3], Math.cos(a) * r, y, -Math.sin(a) * r * 0.75, 1.1, row ? 0.75 : 1.0, 1);
+    }
+    for (let k = 0; k < 9; k++) { // moss and small bushes along the top
+      const a = Math.PI * (0.05 + 0.9 * k / 8);
+      blob(0.16 + rnd() * 0.08, 1, k % 2 ? "#6f9a55" : "#5e8a4a", Math.cos(a) * 0.82, 1.08 + rnd() * 0.06, -Math.sin(a) * 0.62, 1.2, 0.6, 1.2);
+    }
     const canvas = document.createElement("canvas"); canvas.width = 32; canvas.height = 128;
     const c = canvas.getContext("2d");
-    for (let y = 0; y < 128; y += 8) { c.fillStyle = y % 16 ? "rgba(255,255,255,0.95)" : "rgba(170,220,240,0.9)"; c.fillRect(0, y, 32, 8); }
+    for (let y = 0; y < 128; y += 8) { c.fillStyle = y % 16 ? "rgba(235,248,252,0.95)" : "rgba(160,215,236,0.9)"; c.fillRect(0, y, 32, 8); }
     const tex = new THREE.CanvasTexture(canvas); tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(1, 3);
-    const fall = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 1.0), new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.9 }));
-    fall.position.set(0, 0.52, 0.02); g.add(fall); l.flow = tex;
-    const pool = new THREE.Mesh(new THREE.CircleGeometry(0.55, 20), new THREE.MeshBasicMaterial({ color: "#9fd8ea" }));
-    pool.rotation.x = -Math.PI / 2; pool.position.set(0, 0.03, 0.35); g.add(pool);
+    const curtain = new THREE.PlaneGeometry(0.5, 1.0, 1, 8), cp = curtain.attributes.position;
+    for (let i = 0; i < cp.count; i++) { const v = cp.getY(i) + 0.5; cp.setZ(i, Math.pow(v, 3) * 0.18); } // bends out at the top
+    curtain.computeVertexNormals();
+    const fall = new THREE.Mesh(curtain, new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.92, side: THREE.DoubleSide }));
+    fall.position.set(0, 0.6, -0.58); g.add(fall); l.flow = tex;
+    const poolGeo = new THREE.CircleGeometry(0.6, 14), pp = poolGeo.attributes.position;
+    for (let i = 1; i < pp.count; i++) { const k = 0.85 + rnd() * 0.25; pp.setX(i, pp.getX(i) * k); pp.setY(i, pp.getY(i) * k); }
+    const pool = new THREE.Mesh(poolGeo, new THREE.MeshBasicMaterial({ color: "#9fd8ea" }));
+    pool.rotation.x = -Math.PI / 2; pool.position.set(0, 0.03, -0.05); g.add(pool);
+    l.foam = [];
+    for (let k = 0; k < 6; k++) l.foam.push(blob(0.06 + rnd() * 0.04, 1, "#ffffff", (rnd() - 0.5) * 0.4, 0.06, -0.42 + rnd() * 0.15));
+    for (let k = 0; k < 7; k++) { const a = Math.PI * 0.15 + k * 0.45; blob(0.07 + rnd() * 0.05, 0, rock[k % 3], Math.cos(a) * 0.66, 0.04, Math.sin(a) * 0.5); }
   } else if (l.kind === "redrock") {
-    put(new THREE.SphereGeometry(1, 18, 10), "#c4643c", 0, 0.0, 0, false).scale.set(1.25, 0.34, 0.7);
+    // a long rock with a flat top and grooves down its sides (like Uluru), on red sand
+    const geo = new THREE.SphereGeometry(1, 28, 12), p = geo.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      let x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+      y = Math.min(y, 0.55) * (1 + 0.05 * Math.sin(x * 9));          // flat top
+      const groove = 1 - 0.06 * Math.max(0, Math.sin(Math.atan2(z, x) * 11)) * Math.max(0, y); // grooves down the sides
+      p.setXYZ(i, x * groove, y, z * groove);
+    }
+    geo.computeVertexNormals();
+    put(geo, "#c4643c", 0, 0.02, 0).scale.set(1.2, 0.95, 0.62);
+    put(new THREE.CircleGeometry(1.5, 22), "#e2b48a", 0, 0.012, 0).rotation.x = -Math.PI / 2;      // red sand around it
+    for (let k = 0; k < 12; k++) { // tufts of desert grass
+      const a = rnd() * Math.PI * 2, d = 1.15 + rnd() * 0.35;
+      put(new THREE.ConeGeometry(0.06, 0.12, 5), k % 2 ? "#b5a25a" : "#9a9a52", Math.cos(a) * d, 0.06, Math.sin(a) * d);
+    }
   }
   const m = new THREE.Matrix4(); placeOnSurface(m, l.dir, -0.02, 1, 0.5);
   g.applyMatrix4(m);
@@ -3414,6 +3470,7 @@ function updateContinent(dt) {
   for (const l of LANDMARKS) {
     if (l.spin) l.spin.rotation.z += dt * 0.6;
     if (l.flow) l.flow.offset.y -= dt * 1.2;
+    if (l.foam) l.foam.forEach((f, k) => { const s = 0.85 + 0.25 * Math.sin(clock * 5 + k * 1.7); f.scale.setScalar(s); });
   }
   const near = LANDMARKS.find((l) => travelers.some((t) => distOnPlanet(t.dir, l.dir) < l.r + 0.8));
   if (near && near !== toldLandmark && !near.told) { near.told = true; showPrompt(near.text, 5); }
