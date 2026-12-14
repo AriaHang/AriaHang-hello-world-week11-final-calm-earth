@@ -50,7 +50,7 @@ No friend online? Two people can also play on **one computer**: traveler 1 uses 
 | Emotes (with actions) · Wardrobe · Map · Photo · Album | G · H · Q · K · B | G · H · Q · K · B |
 | Emotes · actions (jump, spin, dance, high five) | 1–3 · 4–7 | 8 9 0 · U I O P |
 | Chat · fish | C · F | C · / |
-| Switch day and night · next month · back to now | T · Shift+T · N | |
+| Time-lapse · next month · back to now | T · Shift+T · N | |
 | Sound · start over | M · R | |
 
 **How to play** (top right) explains everything in the game too.
@@ -135,7 +135,7 @@ What I changed: the two glowing stones, calling and flying to your friend, slowe
 
 - **Nov 29:** changed from my first idea to "travel together"; chose walking together (calm, continuous) over pressing at the same time. 2D prototype → 3D small earth → online play, because my friend lives far away.
 - **Dec 6 – 8:** my teacher's and classmates' feedback, one small change at a time, tested, then committed. Free CC0 models (KayKit trees, Kenney animations), always recolored to my palette.
-- **Dec 12 – 13:** polish only (Bruno: "you have a lot of interactions… just polish"): performance, panels, phone layout, icons drawn for the game. My own play test: fishing was hard to start (fixed), a fish jump and a name card for each catch, T now switches day and night, and a photo button from classmate feedback.
+- **Dec 12 – 13:** polish only (Bruno: "you have a lot of interactions… just polish"): performance, panels, phone layout, icons drawn for the game. My own play test: fishing was hard to start (fixed), a fish jump and a name card for each catch, and a photo button from classmate feedback.
 
 **One decision:** nothing important works alone. Flowers, the stones, doors and boats need both players; fishing is only faster together. This keeps "together" at the center without tasks or scores.
 
