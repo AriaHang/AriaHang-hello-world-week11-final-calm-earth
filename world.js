@@ -1396,7 +1396,7 @@ function signIcon(name) {
   SIGN_ICONS[name] = img;
   return img;
 }
-["wave", "heart", "five"].forEach(signIcon); // ready before the first emote
+["wave", "heart", "five", "bang"].forEach(signIcon); // ready before the first emote
 function say(t, text, seconds = 3) {
   if (text && text.icon) { sayIcon(t, text.icon, seconds); return; }
   if (!t.bubble) {
@@ -1410,8 +1410,10 @@ function say(t, text, seconds = 3) {
     t.bubble = { canvas, sprite, until: 0 };
   }
   const { canvas, sprite } = t.bubble, g = canvas.getContext("2d");
-  sprite.center.set(t === travelers[0] ? 0.88 : 0.12, 0.3); // (an icon sign sets it to the middle)
-  const plain = !/[A-Za-z]/.test(text); // only an emoji or "!": no frame, just the sign floating (Dec 7)
+  const plain = !/[A-Za-z]/.test(text);
+  // Dec 13 (my play test: signs sat off to the side): a sign is right over the head;
+  // only word bubbles go to the side, so two bubbles never cover each other.
+  sprite.center.set(plain ? 0.5 : t === travelers[0] ? 0.88 : 0.12, plain ? 0.2 : 0.3); // only an emoji or "!": no frame, just the sign floating (Dec 7)
   const font = plain ? "44px Georgia, serif" : "26px Georgia, serif";
   g.font = font;
   const w = Math.min(Math.ceil(g.measureText(text).width) + 44, 900);
@@ -3699,7 +3701,7 @@ function updateFishing() {
     pts.setXYZ(0, tip.x, tip.y, tip.z); pts.setXYZ(1, f.float.position.x, f.float.position.y, f.float.position.z); pts.needsUpdate = true;
     if (isRemote(t)) return; // the friend's own computer decides bites
     if (f.phase === "wait" && clock > f.until) {
-      f.phase = "bite"; f.until = clock + FISH_BITE; say(t, "!", FISH_BITE); tone(880, 0, 0.3, 0.05, "triangle"); tone(1175, 0.12, 0.25, 0.04, "triangle");
+      f.phase = "bite"; f.until = clock + FISH_BITE; say(t, { icon: "bang" }, FISH_BITE); // Dec 13: a drawn "!" right over the head tone(880, 0, 0.3, 0.05, "triangle"); tone(1175, 0.12, 0.25, 0.04, "triangle");
       // Dec 13 (classmates: "when do I press?"): say it in words the first three times
       t.bites = (t.bites || 0) + 1;
       // and every time when the float is off the screen (fishing from far back)
