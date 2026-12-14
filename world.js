@@ -1234,7 +1234,68 @@ const HATS = [
   { id: "leaf", name: "Leaf hat", from: "South America" },
   { id: "bucket", name: "Bucket hat", from: "Oceania" },
 ];
-const wardrobe = { found: new Set(["beanie"]) };
+const wardrobe = { found: new Set(["beanie"]), extras: new Set() };
+
+// ---------------------------------------------------------------------
+// Dec 13 (my idea, from play tests: "the houses are only something you can go into"):
+// a chest in each house you can visit. Open it together (both stand by it, press E).
+// Each house gives one thing from its continent. Things you can wear go to the Wardrobe
+// (and you can wear them anywhere); the rest go to the Bag. Both are kept in this browser.
+// (Seeds and meals were ideas too: written down for later.)
+// ---------------------------------------------------------------------
+const FINDS = {
+  "Europe": [{ id: "scarf2", name: "Knitted scarf", wear: true, line: "warm for long walks" }, { id: "musicbox", name: "Music box", line: "plays a small old song" }, { id: "snowglobe", name: "Snow globe", line: "a tiny town in falling snow" }],
+  "Asia": [{ id: "lantern", name: "Paper lantern", line: "glows warm at night" }, { id: "fan", name: "Folding fan", line: "painted with blossoms" }, { id: "teacup", name: "Tea cup", line: "for slow afternoons" }],
+  "Africa": [{ id: "beads", name: "Bead necklace", wear: true, line: "bright beads on a string" }, { id: "drum", name: "Little drum", line: "for a soft beat" }, { id: "basket", name: "Woven basket", line: "woven by hand" }],
+  "North America": [{ id: "maple", name: "Maple leaf", line: "red from the autumn woods" }, { id: "pinecone", name: "Pine cone", line: "from a very tall tree" }, { id: "canoe", name: "Little canoe", line: "for quiet lakes" }],
+  "South America": [{ id: "poncho", name: "Striped poncho", wear: true, line: "warm stripes for the mountains" }, { id: "claypot", name: "Clay pot", line: "painted with suns" }],
+  "Oceania": [{ id: "shells", name: "Shell necklace", wear: true, line: "small shells from the beach" }, { id: "seashell", name: "Seashell", line: "hold it close: the sea" }],
+};
+const ALL_FINDS = Object.entries(FINDS).flatMap(([place, list]) => list.map((f) => ({ ...f, place })));
+const EXTRAS = ALL_FINDS.filter((f) => f.wear); // things to wear (around the neck and on the body)
+const bag = []; // { id, name, place, date }
+const FINDS_KEY = "calm-earth-finds-v1";
+function saveFinds() {
+  try { localStorage.setItem(FINDS_KEY, JSON.stringify({ bag, wear: [...wardrobe.extras], hats: [...wardrobe.found] })); } catch (e) { /* the game goes on */ }
+}
+function hasFind(id) { return bag.some((b) => b.id === id) || wardrobe.extras.has(id); }
+(function loadFinds() {
+  let d = null;
+  try { d = JSON.parse(localStorage.getItem(FINDS_KEY) || "null"); } catch (e) { d = null; }
+  if (!d || typeof d !== "object") return;
+  const known = (id) => ALL_FINDS.find((f) => f.id === id);
+  if (Array.isArray(d.bag)) d.bag.forEach((b) => { const f = b && known(b.id); if (f && !f.wear && !hasFind(f.id) && typeof b.date === "string" && b.date.length < 20) bag.push({ id: f.id, name: f.name, place: f.place, date: b.date }); });
+  if (Array.isArray(d.wear)) d.wear.forEach((id) => { const f = known(id); if (f && f.wear) wardrobe.extras.add(id); });
+  if (Array.isArray(d.hats)) d.hats.forEach((id) => { if (typeof id === "string" && id.length < 20) wardrobe.found.add(id); }); // wear() checks hat names later
+})();
+// The things to wear, made of simple shapes on the torso (the thin scarf hides while one is on).
+function makeExtra(id) {
+  const g = new THREE.Group();
+  const put = (geo, col, x, y, z) => { const m = new THREE.Mesh(geo, paint({ color: col })); m.position.set(x, y, z); m.castShadow = true; g.add(m); return m; };
+  if (id === "scarf2") { // a thick knitted scarf with stripes and a hanging end
+    put(new THREE.TorusGeometry(0.088, 0.042, 8, 18), "#c0453a", 0, 0.165, 0.02).rotation.x = Math.PI / 2;
+    [0.135, 0.195].forEach((y) => put(new THREE.TorusGeometry(0.09, 0.044, 6, 18, Math.PI * 0.9), "#f7f1e6", 0, y, 0.02).scale.set(1, 1, 0.25));
+    put(new THREE.BoxGeometry(0.06, 0.13, 0.03), "#c0453a", 0.05, 0.08, 0.115);
+    put(new THREE.BoxGeometry(0.062, 0.018, 0.032), "#f7f1e6", 0.05, 0.05, 0.116);
+  } else if (id === "beads") { // a ring of bright beads
+    for (let k = 0; k < 16; k++) { const a = (k / 16) * Math.PI * 2; put(new THREE.SphereGeometry(k === 4 ? 0.024 : 0.017, 8, 6), ["#e8735a", "#f3d36b", "#5ab0e8", "#2f2b2c"][k % 4], Math.sin(a) * 0.1, 0.16 - Math.max(0, Math.cos(a)) * 0.04, Math.cos(a) * 0.1 + 0.02); }
+  } else if (id === "poncho") { // a striped poncho over the coat
+    const c = put(new THREE.CylinderGeometry(0.095, 0.2, 0.17, 14, 1, true), "#e8b04a", 0, 0.09, 0.005); c.material.side = THREE.DoubleSide;
+    [0.035, 0.085].forEach((y) => { const s = put(new THREE.CylinderGeometry(0.2 - (y + 0.0) * 0.62, 0.2 - (y - 0.02) * 0.62 + 0.004, 0.02, 14, 1, true), "#c0453a", 0, y, 0.005); s.material.side = THREE.DoubleSide; });
+  } else if (id === "shells") { // a string with small shells
+    for (let k = 0; k < 12; k++) { const a = (k / 12) * Math.PI * 2; const s = put(new THREE.SphereGeometry(0.018, 8, 6), k % 2 ? "#f6d7c0" : "#f2b4c0", Math.sin(a) * 0.098, 0.165 - Math.max(0, Math.cos(a)) * 0.035, Math.cos(a) * 0.098 + 0.02); s.scale.set(1, 0.55, 1); }
+    put(new THREE.ConeGeometry(0.03, 0.035, 6), "#f6d7c0", 0, 0.1, 0.125).rotation.x = Math.PI;
+  }
+  return g;
+}
+function setExtra(i, id) {
+  const t = travelers[i];
+  if (!t || (id && !EXTRAS.some((x) => x.id === id)) || t.extraId === id) return;
+  if (t.extra) { t.torso.remove(t.extra); t.extra.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } }); t.extra = null; }
+  t.extraId = id || "";
+  t.scarf.visible = !id;
+  if (id) { t.extra = makeExtra(id); t.torso.add(t.extra); drawAfterCircle(t.extra); }
+}
 function makeHat(id, color) {
   const g = new THREE.Group();
   const put = (geo, col, x, y, z) => { const m = new THREE.Mesh(geo, paint({ color: col })); m.position.set(x, y, z); m.castShadow = true; g.add(m); return m; };
@@ -1383,7 +1444,7 @@ function makeTraveler(name, color, startDir, keys) {
   const add = (parent, geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; parent.add(m); return m; };
   ["leg-left", "leg-right"].forEach((b) => { add(bones[b], RB(0.085, 0.15, 0.09, 0.035), dark, 0, -0.07, 0); add(bones[b], RB(0.1, 0.06, 0.13, 0.03), shoe, 0, -0.15, 0.015); });
   add(bones.torso, RB(0.25, 0.2, 0.19, 0.09), cloth, 0, 0.075, 0.005);                                                   // a soft rounded coat
-  add(bones.torso, new THREE.TorusGeometry(0.085, 0.03, 8, 18), scarfCol, 0, 0.165, 0.02).rotation.x = Math.PI / 2;     // scarf
+  const scarf = add(bones.torso, new THREE.TorusGeometry(0.085, 0.03, 8, 18), scarfCol, 0, 0.165, 0.02); scarf.rotation.x = Math.PI / 2; // scarf
   add(bones.torso, RB(0.17, 0.17, 0.07, 0.05), paint({ color: "#b88a5e" }), 0, 0.09, -0.11);                             // backpack
   ["arm-left", "arm-right"].forEach((b) => { add(bones[b], RB(0.07, 0.13, 0.07, 0.03), cloth, 0, -0.06, 0); add(bones[b], new THREE.SphereGeometry(0.042, 12, 8), scarfCol, 0, -0.135, 0); }); // round mittens
   // The head: a very round box with our face. Hair and hats are made in the old head units
@@ -1428,7 +1489,7 @@ function makeTraveler(name, color, startDir, keys) {
   const hair = makeHair(0, HAIR_COLORS[name === "1" ? 1 : 3]);
   head.add(hair); drawAfterCircle(hair);
   return { name, color, hat, hatId: "beanie", hair, mats: { cloth, skin }, look: { hair: 0, hairColor: name === "1" ? 1 : 3, skin: 1, coat: name === "1" ? 0 : 1 },
-    body: holder, inner: body, head, rig: { bones, rest, walkW: 0 }, limbs: body.userData.limbs, dir: startDir.clone().normalize(), face: new THREE.Vector3(), keys, moving: false, start: startDir.clone().normalize() };
+    body: holder, inner: body, head, torso: bones.torso, scarf, extraId: "", extra: null, rig: { bones, rest, walkW: 0 }, limbs: body.userData.limbs, dir: startDir.clone().normalize(), face: new THREE.Vector3(), keys, moving: false, start: startDir.clone().normalize() };
 }
 
 const travelers = [
@@ -1674,6 +1735,7 @@ window.addEventListener("keydown", (e) => {
   if (e.code === "Slash" && net.mode === "local") fishKey(1);
   if (e.code === "KeyB" && calm.openAlbum) calm.openAlbum();
   if (e.code === "KeyK") snapPhoto();
+  if (e.code === "KeyJ" && calm.openBagPanel) calm.openBagPanel(); // Dec 13: the Bag
   if (e.code === "Escape") toggleMap(false);
   const e1 = ["Digit1", "Digit2", "Digit3"].indexOf(e.code), e2 = ["Digit8", "Digit9", "Digit0"].indexOf(e.code);
   if (e1 >= 0) emote(net.mode === "local" ? 0 : net.me, e1);
@@ -2137,7 +2199,7 @@ function callKey(i) {
   if (boatKey(i)) return;            // by a boat: get on / get off
   if (travelers[i].boat != null) return;
   if (doorKey(i)) return;            // at a door: go in / go out
-  if (room.active) { seatKey(i); return; } // inside: sit down, lie down, or get up (no calling or flying)
+  if (room.active) { if (!chestKey(i)) seatKey(i); return; } // inside: open the chest, sit, lie down, or get up (no calling or flying)
   if (offer.to === i && clock < offer.until) { startFlight(i); return; }
   callOut(i, false);
   if (calm.onCall) calm.onCall();
@@ -2447,6 +2509,22 @@ function buildRoom(door) {
     ["#c86f5a", "#5e7f9a", "#d9b35a", "#7d8a5a"].forEach((c, k) => g.add(box(0.08, 0.16, 0.14, c, -W / 2 + 0.3 + k * 0.1, 0.5, -D / 2 + 0.14)));
   }
   room.obstacles.push({ x: room.sofa.x, z: room.sofa.y - 0.4, r: 0.32 });
+  // Dec 13: the chest, front right in front of the bed (see FINDS)
+  {
+    const find = doorFind(door), open = hasFind(find.id), cg = new THREE.Group();
+    cg.position.set(CHEST.x, 0, CHEST.y);
+    const add = (mesh, x, y, z) => { mesh.position.set(x, y, z); cg.add(mesh); return mesh; };
+    add(box(0.34, 0.18, 0.22, "#a9734a", 0, 0, 0), 0, 0.09, 0);                                            // the box
+    [-0.1, 0.1].forEach((x) => add(box(0.03, 0.185, 0.225, "#d9b35a", 0, 0, 0), x, 0.09, 0));              // gold bands
+    const lid = new THREE.Group(); lid.position.set(0, 0.18, -0.11); cg.add(lid);                         // turns at its back edge
+    const top = box(0.35, 0.07, 0.23, "#b9804f", 0, 0.035, 0.11); lid.add(top);
+    [-0.1, 0.1].forEach((x) => lid.add(box(0.032, 0.075, 0.235, "#d9b35a", x, 0.035, 0.11)));
+    lid.add(box(0.05, 0.05, 0.02, "#d9b35a", 0, 0.01, 0.23));                                             // the lock
+    if (open) lid.rotation.x = -1.9;
+    g.add(cg);
+    room.obstacles.push({ x: CHEST.x, z: CHEST.y, r: 0.24 });
+    room.chest = { group: cg, lid, find, open, openAt: open ? -99 : null, told: "" };
+  }
   addRoomDetails(g, st, door.biome);
   // the picture: only after you rested here together
   const pic = new THREE.Group();
@@ -2699,6 +2777,78 @@ function walkInRoom(i, dt) {
   }
 }
 
+const CHEST = new THREE.Vector2(1.05, 0.7); // where the chest stands (room x, z): front right, in front of the bed, facing the camera
+function doorFind(door) { // each house gives one thing from its continent (always the same one)
+  const list = FINDS[door.name] || FINDS["Europe"], same = doors.filter((d) => d.name === door.name);
+  return { ...list[Math.max(0, same.indexOf(door)) % list.length], place: door.name };
+}
+const byChest = (i) => room.chest && room.pos[i].distanceTo(CHEST) < 0.5;
+function chestKey(i) { // true if E was for the chest
+  const c = room.chest;
+  if (!c || c.open || !byChest(i)) return false;
+  if (byChest(0) && byChest(1)) { openChest(false); if (calm.onChest) calm.onChest(); }
+  else showPrompt("Open it together: the other one comes to the chest too.", 3);
+  return true;
+}
+function openChest(fromNetwork) {
+  const c = room.chest;
+  if (!room.active || !c || c.open) return;
+  c.open = true; c.openAt = clock;
+  playChord();
+  burst(new THREE.Vector3(CHEST.x, 0.4, CHEST.y), room.group);
+  giveFind(c.find);
+}
+function giveFind(f) {
+  const date = new Date(gameNow()).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  if (f.wear) {
+    wardrobe.extras.add(f.id);
+    (net.mode === "local" ? [0, 1] : [net.me]).forEach((i) => setExtra(i, f.id)); // put it on right away, like a hat
+  } else if (!bag.some((b) => b.id === f.id)) bag.push({ id: f.id, name: f.name, place: f.place, date });
+  saveFinds();
+  const btn = document.getElementById(f.wear ? "wardBtn" : "bagBtn");
+  if (btn) { btn.classList.remove("glow"); void btn.offsetWidth; btn.classList.add("glow"); setTimeout(() => btn.classList.remove("glow"), 3200); }
+  showFindCard(f, f.wear ? "You put it on. It is in your Wardrobe (H)" : "In your Bag (J)");
+}
+let findTimer = 0;
+function showFindCard(f, tag) {
+  const card = document.getElementById("findCard");
+  if (!card) return;
+  card.querySelector(".fc-ico use").setAttribute("href", "#i-f-" + f.id);
+  card.querySelector(".cc-size").textContent = "";
+  card.querySelector(".cc-who").textContent = `Found together in ${f.place}`;
+  card.querySelector(".cc-name").textContent = f.name;
+  card.querySelector(".cc-line").textContent = f.line;
+  card.querySelector(".cc-tag").textContent = tag;
+  card.classList.add("is-new");
+  card.hidden = false; card.classList.remove("show"); void card.offsetWidth; card.classList.add("show");
+  clearTimeout(findTimer);
+  findTimer = setTimeout(() => { card.classList.remove("show"); findTimer = setTimeout(() => { card.hidden = true; }, 500); }, 4200);
+}
+// the co-op badge over the chest (the same picture as the badges outside)
+const roomSign = (() => {
+  const canvas = document.createElement("canvas"); canvas.width = canvas.height = 96;
+  const tex = new THREE.CanvasTexture(canvas);
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
+  sprite.material.sizeAttenuation = false; sprite.renderOrder = 11; sprite.visible = false; sprite.scale.set(0.05, 0.05, 1);
+  roomScene.add(sprite);
+  return { sprite, canvas, tex, drawn: "" };
+})();
+function updateChest() {
+  const c = room.chest;
+  if (!c) { roomSign.sprite.visible = false; return; }
+  if (c.openAt !== null) c.lid.rotation.x = -1.9 * Math.min(1, (clock - c.openAt) / 0.6) ** 0.7; // the lid swings open
+  const who = [byChest(0), byChest(1)];
+  roomSign.sprite.visible = !c.open && (who[0] || who[1]);
+  if (roomSign.sprite.visible) {
+    drawSign(roomSign, window.matchMedia("(pointer: coarse)").matches ? "\u261D" : "E", who);
+    roomSign.sprite.position.set(CHEST.x, 0.5 + Math.sin(clock * 1.8) * 0.015, CHEST.y);
+    const ready = who[0] && who[1], since = ready ? clock - roomSign.readyAt : 99, bounce = since < 0.6 ? 1 + Math.sin(Math.min(1, since / 0.6) * Math.PI) * 0.3 : 1;
+    roomSign.sprite.scale.set(0.05 * bounce, 0.05 * bounce, 1);
+    const say = ready ? "both" : "one";
+    if (c.told !== say) { c.told = say; showPrompt(ready ? `Press ${net.mode === "local" ? "E (or Enter)" : "E"} to open the chest together.` : "A chest! Open it together: both stand by it.", 3); }
+  } else if (!who[0] && !who[1]) c.told = "";
+}
+
 // E by a chair, the sofa or the bed: sit or lie down there. E again (or walking) gets you up.
 function nearSeat(i) {
   if (!room.seats) return -1;
@@ -2757,12 +2907,13 @@ function updateRoom(dt) {
   // The hat on the coat hook: walk to it to take it (it is for both of you).
   if (room.hatItem && room.pos.some((p) => p.distanceTo(HOOK) < 0.4)) {
     const h = HATS.find((x) => x.id === room.hatItem.id);
-    wardrobe.found.add(h.id);
+    wardrobe.found.add(h.id); saveFinds(); // (Dec 13: kept after a reload)
     room.group.remove(room.hatItem.mesh); room.hatItem = null;
     playChord();
     mine.forEach((i) => wear(i, h.id)); // put it on right away (Dec 7: "Press H to try it on" opened the wardrobe, which was confusing)
     showPrompt(`You found a ${h.name.toLowerCase()} together and put it on! Press H to change clothes.`, 5);
   }
+  updateChest();
   if (room.fire) room.fire.scale.y = 1 + Math.sin(clock * 12) * 0.12;
   if (room.fan) room.fan.rotation.y += 0.02; // the ceiling fan turns slowly
 }
@@ -4618,4 +4769,4 @@ document.getElementById("loading").classList.add("done"); // the earth is ready
 // For testing in the browser console.
 window.calm = { travelers, flowers, cam, sound, toggleView, net, addFlower, startOver, toast: null,
   wonder, triggerWonder, callOut, callKey, offer, doors, room, enterRoom, leaveRoom, restTogether,
-  timeState, setTime, sunDir, season, boats, docks, getOn, getOff, nearShore, petAnimal, animalCount: animals.list.length, emote, say, chat, CHAT_MAX, act, HATS, wardrobe, wear, LANDMARKS, toggleMap, visited, album, addToAlbum, removeAlbumPage, jumpKey, dress, seatKey, HAIR_STYLES, HAIR_COLORS, SKINS, COATS, setLook, lookCode, startFishing, stopFishing, catchFish, fishSpot };
+  timeState, setTime, sunDir, season, boats, docks, getOn, getOff, nearShore, petAnimal, animalCount: animals.list.length, emote, say, chat, CHAT_MAX, act, HATS, wardrobe, wear, LANDMARKS, toggleMap, visited, album, addToAlbum, removeAlbumPage, jumpKey, dress, seatKey, bag, EXTRAS, ALL_FINDS, setExtra, openChest, HAIR_STYLES, HAIR_COLORS, SKINS, COATS, setLook, lookCode, startFishing, stopFishing, catchFish, fishSpot };

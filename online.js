@@ -61,6 +61,7 @@ function onMessage(msg) {
     const jumping = msg.jump === 1; // Dec 13: the friend jumps (not a flight): arms up, no rolling ball
     other.remoteJump = jumping;
     if (typeof msg.hat === "string" && msg.hat !== other.hatId) calm.wear(calm.net.me === 0 ? 1 : 0, msg.hat); // wear() checks the name
+    if (typeof msg.extra === "string" && msg.extra !== other.extraId) calm.setExtra(calm.net.me === 0 ? 1 : 0, msg.extra); // Dec 13: scarf, beads... (setExtra() checks the name)
     if (typeof msg.look === "string" && msg.look !== calm.lookCode(other.look)) { // the friend's hair, skin and coat (setLook() checks the numbers)
       const [hair, hairColor, skin, coat] = msg.look.split(",").map(Number);
       calm.setLook(calm.net.me === 0 ? 1 : 0, { hair, hairColor, skin, coat });
@@ -104,6 +105,8 @@ function onMessage(msg) {
     if (Number.isInteger(i) && i >= 0 && i < calm.doors.length) calm.enterRoom(i, true);
   } else if (msg.type === "exit") {
     calm.leaveRoom(true);
+  } else if (msg.type === "chest") { // Dec 13: the friend opened the chest with you
+    calm.openChest(true);
   } else if (msg.type === "rest") {
     calm.restTogether(true);
   } else if (msg.type === "board") {
@@ -164,7 +167,7 @@ setInterval(() => {
   const me = calm.travelers[calm.net.me];
   const r = calm.room.active ? calm.room.pos[calm.net.me] : null;
   const bi = me.boat != null ? me.boat : -1, b = bi >= 0 ? calm.boats[bi] : null;
-  send({ type: "pos", dir: me.dir.toArray(), face: me.face.toArray(), moving: me.moving, trying: !!me.trying, hat: me.hatId, lift: +(me.lift || 0).toFixed(2), jump: me.jump ? 1 : 0, look: calm.lookCode(me.look),
+  send({ type: "pos", dir: me.dir.toArray(), face: me.face.toArray(), moving: me.moving, trying: !!me.trying, hat: me.hatId, extra: me.extraId || "", lift: +(me.lift || 0).toFixed(2), jump: me.jump ? 1 : 0, look: calm.lookCode(me.look),
          row: me.row ? me.row.toArray() : null,
          boat: b && calm.net.mode === "host" ? [bi, ...b.dir.toArray(), ...b.face.toArray(), b.speed] : null,
          room: r ? [r.x, r.y, calm.room.face[calm.net.me], calm.room.seated ? calm.room.seated[calm.net.me] : -1] : null });
@@ -186,6 +189,7 @@ calm.onTime = (offset, rate) => send({ type: "time", offset, rate });
 calm.onEnter = (house) => send({ type: "enter", house });
 calm.onExit = () => send({ type: "exit" });
 calm.onRest = () => send({ type: "rest" });
+calm.onChest = () => send({ type: "chest" });
 calm.onWonder = () => send({ type: "wonder" });
 
 function wire(c) {
@@ -431,6 +435,20 @@ let sayTimes = []; // when the friend's last messages came (to ignore flooding)
     title("Hair color"); swatches("hairColor", calm.HAIR_COLORS, "Hair color");
     title("Skin"); swatches("skin", calm.SKINS, "Skin");
     title("Coat"); swatches("coat", calm.COATS, "Coat color");
+    title("Finds from chests"); // Dec 13: things to wear from the chests in the houses
+    const none = document.createElement("button"); none.type = "button"; none.textContent = "Your own scarf";
+    none.setAttribute("aria-pressed", String(!t.extraId));
+    none.addEventListener("click", () => { calm.setExtra(i, ""); fill(); });
+    list.appendChild(none);
+    calm.EXTRAS.forEach((x) => {
+      const b = document.createElement("button"); b.type = "button";
+      const have = calm.wardrobe.extras.has(x.id);
+      b.textContent = have ? x.name : `? (a chest in ${x.place})`;
+      b.disabled = !have;
+      b.setAttribute("aria-pressed", String(t.extraId === x.id));
+      b.addEventListener("click", () => { calm.setExtra(i, x.id); fill(); });
+      list.appendChild(b);
+    });
     title("Hats");
     calm.HATS.forEach((h) => {
       const b = document.createElement("button");
@@ -460,6 +478,35 @@ let sayTimes = []; // when the friend's last messages came (to ignore flooding)
   }));
 }
 
+
+// ---------- bag (Dec 13): things found in chests ----------
+{
+  const panel = $("bagPanel"), list = $("bagList");
+  const fill = () => {
+    list.textContent = "";
+    if (!calm.bag.length) {
+      const p = document.createElement("p"); p.className = "album-empty";
+      p.textContent = "Open chests together in the houses with a yellow door to fill this bag. Things you can wear go to the Wardrobe.";
+      list.appendChild(p); return;
+    }
+    [...calm.bag].reverse().forEach((item) => { // newest first
+      const f = calm.ALL_FINDS.find((x) => x.id === item.id); if (!f) return;
+      const fig = document.createElement("figure"); fig.className = "album-card bag-card";
+      const ico = document.createElementNS("http://www.w3.org/2000/svg", "svg"); ico.setAttribute("viewBox", "0 0 48 48"); ico.setAttribute("aria-hidden", "true");
+      const use = document.createElementNS("http://www.w3.org/2000/svg", "use"); use.setAttribute("href", "#i-f-" + f.id); ico.appendChild(use);
+      const box = document.createElement("div"); box.className = "bag-ico"; box.appendChild(ico); fig.appendChild(box);
+      const cap = document.createElement("figcaption");
+      const name = document.createElement("strong"); name.textContent = f.name;
+      const line = document.createElement("span"); line.className = "bag-line"; line.textContent = f.line;
+      cap.append(name, line, `Found in ${item.place} · ${item.date}`);
+      fig.appendChild(cap); list.appendChild(fig);
+    });
+  };
+  const open = (show) => { setPanel("bagPanel", "bagBtn", show); if (show) fill(); };
+  panelClosers.bagPanel = () => open(false);
+  calm.openBagPanel = () => open(panel.hidden); // J
+  $("bagBtn").addEventListener("click", () => open(panel.hidden));
+}
 
 // ---------- album ----------
 {
