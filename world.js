@@ -1378,7 +1378,24 @@ const travelers = [
 
 // Speech bubbles above a traveler's head (used by emotes and chat).
 // The text is drawn on a small picture (canvas), never put into the page as HTML.
+// Dec 13 (my play test: the wave and heart over the head were phone emoji, which do
+// not fit the game): signs over the head use the same drawn icons as the buttons
+// (the SVG symbols in index.html, with the cream sticker outline), made into pictures once.
+const SIGN_ICONS = {};
+function signIcon(name) {
+  if (SIGN_ICONS[name]) return SIGN_ICONS[name];
+  const sym = document.getElementById("i-" + name), filter = document.getElementById("sticker");
+  const style = document.querySelector("svg defs style");
+  if (!sym || !filter) return null;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 48 48"><defs>${filter.outerHTML}${style ? style.outerHTML : ""}</defs><g filter="url(#sticker)">${sym.innerHTML}</g></svg>`;
+  const img = new Image();
+  img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+  SIGN_ICONS[name] = img;
+  return img;
+}
+["wave", "heart", "five"].forEach(signIcon); // ready before the first emote
 function say(t, text, seconds = 3) {
+  if (text && text.icon) { sayIcon(t, text.icon, seconds); return; }
   if (!t.bubble) {
     const canvas = document.createElement("canvas");
     const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(canvas), sizeAttenuation: false, depthTest: false, transparent: true }));
@@ -1390,6 +1407,7 @@ function say(t, text, seconds = 3) {
     t.bubble = { canvas, sprite, until: 0 };
   }
   const { canvas, sprite } = t.bubble, g = canvas.getContext("2d");
+  sprite.center.set(t === travelers[0] ? 0.88 : 0.12, 0.3); // (an icon sign sets it to the middle)
   const plain = !/[A-Za-z]/.test(text); // only an emoji or "!": no frame, just the sign floating (Dec 7)
   const font = plain ? "44px Georgia, serif" : "26px Georgia, serif";
   g.font = font;
@@ -1410,6 +1428,16 @@ function say(t, text, seconds = 3) {
   sprite.material.opacity = 1; sprite.visible = true;
   t.bubble.until = clock + seconds;
 }
+function sayIcon(t, name, seconds) { // a drawn icon floating over the head, no frame
+  const img = signIcon(name);
+  if (!img || !img.complete || !img.naturalWidth) { img && img.addEventListener("load", () => sayIcon(t, name, seconds), { once: true }); return; }
+  say(t, " ", seconds); // makes the bubble sprite (an empty sign), then we draw the icon on it
+  const { canvas, sprite } = t.bubble, g = canvas.getContext("2d");
+  canvas.width = 96; canvas.height = 96;
+  g.shadowColor = "rgba(0,0,0,0.25)"; g.shadowBlur = 6; g.drawImage(img, 8, 4, 80, 80);
+  sprite.material.map.dispose(); sprite.material.map = new THREE.CanvasTexture(canvas);
+  sprite.center.set(0.5, 0.2); sprite.scale.set(0.06, 0.06, 1); // right over the head
+}
 function updateBubbles() {
   for (const t of travelers) {
     if (!t.bubble || !t.bubble.sprite.visible) continue;
@@ -1421,7 +1449,7 @@ function updateBubbles() {
 
 // Emotes (Dec 6): wave, heart, "follow me". A bubble and a small arm move.
 // Keys: traveler 1 uses 1 2 3, traveler 2 uses 8 9 0 (online: 1 2 3 for you).
-const EMOTES = [["\u{1F44B}", "wave"], ["\u2764\uFE0F", "heart"], ["Follow me!", "follow"]];
+const EMOTES = [[{ icon: "wave" }, "wave"], [{ icon: "heart" }, "heart"], ["Follow me!", "follow"]]; // Dec 13: drawn icons, not emoji
 function emote(i, k, fromNetwork = false) {
   const t = travelers[i];
   if (!t || !EMOTES[k]) return;
@@ -1510,7 +1538,7 @@ function updateActions(dt) {
       const mid = new THREE.Vector3().addVectors(a.body.getWorldPosition(new THREE.Vector3()), b.body.getWorldPosition(new THREE.Vector3())).multiplyScalar(0.5);
       const up = room.active ? new THREE.Vector3(0, 1, 0) : mid.clone().normalize();
       burst(mid.addScaledVector(up, 0.7 * PEOPLE), a.body.parent);
-      say(a, "\u{1F64C}", 1.5);
+      say(a, { icon: "five" }, 1.5);
     }
   }
   for (const t of travelers) {
