@@ -921,6 +921,7 @@ const animals = (() => {
     [S(0.025), M4(0, 0.2, 0.085, 0.9, 0.9, 1.3)], leg(0.025, 0.05, 0.08), leg(-0.025, 0.05, 0.08), leg(0.025, -0.05, 0.08), leg(-0.025, -0.05, 0.08)]), "#b07a4a", 50);
   const deerLight = instanced(mergeShapes([[S(0.015), M4(0, 0.13, -0.08)], [new THREE.CylinderGeometry(0.004, 0.004, 0.05, 4), M4(0.012, 0.24, 0.08).multiply(new THREE.Matrix4().makeRotationZ(-0.4))],
     [new THREE.CylinderGeometry(0.004, 0.004, 0.05, 4), M4(-0.012, 0.24, 0.08).multiply(new THREE.Matrix4().makeRotationZ(0.4))]]), "#f1e6d4", 50);
+  const deerEyes = instanced(mergeShapes([[S(0.006), M4(0.017, 0.21, 0.1)], [S(0.006), M4(-0.017, 0.21, 0.1)]]), "#2a2426", 50); // Dec 13: eyes
   // Ducks floating near the shore.
   const duckBody = instanced(mergeShapes([[S(0.035), M4(0, 0.02, 0, 1, 0.7, 1.35)], [S(0.02), M4(0, 0.055, 0.035)]]), "#f4efe4", 40);
   const duckHead = instanced(mergeShapes([[S(0.021), M4(0, 0.06, 0.037)]]), "#3f8a6a", 40);
@@ -942,7 +943,7 @@ const animals = (() => {
     }
   };
   add("sheep", (info) => info.land && ["meadow", "savanna", "grassland", "mediterranean"].includes(info.biome) && info.coast > 0.8 && info.mount < 0.4, 80, [wool, sheepDark], 0.1);
-  add("deer", (info) => info.land && ["forest", "taiga", "tundra"].includes(info.biome) && info.coast > 0.8 && info.mount < 0.4, 45, [deerBody, deerLight], 0.22, 0, 1.35);
+  add("deer", (info) => info.land && ["forest", "taiga", "tundra"].includes(info.biome) && info.coast > 0.8 && info.mount < 0.4, 45, [deerBody, deerLight, deerEyes], 0.22, 0, 1.35);
   add("duck", (info) => !info.land && info.coast > -1.0 && info.coast < -0.3 && info.biome !== "snow", 40, [duckBody, duckHead, duckBeak], 0.06, 0.01);
   const fishCols = [C("#f08a4b"), C("#f4f0e6"), C("#e85d4a"), C("#f6c05a")];
   add("fish", (info) => !info.land && info.coast > -1.6 && info.coast < -0.4 && info.biome !== "snow" && info.biome !== "taiga", 120, [fish], 0.14, -0.06);
@@ -966,22 +967,32 @@ const animals = (() => {
     [[[S(0.045), M4(0, 0.09, 0, 0.9, 1.3, 1)], [S(0.024), M4(0, 0.175, 0.035, 1, 1, 1.4)], cyl(0.012, 0.12, 0, 0.05, -0.08, 1.1),
       [new THREE.BoxGeometry(0.02, 0.015, 0.06), M4(0.025, 0.008, 0.02)], [new THREE.BoxGeometry(0.02, 0.015, 0.06), M4(-0.025, 0.008, 0.02)],
       [new THREE.ConeGeometry(0.01, 0.035, 5), M4(0.012, 0.205, 0.025)], [new THREE.ConeGeometry(0.01, 0.035, 5), M4(-0.012, 0.205, 0.025)]], "#c98d5a", 12],
-    [[[S(0.028), M4(0, 0.085, 0.03, 0.9, 1.3, 0.6)], [S(0.007), M4(0, 0.172, 0.07)]], "#ead0b0", 12]]);
+    [[[S(0.028), M4(0, 0.085, 0.03, 0.9, 1.3, 0.6)], [S(0.007), M4(0, 0.172, 0.07)]], "#ead0b0", 12],
+    [[[S(0.0055), M4(0.013, 0.183, 0.058)], [S(0.0055), M4(-0.013, 0.183, 0.058)]], "#2a2426", 12]]); // Dec 13: eyes
   const giraffe = kind([
     [[[S(0.05), M4(0, 0.16, 0, 0.9, 0.8, 1.5)], cyl(0.015, 0.2, 0, 0.27, 0.07, 0.35), [S(0.022), M4(0, 0.37, 0.11, 1, 1, 1.5)], ...legs4(0.028, 0.05, 0.01, 0.14)], "#e9c45e", 10],
     [[[S(0.012), M4(0.03, 0.18, 0.02)], [S(0.012), M4(-0.035, 0.17, -0.03)], [S(0.012), M4(0.02, 0.2, -0.05)], [S(0.011), M4(-0.02, 0.2, 0.04)], [S(0.01), M4(0, 0.25, 0.06)],
-      cyl(0.004, 0.03, 0.01, 0.4, 0.1), cyl(0.004, 0.03, -0.01, 0.4, 0.1)], "#9a5f34", 10]]);
+      cyl(0.004, 0.03, 0.01, 0.4, 0.1), cyl(0.004, 0.03, -0.01, 0.4, 0.1)], "#9a5f34", 10],
+    [[[S(0.006), M4(0.016, 0.38, 0.125)], [S(0.006), M4(-0.016, 0.38, 0.125)]], "#2a2426", 10]]); // Dec 13: eyes
+  // Dec 13 (my feedback: the elephant looked like blocks): a rounder body, a bigger head, a trunk
+  // of three pieces that curls down and forward, big thin fan ears, thick legs, tusks, a tail, eyes.
+  const seg = (r0, r1, h, x, y, z, rx) => [new THREE.CylinderGeometry(r1, r0, h, 7), M4(x, y, z).multiply(new THREE.Matrix4().makeRotationX(rx))];
   const elephant = kind([
-    [[[S(0.08), M4(0, 0.13, 0, 1, 0.9, 1.3)], [S(0.05), M4(0, 0.15, 0.1)], cyl(0.012, 0.11, 0, 0.08, 0.145), ...legs4(0.045, 0.05, 0.025, 0.09)], "#9c9ca6", 10],
-    [[[S(0.045), M4(0.055, 0.155, 0.085, 0.22, 1, 1)], [S(0.045), M4(-0.055, 0.155, 0.085, 0.22, 1, 1)]], "#8a8a96", 10],
-    [[[new THREE.ConeGeometry(0.006, 0.04, 5), M4(0.02, 0.11, 0.14).multiply(new THREE.Matrix4().makeRotationX(2.2))], [new THREE.ConeGeometry(0.006, 0.04, 5), M4(-0.02, 0.11, 0.14).multiply(new THREE.Matrix4().makeRotationX(2.2))]], "#f4efe2", 10]]);
+    [[[S(0.085), M4(0, 0.135, -0.01, 1, 0.92, 1.25)], [S(0.058), M4(0, 0.165, 0.1)],
+      seg(0.02, 0.016, 0.05, 0, 0.13, 0.15, 0.35), seg(0.016, 0.012, 0.05, 0, 0.09, 0.165, 0.05), seg(0.012, 0.009, 0.04, 0, 0.055, 0.175, -0.45),
+      ...legs4(0.045, 0.05, 0.03, 0.09), cyl(0.005, 0.05, 0, 0.12, -0.12, -0.5)], "#9c9ca6", 10],
+    [[[S(0.06), M4(0.07, 0.165, 0.075, 0.16, 1.05, 0.9)], [S(0.06), M4(-0.07, 0.165, 0.075, 0.16, 1.05, 0.9)]], "#8a8a96", 10],
+    [[[new THREE.ConeGeometry(0.007, 0.045, 5), M4(0.022, 0.12, 0.15).multiply(new THREE.Matrix4().makeRotationX(2.0))], [new THREE.ConeGeometry(0.007, 0.045, 5), M4(-0.022, 0.12, 0.15).multiply(new THREE.Matrix4().makeRotationX(2.0))]], "#f4efe2", 10],
+    [[[S(0.008), M4(0.035, 0.18, 0.145)], [S(0.008), M4(-0.035, 0.18, 0.145)]], "#2a2426", 10]]);
   const moose = kind([
     [[[S(0.06), M4(0, 0.13, 0, 0.9, 0.85, 1.5)], [S(0.03), M4(0, 0.17, 0.1, 1, 1, 1.6)], ...legs4(0.03, 0.05, 0.011, 0.1)], "#6b4a35", 12],
-    [[[S(0.035), M4(0.045, 0.22, 0.09, 1.4, 0.25, 0.9)], [S(0.035), M4(-0.045, 0.22, 0.09, 1.4, 0.25, 0.9)]], "#dcc79c", 12]]);
+    [[[S(0.035), M4(0.045, 0.22, 0.09, 1.4, 0.25, 0.9)], [S(0.035), M4(-0.045, 0.22, 0.09, 1.4, 0.25, 0.9)]], "#dcc79c", 12],
+    [[[S(0.007), M4(0.02, 0.185, 0.125)], [S(0.007), M4(-0.02, 0.185, 0.125)]], "#2a2426", 12]]); // Dec 13: eyes
   const llama = kind([
     [[[S(0.05), M4(0, 0.12, 0, 0.9, 0.9, 1.3)], cyl(0.018, 0.12, 0, 0.2, 0.05), [S(0.024), M4(0, 0.27, 0.07, 1, 1, 1.4)],
       [new THREE.ConeGeometry(0.008, 0.03, 5), M4(0.012, 0.3, 0.06)], [new THREE.ConeGeometry(0.008, 0.03, 5), M4(-0.012, 0.3, 0.06)], ...legs4(0.028, 0.04, 0.011, 0.09)], "#efe3cc", 12],
-    [[[S(0.006), M4(0.012, 0.275, 0.1)], [S(0.006), M4(-0.012, 0.275, 0.1)], [new THREE.BoxGeometry(0.09, 0.03, 0.06), M4(0, 0.165, 0.0)]], "#c9573f", 12]]);
+    [[[new THREE.BoxGeometry(0.09, 0.03, 0.06), M4(0, 0.165, 0.0)]], "#c9573f", 12],                       // the blanket
+    [[[S(0.006), M4(0.012, 0.275, 0.1)], [S(0.006), M4(-0.012, 0.275, 0.1)]], "#2a2426", 12]]); // Dec 13: dark eyes (they were the blanket's red)
   const capybara = kind([
     [[[S(0.05), M4(0, 0.06, 0, 1, 0.85, 1.55)], [S(0.032), M4(0, 0.075, 0.08, 1, 1, 1.4)], ...legs4(0.03, 0.045, 0.012, 0.03)], "#9a6b45", 12],
     [[[S(0.01), M4(0, 0.075, 0.125)], [S(0.009), M4(0.02, 0.105, 0.06)], [S(0.009), M4(-0.02, 0.105, 0.06)]], "#4a3426", 12]]);
