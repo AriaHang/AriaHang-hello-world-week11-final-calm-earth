@@ -50,7 +50,7 @@ No friend online? Two people can also play on **one computer**: traveler 1 uses 
 | Emotes (with actions) · Wardrobe · Map · Album | G · H · Q · B | G · H · Q · B |
 | Emotes · actions (jump, spin, dance, high five) | 1–3 · 4–7 | 8 9 0 · U I O P |
 | Chat · fish | C · F | C · / |
-| Time-lapse · next month · back to now | T · Shift+T · N | |
+| Switch day and night · next month · back to now | T · Shift+T · N | |
 | Sound · start over | M · R | |
 
 **How to play** (top right) explains everything in the game too.

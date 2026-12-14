@@ -3348,6 +3348,18 @@ function lakeEdge(n) { // degrees from the nearest lake edge (big if no lake is 
   for (const p of LAKE_V) best = Math.min(best, THREE.MathUtils.radToDeg(n.angleTo(p.dir) - p.r));
   return best;
 }
+// Dec 13 (my play test): by a dock the nearest water was under the planks, so
+// the float hid there. Skip the water under a pier (0.34 long, 0.11 wide, plus
+// a little room) and around its moored boat.
+function underDock(p) {
+  for (const d of docks) {
+    const v = p.clone().sub(d.shore).multiplyScalar(R), side = new THREE.Vector3().crossVectors(d.shore, d.seaDir).normalize();
+    const along = v.dot(d.seaDir), across = v.dot(side);
+    if (along > -0.05 && along < 0.45 && Math.abs(across) < 0.12) return true;
+    if (distOnPlanet(d.moor, p) < 0.2) return true;
+  }
+  return false;
+}
 function fishSpot(t) { // a spot on the water near you (or null)
   // Dec 13: look all around (24 ways) for the nearest water, instead of one
   // average "way to the water". On a thin sand bar with water on both sides the
@@ -3361,7 +3373,7 @@ function fishSpot(t) { // a spot on the water near you (or null)
     const a = (k / 24) * Math.PI * 2, way = east.clone().multiplyScalar(Math.cos(a)).addScaledVector(north, Math.sin(a));
     for (const r of [0.25, 0.35, 0.5, 0.7, 0.9, 1.1, 1.3, 1.5, 1.75, 2.0]) {
       const p = n.clone().addScaledVector(way, r / R).normalize();
-      if (!landAt(p).land) { found.push({ r, way, p }); break; }
+      if (!landAt(p).land && !underDock(p)) { found.push({ r, way, p }); break; }
     }
   }
   if (!found.length) return null;
@@ -3694,7 +3706,7 @@ function updateSigns() {
 // ---------------------------------------------------------------------
 // 7e. Time: day and night, time zones and seasons, from the REAL clock.
 // The sun is where it really is now (UTC time and date), so half the earth
-// is in night, and seasons follow the real date. T = time-lapse,
+// is in night, and seasons follow the real date. T = day or night,
 // Shift+T = next month, N = back to now. Online, both share the same time.
 // ---------------------------------------------------------------------
 
@@ -3706,6 +3718,12 @@ const season = { winterN: 0, doy: 0, key: "" };     // winterN: 1 = deep norther
 
 function updateSunAndSeason(dt) {
   timeState.offset += timeState.rate * dt * 1000;
+  const tw = timeState.tween; // Dec 13: T now moves the sun to day or night over 2 seconds
+  if (tw) {
+    const u = Math.min(1, (performance.now() - tw.start) / 2000), e = u * u * (3 - 2 * u);
+    timeState.offset = tw.from + (tw.to - tw.from) * e;
+    if (u >= 1) { timeState.tween = null; season.key = ""; } // re-check trees once, at the end
+  }
   const d = new Date(gameNow());
   const start = Date.UTC(d.getUTCFullYear(), 0, 1);
   const doy = (d.getTime() - start) / 86400000;                       // day of the year (0..365)
@@ -3868,15 +3886,32 @@ function updateClock() {
 
 function timeKey(e) {
   if (e.code === "KeyT" && e.shiftKey) timeState.offset += 30 * 86400000;                 // next month
-  else if (e.code === "KeyT") timeState.rate = RATES[(RATES.indexOf(timeState.rate) + 1) % RATES.length];
-  else if (e.code === "KeyN") { timeState.offset = 0; timeState.rate = 0; }              // back to now
+  // Dec 13 (my play test): the time-lapse made the screen flash dark and light,
+  // and it felt like T switches day and night anyway. So now it does: T goes
+  // to the next 9 pm (if it is day where you stand) or the next noon (if night).
+  else if (e.code === "KeyT") {
+    const me = travelers[net.mode === "local" ? 0 : net.me], { lon } = toLatLon(me.dir);
+    const d = new Date(gameNow()), utcH = d.getUTCHours() + d.getUTCMinutes() / 60 + d.getUTCSeconds() / 3600;
+    const localH = ((utcH + lon / 15) % 24 + 24) % 24, toNight = me.dir.dot(sunDir) > 0;
+    const ahead = (((toNight ? 21 : 12) - localH) % 24 + 24) % 24;
+    timeState.rate = 0;
+    goToTime((timeState.tween ? timeState.tween.to : timeState.offset) + ahead * 3600000);
+    if (calm.onTime) calm.onTime(timeState.tween.to, 0);
+    showPrompt(toNight ? "Night falls. (T for day, N for now)" : "Morning comes, then noon. (T for night, N for now)", 3);
+    return;
+  }
+  else if (e.code === "KeyN") { timeState.offset = 0; timeState.rate = 0; timeState.tween = null; } // back to now
   else return;
   season.key = "";                                                                        // re-check trees
   if (calm.onTime) calm.onTime(timeState.offset, timeState.rate);
-  showPrompt(timeState.rate ? `Time-lapse: ${timeState.rate / 3600} hour${timeState.rate > 3600 ? "s" : ""} every second. Press T again to stop, N for now.`
-    : e.code === "KeyN" ? "Back to the real time now." : e.shiftKey ? "One month later." : "Time-lapse off.", 3);
+  showPrompt(e.code === "KeyN" ? "Back to the real time now." : "One month later.", 3);
 }
-function setTime(offset, rate) { timeState.offset = offset; timeState.rate = rate; season.key = ""; }
+function goToTime(offset) { timeState.tween = { from: timeState.offset, to: offset, start: performance.now() }; }
+function setTime(offset, rate) { // from the friend: glide there too if it is less than a day away
+  timeState.rate = rate; season.key = "";
+  if (!rate && Math.abs(offset - timeState.offset) < 86400000) goToTime(offset);
+  else { timeState.offset = offset; timeState.tween = null; }
+}
 
 // ---------------------------------------------------------------------
 // 8. Camera: whole earth (far) <-> close view (near)
