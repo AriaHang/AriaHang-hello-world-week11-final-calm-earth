@@ -3754,7 +3754,7 @@ function updateContinent(dt) {
 }
 
 // ---------------------------------------------------------------------
-// 7k. The treasure map (Dec 6): Q or the map button unfolds an old paper
+// 7k. The map (Dec 6; a bright picture map since Dec 14): Q or the map button unfolds a
 // map of the whole earth: where you both are, the glowing stones, the six
 // landmarks (red X), houses you can visit, boat docks, and a stamp on each
 // continent you have been to.
@@ -3763,9 +3763,14 @@ function updateContinent(dt) {
 const visited = new Set(); // continents you have been to (close view)
 const latLonOf = (n) => [Math.asin(THREE.MathUtils.clamp(n.y, -1, 1)) * 180 / Math.PI, Math.atan2(-n.z, n.x) * 180 / Math.PI];
 const MAP_W = 960, MAP_H = 480;
-const CONTINENT_LABELS = [["Europe", 54, 15], ["Asia", 50, 90], ["Africa", 5, 20], ["North America", 45, -100], ["South America", -15, -60], ["Oceania", -25, 135]];
+const CONTINENT_LABELS = [["Europe", 63, 18], ["Asia", 50, 90], ["Africa", 5, 20], ["North America", 45, -100], ["South America", -15, -60], ["Oceania", -25, 135]];
 let mapLand = null; // the land, drawn once (it never changes)
 
+// Dec 14 (my note, with two picture-map references): the old brown "treasure" paper felt
+// like a retro game and not like ours. Now it is a bright picture map, like a kids' board
+// game: blue sea with little waves, a white surf line, sand, green land; pink name tags,
+// round pins for the two of you, a star sticker on places you have been. Same facts as before.
+const MAP_SEA = [96, 190, 222], MAP_SEA_DEEP = [72, 166, 212], MAP_SHALLOW = [150, 220, 234];
 function drawLand() {
   const c = document.createElement("canvas"); c.width = MAP_W; c.height = MAP_H;
   const g = c.getContext("2d"), img = g.createImageData(MAP_W, MAP_H), d = img.data;
@@ -3773,16 +3778,60 @@ function drawLand() {
     const lat = 90 - (y + 0.5) * 180 / MAP_H;
     for (let x = 0; x < MAP_W; x++) {
       const lon = (x + 0.5) * 360 / MAP_W - 180, k = coastDistance(lat, lon), i = (y * MAP_W + x) * 4;
-      const paper = 233 - ((x * 7 + y * 13) % 9);  // a little paper grain
-      let r = paper, gg = paper - 18, b = paper - 60;                  // sea: plain paper
-      if (k > 0) { r = 206 - Math.min(k, 8) * 3; gg = 182 - Math.min(k, 8) * 3; b = 128; } // land: darker, a little darker inland
-      if (Math.abs(k) < 0.35) { r = 120; gg = 90; b = 60; }            // the coastline, in ink
-      else if (k < 0 && k > -1.6 && Math.floor(-k * 3) % 2 === 0) { r -= 14; gg -= 14; b -= 10; } // ripple lines off the coast
-      d[i] = r; d[i + 1] = gg; d[i + 2] = b; d[i + 3] = 255;
+      let col;
+      if (k > 0.7 && lat < -60) col = [238, 245, 248];  // Antarctica: ice and snow
+      else if (k > 3) col = [118, 182, 92];            // inland: a deeper green
+      else if (k > 0.7) col = [140, 200, 106];         // land: green
+      else if (k > 0) col = [242, 222, 160];           // sand along the coast
+      else if (k > -0.4) col = [236, 249, 250];        // the white surf line
+      else if (k > -2.2) col = MAP_SHALLOW;            // shallow water by the coast
+      else col = k > -6 ? MAP_SEA : MAP_SEA_DEEP;      // open sea
+      d[i] = col[0]; d[i + 1] = col[1]; d[i + 2] = col[2]; d[i + 3] = 255;
     }
   }
   g.putImageData(img, 0, 0);
+  // little waves in the open sea (the same places every time)
+  g.strokeStyle = "rgba(255, 255, 255, 0.55)"; g.lineWidth = 2; g.lineCap = "round";
+  for (let n = 0; n < 140; n++) {
+    const x = (n * 397) % MAP_W, y = 20 + (n * 211) % (MAP_H - 40);
+    const lat = 90 - y * 180 / MAP_H, lon = x * 360 / MAP_W - 180;
+    if (coastDistance(lat, lon) > -4) continue;
+    g.beginPath(); g.moveTo(x - 8, y); g.quadraticCurveTo(x - 4, y - 4, x, y); g.quadraticCurveTo(x + 4, y + 4, x + 8, y); g.stroke();
+  }
+  // soft fold lines, like a map that was folded in thirds and in half
+  [MAP_W / 3, MAP_W * 2 / 3].forEach((x) => {
+    const f = g.createLinearGradient(x - 10, 0, x + 10, 0);
+    f.addColorStop(0, "rgba(0,0,0,0)"); f.addColorStop(0.5, "rgba(20,50,60,0.12)"); f.addColorStop(0.52, "rgba(255,255,255,0.18)"); f.addColorStop(1, "rgba(0,0,0,0)");
+    g.fillStyle = f; g.fillRect(x - 10, 0, 20, MAP_H);
+  });
+  const f = g.createLinearGradient(0, MAP_H / 2 - 10, 0, MAP_H / 2 + 10);
+  f.addColorStop(0, "rgba(0,0,0,0)"); f.addColorStop(0.5, "rgba(20,50,60,0.1)"); f.addColorStop(0.52, "rgba(255,255,255,0.16)"); f.addColorStop(1, "rgba(0,0,0,0)");
+  g.fillStyle = f; g.fillRect(0, MAP_H / 2 - 10, MAP_W, 20);
   return c;
+}
+
+if (!CanvasRenderingContext2D.prototype.roundRect) CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h) { this.rect(x, y, w, h); }; // older browsers: square corners
+function mapTag(g, text, x, y, fill, ink) { // a small rounded name tag with a white edge
+  g.font = "800 13px " + UI_FONT;
+  const w = g.measureText(text).width + 18;
+  g.fillStyle = "rgba(40, 60, 70, 0.18)"; g.beginPath(); g.roundRect(x - w / 2, y - 10, w, 22, 7); g.fill(); // shadow
+  g.fillStyle = fill; g.strokeStyle = "#ffffff"; g.lineWidth = 2.5;
+  g.beginPath(); g.roundRect(x - w / 2, y - 12, w, 22, 7); g.fill(); g.stroke();
+  g.fillStyle = ink; g.fillText(text, x, y);
+  return w;
+}
+function mapPin(g, x, y, color, label) { // a round pin standing on the spot
+  g.fillStyle = "rgba(30, 50, 60, 0.25)"; g.beginPath(); g.ellipse(x, y + 1, 6, 2.5, 0, 0, Math.PI * 2); g.fill();
+  g.fillStyle = color; g.strokeStyle = "#ffffff"; g.lineWidth = 3;
+  g.beginPath(); g.arc(x, y - 20, 12, Math.PI * 0.8, Math.PI * 0.2); g.lineTo(x, y); g.closePath(); g.fill(); g.stroke();
+  g.fillStyle = "#ffffff"; g.font = "800 13px " + UI_FONT; g.fillText(label, x, y - 19);
+}
+function mapStar(g, x, y) { // a gold star sticker
+  g.save(); g.translate(x, y); g.rotate(-0.2);
+  g.beginPath();
+  for (let i = 0; i < 10; i++) { const r = i % 2 ? 4.5 : 10, a = -Math.PI / 2 + i * Math.PI / 5; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+  g.closePath(); g.fillStyle = "#f6c544"; g.strokeStyle = "#ffffff"; g.lineWidth = 2.5; g.fill(); g.stroke();
+  g.restore();
 }
 
 function drawMap() {
@@ -3793,58 +3842,57 @@ function drawMap() {
   const P = (n) => { const [lat, lon] = latLonOf(n); return [(lon + 180) / 360 * MAP_W, (90 - lat) / 180 * MAP_H]; };
   const PL = (lat, lon) => [(lon + 180) / 360 * MAP_W, (90 - lat) / 180 * MAP_H];
   g.drawImage(mapLand, 0, 0);
-  // edges burned a little, like old paper
-  const edge = g.createRadialGradient(MAP_W / 2, MAP_H / 2, MAP_H * 0.35, MAP_W / 2, MAP_H / 2, MAP_W * 0.62);
-  edge.addColorStop(0, "rgba(120,80,40,0)"); edge.addColorStop(1, "rgba(120,80,40,0.45)");
-  g.fillStyle = edge; g.fillRect(0, 0, MAP_W, MAP_H);
   g.textAlign = "center"; g.textBaseline = "middle";
-  // continent names, and a stamp where you have been
-  CONTINENT_LABELS.forEach(([name, lat, lon]) => {
-    const [x, y] = PL(lat, lon);
-    g.font = "20px " + TITLE_FONT; g.fillStyle = "rgba(80,55,30,0.85)"; g.fillText(name, x, y);
-    if (visited.has(name)) {
-      g.save(); g.translate(x + 48, y - 18); g.rotate(-0.25);
-      g.strokeStyle = "rgba(180,50,40,0.8)"; g.lineWidth = 2.5; g.beginPath(); g.arc(0, 0, 15, 0, Math.PI * 2); g.stroke();
-      g.font = "bold 9px " + UI_FONT; g.fillStyle = "rgba(180,50,40,0.85)"; g.fillText("BEEN", 0, -3); g.fillText("HERE", 0, 7);
-      g.restore();
-    }
+  // boat docks: a small boat
+  docks.forEach((d) => {
+    const [x, y] = P(d.shore);
+    g.fillStyle = "#c8734a"; g.beginPath(); g.moveTo(x - 7, y); g.lineTo(x + 7, y); g.lineTo(x + 4, y + 4); g.lineTo(x - 4, y + 4); g.closePath(); g.fill();
+    g.fillStyle = "#ffffff"; g.beginPath(); g.moveTo(x, y - 9); g.lineTo(x + 5, y - 1); g.lineTo(x, y - 1); g.closePath(); g.fill();
+    g.strokeStyle = "#5b4636"; g.lineWidth = 1; g.beginPath(); g.moveTo(x, y - 10); g.lineTo(x, y); g.stroke();
   });
-  // boat docks
-  g.font = "13px " + UI_FONT; g.fillStyle = "#4a3a2a";
-  docks.forEach((d) => { const [x, y] = P(d.shore); g.fillText("\u2693", x, y); });
-  // houses you can visit (a little house; a heart if you rested there)
+  // houses you can visit: white walls, red roof (a heart if you rested there)
   doors.forEach((d) => {
     const [x, y] = P(d.house.dir);
-    g.fillStyle = "#7a4a30"; g.fillRect(x - 4, y - 2, 8, 6);
-    g.beginPath(); g.moveTo(x - 6, y - 2); g.lineTo(x, y - 8); g.lineTo(x + 6, y - 2); g.fill();
-    if (d.rested) { g.fillStyle = "#d9534f"; g.font = "10px " + UI_FONT; g.fillText("\u2665", x + 8, y - 6); }
+    g.fillStyle = "#fffaf0"; g.strokeStyle = "#6b4a34"; g.lineWidth = 1;
+    g.fillRect(x - 4.5, y - 2, 9, 7); g.strokeRect(x - 4.5, y - 2, 9, 7);
+    g.fillStyle = "#e0664f"; g.beginPath(); g.moveTo(x - 7, y - 1); g.lineTo(x, y - 8); g.lineTo(x + 7, y - 1); g.closePath(); g.fill();
+    if (d.rested) { g.fillStyle = "#e05a6a"; g.font = "800 11px " + UI_FONT; g.fillText("\u2665", x + 9, y - 7); }
   });
   // the glowing stones
-  STONES.forEach((s) => { const [x, y] = P(s); g.fillStyle = "#3f9e8c"; g.beginPath(); g.arc(x, y, 3.5, 0, Math.PI * 2); g.fill(); });
-  // landmarks: a red X, its name, and a check mark if you have seen it
+  STONES.forEach((s) => {
+    const [x, y] = P(s);
+    g.fillStyle = "rgba(120, 230, 210, 0.45)"; g.beginPath(); g.arc(x, y, 8, 0, Math.PI * 2); g.fill();
+    g.fillStyle = "#3f9e8c"; g.strokeStyle = "#ffffff"; g.lineWidth = 1.5; g.beginPath(); g.arc(x, y, 4, 0, Math.PI * 2); g.fill(); g.stroke();
+  });
+  // landmarks: a red X with its name on a small white tag (a check mark once you have seen it)
   LANDMARKS.forEach((l) => {
     const [x, y] = P(l.dir);
-    g.strokeStyle = "#b8322a"; g.lineWidth = 3;
+    g.strokeStyle = "#ffffff"; g.lineWidth = 6; g.lineCap = "round";
     g.beginPath(); g.moveTo(x - 6, y - 6); g.lineTo(x + 6, y + 6); g.moveTo(x + 6, y - 6); g.lineTo(x - 6, y + 6); g.stroke();
-    g.font = "11px " + UI_FONT; g.fillStyle = "#5a3a22";
-    g.fillText((l.told ? "\u2713 " : "") + l.kind.replace("redrock", "red rock"), x, y + 15);
+    g.strokeStyle = "#d8453a"; g.lineWidth = 3;
+    g.beginPath(); g.moveTo(x - 6, y - 6); g.lineTo(x + 6, y + 6); g.moveTo(x + 6, y - 6); g.lineTo(x - 6, y + 6); g.stroke();
+    g.font = "700 11px " + UI_FONT;
+    const t = (l.told ? "\u2713 " : "") + l.kind.replace("redrock", "red rock");
+    const w = g.measureText(t).width + 10;
+    g.fillStyle = "rgba(255, 255, 255, 0.85)"; g.beginPath(); g.roundRect(x - w / 2, y + 9, w, 15, 5); g.fill();
+    g.fillStyle = "#5b3a2a"; g.fillText(t, x, y + 17);
   });
-  // a dotted trail between the two travelers, and the travelers
+  // continent names on pink tags, and a star sticker where you have been
+  CONTINENT_LABELS.forEach(([name, lat, lon]) => {
+    const [x, y] = PL(lat, lon);
+    const w = mapTag(g, name.toUpperCase(), x, y, "#f6c3d5", "#6b2f4a");
+    if (visited.has(name)) mapStar(g, x + w / 2 + 4, y - 11);
+  });
+  // a dashed white trail between the two travelers, and their pins
   const [ax, ay] = P(travelers[0].dir), [bx, by] = P(travelers[1].dir);
-  if (Math.abs(ax - bx) < MAP_W / 2) { g.setLineDash([3, 4]); g.strokeStyle = "rgba(90,60,30,0.7)"; g.lineWidth = 1.5; g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.stroke(); g.setLineDash([]); }
-  travelers.forEach((t, i) => {
-    const [x, y] = P(t.dir);
-    g.fillStyle = t.color; g.strokeStyle = "#fff8e6"; g.lineWidth = 2;
-    g.beginPath(); g.arc(x, y, 9, 0, Math.PI * 2); g.fill(); g.stroke();
-    g.fillStyle = "#ffffff"; g.font = "bold 11px " + UI_FONT; g.fillText(String(i + 1), x, y + 1);
-  });
-  // a compass in the corner
-  const cx = MAP_W - 50, cy = MAP_H - 55;
-  g.strokeStyle = "rgba(80,55,30,0.8)"; g.lineWidth = 1.5;
-  g.beginPath(); g.arc(cx, cy, 26, 0, Math.PI * 2); g.stroke();
-  g.fillStyle = "rgba(80,55,30,0.85)";
-  g.beginPath(); g.moveTo(cx, cy - 30); g.lineTo(cx + 6, cy); g.lineTo(cx, cy + 30); g.lineTo(cx - 6, cy); g.fill();
-  g.font = "bold 12px " + UI_FONT; g.fillText("N", cx, cy - 40);
+  if (Math.abs(ax - bx) < MAP_W / 2) { g.setLineDash([6, 6]); g.strokeStyle = "rgba(255,255,255,0.9)"; g.lineWidth = 3; g.lineCap = "round"; g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.stroke(); g.setLineDash([]); }
+  travelers.forEach((t, i) => { const [x, y] = P(t.dir); mapPin(g, x, y, t.color, String(i + 1)); });
+  // a small compass in the corner
+  const cx = MAP_W - 46, cy = MAP_H - 50;
+  g.fillStyle = "rgba(255, 255, 255, 0.85)"; g.beginPath(); g.arc(cx, cy, 24, 0, Math.PI * 2); g.fill();
+  g.fillStyle = "#e0664f"; g.beginPath(); g.moveTo(cx, cy - 18); g.lineTo(cx + 6, cy); g.lineTo(cx - 6, cy); g.closePath(); g.fill();
+  g.fillStyle = "#5b6f7a"; g.beginPath(); g.moveTo(cx, cy + 18); g.lineTo(cx + 6, cy); g.lineTo(cx - 6, cy); g.closePath(); g.fill();
+  g.font = "800 11px " + UI_FONT; g.fillStyle = "#3f3328"; g.fillText("N", cx, cy - 32 + 4);
 }
 
 function toggleMap(show) {
