@@ -159,6 +159,11 @@ kbd {
   backdrop-filter: blur(8px);
 }
 .join[hidden] { display: none; }
+/* Dec 13 (my play test: in daylight the text was dark on dark and could not be read):
+   in daylight the panel is cream with dark text, like the side panels */
+body.bright .join { background: rgba(255, 250, 240, 0.95); color: #2f2a24; }
+body.bright .join .link-row input { background: rgba(255, 255, 255, 0.8); color: #2f2a24; }
+body.bright .join .qr { box-shadow: 0 0 0 1px rgba(47, 42, 36, 0.25); }
 .join-status { margin: 0 0 14px; font-size: 16px; }
 .invite { display: flex; gap: 20px; align-items: center; text-align: left; flex-wrap: wrap; justify-content: center; }
 .qr { background: #ffffff; padding: 8px; border-radius: 10px; width: 176px; height: 176px; flex: none; }
