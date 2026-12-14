@@ -30,7 +30,9 @@ function toast(text) {
   clearTimeout(toast.t);
   toast.t = setTimeout(() => toastEl.classList.remove("show"), 4000);
 }
-function setWho(text) { whoEl.hidden = !text; whoEl.textContent = text; }
+// Dec 14: "ok" once connected. On a phone the line hides then (the 1 / 2 by the chat bar says
+// who you are), but while connecting or after an error it shows, so nobody plays alone without knowing.
+function setWho(text) { whoEl.hidden = !text; whoEl.textContent = text; whoEl.classList.toggle("ok", /^You are traveler/.test(text)); }
 
 // ---------- messages: check everything that comes in ----------
 
@@ -292,9 +294,16 @@ if (joinId) {
     setWho("Could not load the online tool. Check the internet and reload.");
   } else {
     peer = new Peer();
+    // Dec 14 (my test with a friend: we did not see each other): if the link works but the two
+    // devices cannot reach each other directly, say so instead of "Connecting…" forever.
+    const slow = setTimeout(() => {
+      if (whoEl.textContent.startsWith("Connecting")) // still waiting (a clearer error, if any, stays)
+        setWho("Could not reach your friend. Their page must stay open; some Wi-Fi and in-app browsers block this. Try another Wi-Fi or mobile data, or open the link in Safari / Chrome.");
+    }, 15000);
     peer.on("open", () => {
       const c = peer.connect(joinId, { reliable: true });
       c.on("open", () => {
+        clearTimeout(slow);
         wire(c);
         send({ type: "hello" }); // ask the host for the flowers, tree and time (in case the first sync was missed)
         setWho("You are traveler 2. Your friend is traveler 1."); toast("You joined your friend!");

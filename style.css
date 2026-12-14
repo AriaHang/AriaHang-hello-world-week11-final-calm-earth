@@ -598,7 +598,8 @@ h1, h2, .loading-title, .cc-name, .bottom-left { font-family: var(--font-title);
   .top-left { max-width: calc(40% - 16px); }
   .top-left h1 { font-size: var(--fs-l); }
   .top-left .tagline { font-size: var(--fs-xs); }
-  .top-left .whoami { display: none; } /* the "1" / "2" by the chat bar says who you are */
+  .top-left .whoami.ok { display: none; } /* once connected, the "1" / "2" by the chat bar says who you are; while connecting or on an error it shows */
+  .top-left .whoami:not(.ok) { position: fixed; z-index: 5; top: calc(184px + env(safe-area-inset-top, 0px)); left: 16px; right: 100px; max-width: none; margin: 0; padding: 8px 14px; border-radius: var(--r); background: var(--glass-bg); color: var(--glass-ink); font-weight: 700; box-shadow: 0 6px 18px rgba(20, 40, 50, 0.2); } /* the connection line, where the messages go */
   .top-left .clock { white-space: pre; } /* two short lines; they may run a little past the column */
 }
 
