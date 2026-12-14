@@ -195,6 +195,9 @@ body.bright .join .qr { box-shadow: 0 0 0 1px rgba(47, 42, 36, 0.25); }
 }
 .stick[hidden] { display: none; }
 #knob { position: absolute; left: 35px; top: 35px; width: 70px; height: 70px; border-radius: 50%; background: rgba(238,243,239,0.75); }
+/* Dec 13: warm like the buttons, so it shows on light ground by day too */
+.stick { background: rgba(251, 245, 232, 0.28); border-color: rgba(184, 153, 95, 0.75); }
+#knob { background: rgba(251, 245, 232, 0.95); box-shadow: 0 2px 6px rgba(60, 40, 20, 0.25); border: 1px solid #d6c08f; }
 .toast {
   position: fixed; left: 50%; top: calc(70px + env(safe-area-inset-top, 0px)); transform: translateX(-50%);
   margin: 0; z-index: 4; background: var(--chip); border: 1px solid var(--chip-line);
@@ -415,10 +418,12 @@ body.bright .side-panel { background: rgba(255, 250, 240, 0.6); color: #2f2a24; 
   .bottom-left { top: calc(126px + env(safe-area-inset-top, 0px)); bottom: auto; font-size: 20px; }
 }
 @media (pointer: coarse) and (max-width: 700px) { /* upright */
-  .stick { bottom: calc(150px + env(safe-area-inset-bottom, 0px)); }
-  .jump-btn { left: 176px; bottom: calc(190px + env(safe-area-inset-bottom, 0px)); }
+  /* Dec 13 (my phone test: the joystick was big): 140 -> 112 */
+  .stick { bottom: calc(150px + env(safe-area-inset-bottom, 0px)); width: 112px; height: 112px; }
+  .stick #knob { left: 29px; top: 29px; width: 54px; height: 54px; }
+  .jump-btn { left: 150px; bottom: calc(170px + env(safe-area-inset-bottom, 0px)); }
   /* Dec 13: Call was hidden behind the right column of buttons; now it sits above Jump */
-  .call-btn { right: auto; left: 176px; bottom: calc(278px + env(safe-area-inset-bottom, 0px)); width: 72px; height: 72px; }
+  .call-btn { right: auto; left: 150px; bottom: calc(258px + env(safe-area-inset-bottom, 0px)); width: 72px; height: 72px; }
   .hint { bottom: calc(330px + env(safe-area-inset-bottom, 0px)); max-width: calc(100% - 140px); }
   .prompt { bottom: calc(400px + env(safe-area-inset-bottom, 0px)); max-width: calc(100% - 140px); }
   .chat-log { bottom: calc(300px + env(safe-area-inset-bottom, 0px)); }
@@ -427,10 +432,10 @@ body.bright .side-panel { background: rgba(255, 250, 240, 0.6); color: #2f2a24; 
   .placeholder-note { display: none; }
   .clock { top: calc(70px + env(safe-area-inset-top, 0px)); }
   .bottom-left { top: calc(108px + env(safe-area-inset-top, 0px)); }
-  .stick { bottom: calc(16px + env(safe-area-inset-bottom, 0px)); width: 120px; height: 120px; }
-  .stick #knob { left: 30px; top: 30px; width: 60px; height: 60px; }
-  .jump-btn { left: 48px; bottom: calc(150px + env(safe-area-inset-bottom, 0px)); width: 64px; height: 64px; }
-  .call-btn { right: auto; left: 124px; bottom: calc(150px + env(safe-area-inset-bottom, 0px)); width: 64px; height: 64px; } /* was behind the right column */
+  .stick { bottom: calc(16px + env(safe-area-inset-bottom, 0px)); width: 100px; height: 100px; } /* Dec 13: 120 -> 100 */
+  .stick #knob { left: 26px; top: 26px; width: 48px; height: 48px; }
+  .jump-btn { left: 42px; bottom: calc(150px + env(safe-area-inset-bottom, 0px)); width: 64px; height: 64px; }
+  .call-btn { right: auto; left: 116px; bottom: calc(150px + env(safe-area-inset-bottom, 0px)); width: 64px; height: 64px; } /* was behind the right column */
   .hint { bottom: auto; top: calc(64px + env(safe-area-inset-top, 0px)); }
   .prompt { bottom: auto; top: calc(108px + env(safe-area-inset-top, 0px)); }
   .chat-log { bottom: calc(150px + env(safe-area-inset-bottom, 0px)); left: 180px; }
