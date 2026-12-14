@@ -469,13 +469,13 @@ let sayTimes = []; // when the friend's last messages came (to ignore flooding)
       p.textContent = "Say hello to animals together (click one near you), catch fish, or take a photo (K) to fill this album.";
       list.appendChild(p); return;
     }
-    calm.album.forEach((page) => {
+    [...calm.album].reverse().forEach((page) => { // Dec 13: newest first
       const fig = document.createElement("figure"); fig.className = "album-card";
       if (page.photo) { const img = document.createElement("img"); img.src = page.photo; img.alt = page.taken ? `Your photo: ${page.name}` : `${page.name}, when you met`; fig.appendChild(img); }
       else { const d = document.createElement("div"); d.className = "no-photo"; fig.appendChild(d); }
       const cap = document.createElement("figcaption");
       const name = document.createElement("strong"); name.textContent = page.name;
-      cap.appendChild(name); cap.append(page.taken ? `Your photo · ${page.date}` : `Met in ${page.place} · ${page.date}`);
+      cap.appendChild(name); cap.append(page.taken ? `Your photo · ${page.date}` : page.kind.startsWith("fish-") ? `Caught in ${page.place} · ${page.date}` : `Met in ${page.place} · ${page.date}`);
       fig.appendChild(cap);
       // Dec 13: a small × in the corner removes this page (no word, just the ×)
       const del = document.createElement("button"); del.type = "button"; del.className = "album-del";
