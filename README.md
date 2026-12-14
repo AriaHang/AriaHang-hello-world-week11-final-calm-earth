@@ -141,7 +141,7 @@ What I changed: the two glowing stones, calling and flying to your friend, slowe
 
 **One success:** I kept my idea from the proposal to the end: most interactions only happen when **both** players are there (flowers, the stones, doors, boats, the high five). Along the way I was tempted to make it a one-player game, but I kept it for two, because playing together is the point.
 
-**One limitation:** nothing is saved; flowers, the album and visited houses reset on reload. And with the time I had, the visuals and some interactions are not as fine as I wanted. With more time I would make both more detailed.
+**One limitation:** only the album is kept (in your own browser); flowers and visited houses reset on reload. And with the time I had, the visuals and some interactions are not as fine as I wanted. With more time I would make both more detailed.
 
 **Known issues:** animals and birds are not sent online, so two screens can show them in slightly different places; some school Wi-Fi blocks direct connections; smoothness still needs checking on an older laptop.
 
@@ -164,7 +164,7 @@ What I changed: the two glowing stones, calling and flying to your friend, slowe
 
 ## Privacy and accessibility
 
-- No accounts, no names, no saving. Nothing goes online until someone presses **Play with a friend**. While connecting, the PeerJS and STUN servers see your IP address; after that, only game messages go between the two devices.
+- No accounts, no names. The only thing saved is your album, and only in your own browser (localStorage); it is never sent anywhere. Nothing goes online until someone presses **Play with a friend**. While connecting, the PeerJS and STUN servers see your IP address; after that, only game messages go between the two devices.
 - **Chat** goes straight from one device to the other and is not saved anywhere; it is plain text, at most 60 letters. Strange messages from the other device are ignored.
 - Fully playable with a keyboard; buttons have a visible focus ring and text labels. Travelers have numbers, not only colors. Hints are text, not only sound; sound can be turned off. "Reduce motion" turns off the fly-in and pulsing.
 - To do: test with color-blind players, screen readers and more phones.

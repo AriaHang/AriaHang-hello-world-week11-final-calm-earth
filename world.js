@@ -3007,10 +3007,30 @@ function hoverWorld(e) { // a hand cursor over an animal you can reach
 
 // The album (Dec 7): the first time you say hello to a kind of animal, it gets a
 // page with a small photo of that moment, where you met, and the date. There is
-// no total and no "complete": it is a memory, not a task. Not saved on reload.
+// no total and no "complete": it is a memory, not a task. Dec 13: the album is
+// kept in this browser (localStorage), so it is still there after a reload.
 const ANIMAL_NAMES = { sheep: "Sheep", deer: "Deer", duck: "Duck", panda: "Panda", koala: "Koala", kangaroo: "Kangaroo", giraffe: "Giraffe",
   elephant: "Elephant", moose: "Moose", llama: "Llama", capybara: "Capybara", penguin: "Penguin" };
-const album = []; // { kind, name, place, date, photo }
+const album = []; // { kind, name, place, date, photo, taken? }
+const ALBUM_KEY = "calm-earth-album-v1";
+let albumWarned = false;
+function saveAlbum() { // only in this browser; nothing goes online
+  try { localStorage.setItem(ALBUM_KEY, JSON.stringify(album)); }
+  catch (e) { // full, or the browser does not allow it (a private window): the game goes on
+    if (!albumWarned) { albumWarned = true; showPrompt("This browser cannot keep more album pages after a reload.", 4); }
+  }
+}
+(function loadAlbum() {
+  let pages = [];
+  try { pages = JSON.parse(localStorage.getItem(ALBUM_KEY) || "[]"); } catch (e) { pages = []; }
+  if (!Array.isArray(pages)) return;
+  const text = (s) => typeof s === "string" && s.length < 80;
+  for (const p of pages.slice(0, 300)) { // check each page, in case the saved data is broken
+    if (!p || !text(p.kind) || !text(p.name) || !text(p.place) || !text(p.date) || album.some((q) => q.kind === p.kind)) continue;
+    const photo = typeof p.photo === "string" && p.photo.startsWith("data:image/jpeg") ? p.photo : null;
+    album.push({ kind: p.kind, name: p.name, place: p.place, date: p.date, photo, taken: p.taken === true });
+  }
+})();
 let pendingPhoto = null; // the animal to photograph right after the next picture is drawn
 function addToAlbum(kind, dir, name = ANIMAL_NAMES[kind] || kind, quiet = false) { // quiet: no prompt (the catch card says it)
   if (album.some((p) => p.kind === kind)) return false;
@@ -3020,6 +3040,7 @@ function addToAlbum(kind, dir, name = ANIMAL_NAMES[kind] || kind, quiet = false)
   pendingPhoto = { kind, dir: dir.clone() };
   if (!quiet) showPrompt(`A new page in your album: ${name}. (B to open)`, 4);
   glowAlbum();
+  saveAlbum();
   return true;
 }
 document.getElementById("photoBtn")?.addEventListener("click", () => snapPhoto());
@@ -3029,7 +3050,6 @@ function glowAlbum() { // Dec 13: the Album button glows when a page is added
 }
 // Dec 13 (classmates: "photo check-in"): K or the Photo button saves what you
 // see now as an album page, named by the place and the local time.
-let photoNo = 0;
 const skyNow = ["#cfe3ea", "#a9c9d6"]; // the sky color now (set with the sun, below)
 function snapPhoto() {
   if (pendingPhoto) return;
@@ -3038,7 +3058,7 @@ function snapPhoto() {
   const d = new Date(gameNow()), { lon } = toLatLon(me.dir);
   const localH = ((d.getUTCHours() + d.getUTCMinutes() / 60 + lon / 15) % 24 + 24) % 24;
   const time = `${String(Math.floor(localH)).padStart(2, "0")}:${String(Math.floor((localH % 1) * 60)).padStart(2, "0")}`;
-  const kind = "photo-" + ++photoNo;
+  const kind = "photo-" + Date.now(); // unique, also next to photos saved before
   album.push({ kind, name: `${place}, ${time}`, place, date: d.toLocaleDateString("en-US", { month: "short", day: "numeric" }), photo: null, taken: true });
   pendingPhoto = { kind, whole: true };
   const flash = document.getElementById("photoFlash");
@@ -3061,6 +3081,7 @@ function takePhoto() { // crop a small picture around the animal from what was j
     g.fillStyle = sky; g.fillRect(0, 0, 320, 240);
     g.drawImage(src, (w - cw) / 2, (h - ch) / 2, cw, ch, 0, 0, 320, 240);
     try { page.photo = c.toDataURL("image/jpeg", 0.8); } catch (e) { page.photo = null; }
+    saveAlbum();
     return;
   }
   const at = pendingPhoto.dir.clone().multiplyScalar(surfaceRadius(pendingPhoto.dir) + 0.08).project(camera);
@@ -3071,6 +3092,7 @@ function takePhoto() { // crop a small picture around the animal from what was j
   const c = document.createElement("canvas"); c.width = 240; c.height = 180;
   c.getContext("2d").drawImage(src, x, y, cw, ch, 0, 0, 240, 180);
   try { page.photo = c.toDataURL("image/jpeg", 0.8); } catch (e) { page.photo = null; }
+  saveAlbum();
 }
 
 function petAnimal(index, who, fromNetwork) {
