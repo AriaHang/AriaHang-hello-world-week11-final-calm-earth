@@ -637,3 +637,16 @@ body:not(.bright) { --glass-bg: rgba(240, 238, 232, 0.8); }
 .album-card { background: #ffffff; }
 .help-panel kbd { background: #ffffff; }
 .album-empty { grid-column: 1 / -1; max-width: 46ch; color: #5b5146; } /* the "nothing here yet" line uses the full width */
+
+/* ---------- Dec 14: one corner for everything ----------
+   (my note: Close, the Play with a friend card and the buttons on the right all had
+   different corners.) Every box and every button: 16px. Pictures that sit inside a
+   panel (the map, the QR code, album photos): 10px, so their corners run parallel
+   to the panel's. Small key labels and tags: 6px. Round things stay round. */
+:root { --r: 16px; --r-in: 10px; --r-tag: 6px; }
+button, .hint, .toast, .enter-hint, .chat-panel, .chat-form input, .chat-bar input, .link-row input,
+.join, .map-panel, .album-panel, .help-panel, .side-panel, .sign-card, .catch-card, .chat-log p,
+.dock button, .emote-grid button, .panel-close, .quick-row button { border-radius: var(--r); }
+.map-panel canvas, .qr, .album-card, .album-card img, .album-card .no-photo, .bag-ico { border-radius: var(--r-in); }
+kbd, .chat-log b, .cc-tag { border-radius: var(--r-tag); }
+.call-btn, .jump-btn, .round-btn, .album-del, .swatch, .stick, #knob, .chat-bar #chatWho, .arrow-num { border-radius: 50%; }
