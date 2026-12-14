@@ -1210,13 +1210,26 @@ function updateAnimals(dt) {
 // 4. The two travelers
 // ---------------------------------------------------------------------
 
+// Dec 13 (final pass): one pair of fonts everywhere, the same as the page (style.css):
+// Darumadrop One for names and titles, Nunito for everything else. Both are free (OFL)
+// and come with the game (fonts/), so nothing is loaded from the internet.
+const UI_FONT = '"Nunito", "Trebuchet MS", sans-serif', TITLE_FONT = '"Darumadrop One", "Nunito", sans-serif';
+const fontRedraws = []; // canvas text drawn before the fonts arrived is drawn again once they are here
+if (document.fonts) Promise.all(["700 20px Nunito", "400 20px Nunito", "20px \"Darumadrop One\""].map((f) => document.fonts.load(f)))
+  .then(() => { fontRedraws.forEach((f) => f()); signs.forEach((s) => { s.drawn = ""; }); roomSign.drawn = ""; }).catch(() => {});
 function makeLabel(text, color) { // a number that always faces the camera
   const c = document.createElement("canvas"); c.width = c.height = 64;
   const g = c.getContext("2d");
-  g.fillStyle = color; g.beginPath(); g.arc(32, 32, 26, 0, Math.PI * 2); g.fill();
-  g.fillStyle = "#ffffff"; g.font = "bold 34px Georgia, serif"; g.textAlign = "center"; g.textBaseline = "middle";
-  g.fillText(text, 32, 34);
-  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), sizeAttenuation: false, depthTest: false, transparent: true, opacity: 0.85 }));
+  const draw = () => {
+    g.clearRect(0, 0, 64, 64);
+    g.fillStyle = color; g.beginPath(); g.arc(32, 32, 26, 0, Math.PI * 2); g.fill();
+    g.fillStyle = "#ffffff"; g.font = "bold 34px " + UI_FONT; g.textAlign = "center"; g.textBaseline = "middle";
+    g.fillText(text, 32, 34);
+  };
+  draw();
+  const tex = new THREE.CanvasTexture(c);
+  fontRedraws.push(() => { draw(); tex.needsUpdate = true; });
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, sizeAttenuation: false, depthTest: false, transparent: true, opacity: 0.85 }));
   sprite.scale.set(0.026, 0.026, 1); // smaller and a little see-through (Dec 7: less on top of the people)
   sprite.renderOrder = 10;
   return sprite;
@@ -1532,7 +1545,7 @@ function say(t, text, seconds = 3) {
   // Dec 13 (my play test: signs sat off to the side): a sign is right over the head;
   // only word bubbles go to the side, so two bubbles never cover each other.
   sprite.center.set(plain ? 0.5 : t === travelers[0] ? 0.88 : 0.12, plain ? 0.2 : 0.3); // only an emoji or "!": no frame, just the sign floating (Dec 7)
-  const font = plain ? "44px Georgia, serif" : "26px Georgia, serif";
+  const font = plain ? "44px " + UI_FONT : "600 26px " + UI_FONT;
   g.font = font;
   const w = Math.min(Math.ceil(g.measureText(text).width) + 44, 900);
   canvas.width = w; canvas.height = 76; // (resizing clears the canvas)
@@ -1560,7 +1573,7 @@ function sayIcon(t, name, seconds) { // Dec 13: the same round badge as the "?" 
   g.fillStyle = "rgba(255, 250, 238, 0.95)"; g.strokeStyle = "#c99a4a"; g.lineWidth = 4; // like drawSign()
   g.beginPath(); g.arc(48, 48, 30, 0, Math.PI * 2); g.fill(); g.stroke();
   if (img) g.drawImage(img, 24, 24, 48, 48);
-  else { g.fillStyle = "#b5781e"; g.font = "bold 40px Georgia, serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("!", 48, 50); }
+  else { g.fillStyle = "#b5781e"; g.font = "bold 40px " + UI_FONT; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("!", 48, 50); }
   sprite.material.map.dispose(); sprite.material.map = new THREE.CanvasTexture(canvas);
   sprite.center.set(0.5, 0.2); sprite.scale.set(0.05, 0.05, 1); // right over the head, the size of a "?" sign
 }
@@ -3788,23 +3801,23 @@ function drawMap() {
   // continent names, and a stamp where you have been
   CONTINENT_LABELS.forEach(([name, lat, lon]) => {
     const [x, y] = PL(lat, lon);
-    g.font = "italic 18px Georgia, serif"; g.fillStyle = "rgba(80,55,30,0.85)"; g.fillText(name, x, y);
+    g.font = "20px " + TITLE_FONT; g.fillStyle = "rgba(80,55,30,0.85)"; g.fillText(name, x, y);
     if (visited.has(name)) {
       g.save(); g.translate(x + 48, y - 18); g.rotate(-0.25);
       g.strokeStyle = "rgba(180,50,40,0.8)"; g.lineWidth = 2.5; g.beginPath(); g.arc(0, 0, 15, 0, Math.PI * 2); g.stroke();
-      g.font = "bold 9px Georgia, serif"; g.fillStyle = "rgba(180,50,40,0.85)"; g.fillText("BEEN", 0, -3); g.fillText("HERE", 0, 7);
+      g.font = "bold 9px " + UI_FONT; g.fillStyle = "rgba(180,50,40,0.85)"; g.fillText("BEEN", 0, -3); g.fillText("HERE", 0, 7);
       g.restore();
     }
   });
   // boat docks
-  g.font = "13px Georgia, serif"; g.fillStyle = "#4a3a2a";
+  g.font = "13px " + UI_FONT; g.fillStyle = "#4a3a2a";
   docks.forEach((d) => { const [x, y] = P(d.shore); g.fillText("\u2693", x, y); });
   // houses you can visit (a little house; a heart if you rested there)
   doors.forEach((d) => {
     const [x, y] = P(d.house.dir);
     g.fillStyle = "#7a4a30"; g.fillRect(x - 4, y - 2, 8, 6);
     g.beginPath(); g.moveTo(x - 6, y - 2); g.lineTo(x, y - 8); g.lineTo(x + 6, y - 2); g.fill();
-    if (d.rested) { g.fillStyle = "#d9534f"; g.font = "10px Georgia, serif"; g.fillText("\u2665", x + 8, y - 6); }
+    if (d.rested) { g.fillStyle = "#d9534f"; g.font = "10px " + UI_FONT; g.fillText("\u2665", x + 8, y - 6); }
   });
   // the glowing stones
   STONES.forEach((s) => { const [x, y] = P(s); g.fillStyle = "#3f9e8c"; g.beginPath(); g.arc(x, y, 3.5, 0, Math.PI * 2); g.fill(); });
@@ -3813,7 +3826,7 @@ function drawMap() {
     const [x, y] = P(l.dir);
     g.strokeStyle = "#b8322a"; g.lineWidth = 3;
     g.beginPath(); g.moveTo(x - 6, y - 6); g.lineTo(x + 6, y + 6); g.moveTo(x + 6, y - 6); g.lineTo(x - 6, y + 6); g.stroke();
-    g.font = "11px Georgia, serif"; g.fillStyle = "#5a3a22";
+    g.font = "11px " + UI_FONT; g.fillStyle = "#5a3a22";
     g.fillText((l.told ? "\u2713 " : "") + l.kind.replace("redrock", "red rock"), x, y + 15);
   });
   // a dotted trail between the two travelers, and the travelers
@@ -3823,7 +3836,7 @@ function drawMap() {
     const [x, y] = P(t.dir);
     g.fillStyle = t.color; g.strokeStyle = "#fff8e6"; g.lineWidth = 2;
     g.beginPath(); g.arc(x, y, 9, 0, Math.PI * 2); g.fill(); g.stroke();
-    g.fillStyle = "#ffffff"; g.font = "bold 11px Georgia, serif"; g.fillText(String(i + 1), x, y + 1);
+    g.fillStyle = "#ffffff"; g.font = "bold 11px " + UI_FONT; g.fillText(String(i + 1), x, y + 1);
   });
   // a compass in the corner
   const cx = MAP_W - 50, cy = MAP_H - 55;
@@ -3831,7 +3844,7 @@ function drawMap() {
   g.beginPath(); g.arc(cx, cy, 26, 0, Math.PI * 2); g.stroke();
   g.fillStyle = "rgba(80,55,30,0.85)";
   g.beginPath(); g.moveTo(cx, cy - 30); g.lineTo(cx + 6, cy); g.lineTo(cx, cy + 30); g.lineTo(cx - 6, cy); g.fill();
-  g.font = "bold 12px Georgia, serif"; g.fillText("N", cx, cy - 40);
+  g.font = "bold 12px " + UI_FONT; g.fillText("N", cx, cy - 40);
 }
 
 function toggleMap(show) {
@@ -4192,7 +4205,7 @@ function drawSign(sign, key, who) {
     g.fillStyle = glow; g.fillRect(0, 0, 96, 96);
     g.fillStyle = "#f2b84b"; g.strokeStyle = "#fff3d6"; g.lineWidth = 4;
     g.beginPath(); g.arc(48, 48, 30, 0, Math.PI * 2); g.fill(); g.stroke();
-    g.fillStyle = "#3f2a10"; g.font = "bold 36px Georgia, serif"; g.textAlign = "center"; g.textBaseline = "middle";
+    g.fillStyle = "#3f2a10"; g.font = "bold 36px " + UI_FONT; g.textAlign = "center"; g.textBaseline = "middle";
     g.fillText(mark, 48, 50);
   } else { // two halves
     const gap = 5 * (1 - join);
@@ -4201,7 +4214,7 @@ function drawSign(sign, key, who) {
       g.beginPath(); g.moveTo(cx, 18); g.arc(cx, 48, 30, a0, a0 + Math.PI); g.closePath();
       g.fillStyle = here ? color : "rgba(255, 250, 238, 0.95)"; g.fill();
       g.strokeStyle = "#c99a4a"; g.lineWidth = 4; g.stroke();
-      g.fillStyle = here ? "#ffffff" : "#c99a4a"; g.font = "bold 22px Georgia, serif"; g.textAlign = "center"; g.textBaseline = "middle";
+      g.fillStyle = here ? "#ffffff" : "#c99a4a"; g.font = "bold 22px " + UI_FONT; g.textAlign = "center"; g.textBaseline = "middle";
       g.fillText(num, side === 0 ? cx - 13 : cx + 13, 50);
     });
   }

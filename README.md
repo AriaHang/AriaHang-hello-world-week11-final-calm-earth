@@ -165,7 +165,8 @@ What I changed: the two glowing stones, calling and flying to your friend, slowe
 - **Performance fix:** `warmup.js` and the dotted-line fix by my instructor Bruno Kruse, [pull request #3](https://github.com/AriaHang/AriaHang-hello-world-week11-final-calm-earth/pull/3).
 - **UI icons:** drawn for this game as small SVG pictures in `index.html`, not phone emoji.
 - **Service:** the free PeerJS server and Google's public STUN server, only to connect two devices.
-- **Inspiration (nothing copied):** *NAIAD*, *Sky: Children of the Light*, *Journey*, *Animal Crossing*, *It Takes Two*, party games like *Eggy Party*. **Sounds:** made in code. **Fonts:** only fonts already on your device.
+- **Inspiration (nothing copied):** *NAIAD*, *Sky: Children of the Light*, *Journey*, *Animal Crossing*, *It Takes Two*, party games like *Eggy Party*. **Sounds:** made in code.
+- **Fonts (SIL Open Font License, in `fonts/` with licenses):** [Darumadrop One](https://github.com/ManiackersDesign/darumadrop) by Maniackers Design for titles and names, [Nunito](https://github.com/googlefonts/nunito) by Vernon Adams and others for all other text. Copied from the [Fontsource](https://fontsource.org/) packages (Latin letters only); they load from the game itself, not from the internet.
 
 ## Privacy and accessibility
 
