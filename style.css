@@ -286,7 +286,15 @@ body.bright .join .qr { box-shadow: 0 0 0 1px rgba(47, 42, 36, 0.25); }
 .ico-chat { width: 22px; height: 22px; vertical-align: -5px; overflow: visible; }
 .ico-x { width: 14px; height: 14px; vertical-align: -2px; margin-right: 5px; }
 .dock kbd { position: absolute; top: 4px; right: 4px; font-size: 10px; padding: 0 4px; margin: 0; }
-.dock button[aria-expanded="true"] { outline: 3px solid var(--text); outline-offset: 1px; }
+.dock button[aria-expanded="true"] { outline: 3px solid #b8995f; outline-offset: 1px; }
+/* Dec 13 (my feedback: the dark buttons did not fit): the right column and the phone's
+   Jump and Call are warm cream with brown text, day and night, like the album and map panels */
+.dock button, .jump-btn, .call-btn {
+  background: rgba(251, 245, 232, 0.92); color: #3f3328; border: 1px solid #d6c08f;
+  box-shadow: 0 2px 8px rgba(60, 40, 20, 0.18); text-shadow: none;
+}
+.dock kbd { color: #6b5640; background: #efe2c4; border-color: #d6c08f; }
+@media (hover: hover) { .dock button:hover, .jump-btn:hover, .call-btn:hover { background: #fff6e2; } }
 /* Panels that open beside the buttons */
 .side-panel {
   position: fixed; z-index: 6; right: 112px; bottom: calc(24px + env(safe-area-inset-bottom, 0px));
