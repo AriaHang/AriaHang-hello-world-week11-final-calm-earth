@@ -1444,7 +1444,7 @@ function animateTraveler(t, dt, sitting, rowing) {
   if (hands) { L.armL.quaternion.setFromAxisAngle(Z_AXIS, -0.18); L.armR.quaternion.setFromAxisAngle(Z_AXIS, 0.18); }
   if (feet) { L.legL.quaternion.identity(); L.legR.quaternion.identity(); }
 }
-const Z_AXIS = new THREE.Vector3(0, 0, 1);
+const Z_AXIS = new THREE.Vector3(0, 0, 1), X_AXIS = new THREE.Vector3(1, 0, 0);
 
 function makeTraveler(name, color, startDir, keys) {
   const body = new THREE.Group();
@@ -1853,8 +1853,7 @@ function jumpKey(i) {
   if (!t || isRemote(t) || t.jump || t.flight || t.boat != null || sit.on || room.active) return;
   if (t.fishing) stopFishing(i);
   t.jump = { start: clock };
-  t.action = { kind: "hop", start: clock, dur: HOP_TIME };
-  tone(520, 0, 0.12, 0.035, "sine"); tone(780, 0.05, 0.1, 0.03, "sine");
+  t.action = { kind: "hop", start: clock, dur: HOP_TIME }; // (Dec 14, my note: no jump sound)
 }
 function updateJumps() {
   for (const t of travelers) {
@@ -2300,7 +2299,7 @@ function flightLook() {
       inner.rotation.x = th;
       inner.position.set(0, c - c * Math.cos(th), -c * Math.sin(th));
       L.armL.rotation.x = L.armR.rotation.x = -2.4; L.legL.rotation.x = L.legR.rotation.x = -1.6;
-      if (clock - lastTrail > 0.035) { // a trail of stars
+      if (false && clock - lastTrail > 0.035) { // (Dec 14, my note: no smoke-like trails) a trail of stars
         lastTrail = clock;
         const at = t.body.getWorldPosition(new THREE.Vector3()).addScaledVector(t.dir, 0.4 * PEOPLE);
         spark(at, TRAIL_COLORS[Math.floor(clock * 20) % TRAIL_COLORS.length], 0.05 + Math.random() * 0.03, 0.08, true);
@@ -2315,24 +2314,36 @@ function flightLook() {
     } else if (!room.active) { inner.rotation.x = 0; inner.position.z = 0; }
   }
 }
+// Dec 14 (my note): hold hands. When the two of you stand or walk right next to each other
+// (and nobody is jumping, rowing, fishing or doing a move), each one reaches the arm on the
+// friend's side out to the friend. Both screens work this out from the two positions they
+// already have, so nothing new is sent online.
+const HOLD_DIST = 1.2 * PERSONAL, _hand = new THREE.Vector3(), _handR = new THREE.Vector3(), _handL = new THREE.Vector3(), _handTilt = new THREE.Quaternion();
+function updateHands() {
+  const [a, b] = travelers;
+  const busy = (t) => t.boat != null || t.flight || t.jump || t.action || t.fishing || (t.emote && clock < t.emote.until);
+  const holding = !room.active && !sit.on && distOnPlanet(a.dir, b.dir) < HOLD_DIST && !busy(a) && !busy(b);
+  for (const [t, o] of [[a, b], [b, a]]) {
+    t.holding = holding;
+    if (!holding) continue;
+    o.body.getWorldPosition(_hand);
+    const dR = t.limbs.armR.getWorldPosition(_handR).distanceToSquared(_hand), dL = t.limbs.armL.getWorldPosition(_handL).distanceToSquared(_hand);
+    const right = dR < dL; // the arm that is already nearer the friend
+    const arm = right ? t.limbs.armR : t.limbs.armL;
+    arm.quaternion.setFromAxisAngle(Z_AXIS, right ? 1.5 : -1.5)                   // out to the side, toward the friend
+      .multiply(_handTilt.setFromAxisAngle(X_AXIS, -0.2));                        // and a little forward
+  }
+}
 function spark(at, color, size, speed, glow) { // one small sprite that drifts and fades (uses the sparkles list)
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: sparkTexture, color, transparent: true, depthTest: false, blending: glow ? THREE.AdditiveBlending : THREE.NormalBlending }));
   s.scale.setScalar(size); s.renderOrder = 12; s.position.copy(at);
   scene.add(s);
   sparkles.push({ s, v: new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(speed), born: clock, parent: scene });
 }
-function landingPuff(t) { // a ring of dust where you land
-  const n = t.dir, at = n.clone().multiplyScalar(surfaceRadius(n) + 0.03);
-  const east = new THREE.Vector3().crossVectors(Y_AXIS, n).normalize(), north = new THREE.Vector3().crossVectors(n, east);
-  for (let k = 0; k < 12; k++) {
-    const a = (k / 12) * Math.PI * 2;
-    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: sparkTexture, color: "#f3ead8", transparent: true, depthTest: false }));
-    s.scale.setScalar(0.09); s.renderOrder = 12; s.position.copy(at);
-    scene.add(s);
-    sparkles.push({ s, v: east.clone().multiplyScalar(Math.cos(a) * 0.35).addScaledVector(north, Math.sin(a) * 0.35).addScaledVector(n, 0.05), born: clock, parent: scene });
-  }
-  if (sound.on && sound.ctx) { tone(392, 0, 0.25, 0.05, "triangle"); tone(523.25, 0.08, 0.3, 0.04, "triangle"); } // a soft "boing"
-}
+// Dec 14 (my note: the landing dust looked like yellow smoke, and the "boing" was too much,
+// above all inside the houses): landing is quiet now and leaves nothing behind. The body still
+// squashes and bounces back (flightLook).
+function landingPuff(t) {}
 
 // An arrow at the screen edge that points to a traveler you can't see.
 const arrows = travelers.map((t) => {
@@ -4724,33 +4735,35 @@ const SCALES = { // pentatonic notes: any of them sound gentle together
 const SCALE_OF = { meadow: "green", forest: "green", jungle: "green", savanna: "desert", desert: "desert", taiga: "snow", snow: "snow", mountain: "snow",
   tundra: "snow", grassland: "green", mediterranean: "desert", wetland: "green" };
 
+// Dec 14 (my note: the background sounded like a computer fan, always on and too thick):
+// no more noise. Instead, every few seconds one or two soft, low notes from a calm scale,
+// with long quiet gaps between them.
+const CALM_NOTES = [196.0, 220.0, 261.63, 293.66, 329.63, 392.0]; // G A C D E G
 function startSound() {
   if (sound.ctx) return;
   sound.ctx = new (window.AudioContext || window.webkitAudioContext)();
-  // Quiet "wind": soft filtered noise in the background.
-  const len = sound.ctx.sampleRate * 2;
-  const buf = sound.ctx.createBuffer(1, len, sound.ctx.sampleRate);
-  const data = buf.getChannelData(0);
-  for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
-  const src = sound.ctx.createBufferSource(); src.buffer = buf; src.loop = true;
-  const filter = sound.ctx.createBiquadFilter(); filter.type = "lowpass"; filter.frequency.value = 500;
-  const vol = sound.ctx.createGain(); vol.gain.value = sound.on ? 0.025 : 0;
-  src.connect(filter).connect(vol).connect(sound.ctx.destination);
-  src.start();
-  sound.wind = vol;
+  const next = () => {
+    if (sound.on && sound.ctx && sound.ctx.state === "running") {
+      const f = CALM_NOTES[Math.floor(Math.random() * CALM_NOTES.length)];
+      tone(f, 0, 3.5, 0.018, "sine");
+      if (Math.random() < 0.5) tone(f * 1.5, 0.6, 3, 0.012, "sine"); // sometimes a second note, a fifth above
+    }
+    setTimeout(next, 4000 + Math.random() * 4000); // a quiet gap of 4 to 8 seconds
+  };
+  setTimeout(next, 1500);
 }
 
 function playNote(biome) {
   if (!sound.on || !sound.ctx) return;
   const now = sound.ctx.currentTime;
-  if (now - sound.last < 0.15) return;
+  if (now - sound.last < 0.9) return; // Dec 14 (my note: walking together was too loud): at most about one note a second
   sound.last = now;
   const notes = SCALES[SCALE_OF[biome]] || SCALES.green;
   const osc = sound.ctx.createOscillator(), vol = sound.ctx.createGain();
   osc.type = "sine";
-  osc.frequency.value = notes[Math.floor(Math.random() * notes.length)];
+  osc.frequency.value = notes[Math.floor(Math.random() * notes.length)] / 2; // an octave lower: rounder, less sharp
   vol.gain.setValueAtTime(0.0001, now);
-  vol.gain.exponentialRampToValueAtTime(0.07, now + 0.02);
+  vol.gain.exponentialRampToValueAtTime(0.035, now + 0.08); // quieter, and a soft start
   vol.gain.exponentialRampToValueAtTime(0.0001, now + 1.2);
   osc.connect(vol).connect(sound.ctx.destination);
   osc.start(now); osc.stop(now + 1.25);
@@ -4786,7 +4799,6 @@ function toggleSound() {
   sound.on = !sound.on;
   soundBtn.textContent = sound.on ? "Sound on" : "Sound off";
   soundBtn.setAttribute("aria-pressed", String(sound.on));
-  if (sound.wind) sound.wind.gain.value = sound.on ? 0.025 : 0;
 }
 soundBtn.addEventListener("click", () => { startSound(); toggleSound(); if (!sound.on) return; });
 
@@ -4836,6 +4848,7 @@ function loop(now) {
   updateBubbles();
   updateActions(dt);
   flightLook();
+  updateHands();
   updateFishing();
   updateFishJumps();
   updateContinent(dt);

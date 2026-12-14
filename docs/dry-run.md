@@ -37,4 +37,4 @@ I fixed the smaller problems too, one change and one test at a time (fishing fee
 
 ## Stopping date
 
-**December 13, 2026.** After that day, no new features: December 14 is only fixes, documentation and rehearsal.
+**December 13, 2026.** After that day, only fixes, documentation and rehearsal. One exception, my own choice on the morning of December 14 after a last play test: the two travelers hold hands when they stand or walk side by side.

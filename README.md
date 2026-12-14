@@ -24,6 +24,7 @@ A small earth with real coastlines, mountains, rivers and the animals of each co
 | Call your friend and fly to them | | ✓ | E to call; your friend answers |
 | Sit by the water | | ✓ | Stand still together by the sea or a lake |
 | High five | | ✓ | Both choose it in Emotes, close together |
+| Hold hands | | ✓ | Stand or walk right next to each other: each reaches out to the friend (Dec 14) |
 | Fish | ✓ | faster together | F by the water; press again when you see "!" |
 | Say hello to animals (they go into your album) | ✓ | | Click or tap an animal near you |
 | Change your look, wear the hats you found | ✓ | | Wardrobe (H) |
@@ -136,7 +137,7 @@ What I changed: the two glowing stones, calling and flying to your friend, slowe
 
 ## Process, a decision, a success and a limitation
 
-**Stopping date: December 13, 2026.** No new features after that day; December 14 is only fixes, documentation and rehearsal. What people did at the Dec 7 dry run, the one change I chose and what I leave alone: [docs/dry-run.md](docs/dry-run.md).
+**Stopping date: December 13, 2026.** After that day only fixes, documentation and rehearsal, with one exception I chose on the morning of December 14 after a last play test: holding hands when you stand or walk side by side. The same play test also took out the landing dust and every jump sound, and replaced the background noise (it sounded like a computer fan) with a few soft notes now and then. What people did at the Dec 7 dry run, the one change I chose and what I leave alone: [docs/dry-run.md](docs/dry-run.md).
 
 - **Nov 29:** changed from my first idea to "travel together"; chose walking together (calm, continuous) over pressing at the same time. 2D prototype → 3D small earth → online play, because my friend lives far away.
 - **Dec 6 – 8:** my teacher's and classmates' feedback, one small change at a time, tested, then committed. Free CC0 models (KayKit trees, Kenney animations), always recolored to my palette.
