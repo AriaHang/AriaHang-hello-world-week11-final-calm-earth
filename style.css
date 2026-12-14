@@ -601,3 +601,39 @@ h1, h2, .loading-title, .cc-name, .bottom-left { font-family: var(--font-title);
   .top-left .whoami { display: none; } /* the "1" / "2" by the chat bar says who you are */
   .top-left .clock { white-space: pre; } /* two short lines; they may run a little past the column */
 }
+
+/* ---------- Dec 14: the big panels are glass, like the buttons on the right ----------
+   (my note: the cream and brown paper boxes did not belong to the game.) A whiter
+   frosted glass, so dark text stays easy to read on any ground; at night a little less white. */
+:root { --glass-bg: rgba(255, 253, 248, 0.72); --glass-line: rgba(255, 255, 255, 0.75); --glass-ink: #2f2a24; }
+body:not(.bright) { --glass-bg: rgba(240, 238, 232, 0.8); }
+.map-panel, .album-panel, .help-panel, .join, body.bright .join, .catch-card, .sign-card {
+  background: var(--glass-bg); color: var(--glass-ink); text-shadow: none;
+  -webkit-backdrop-filter: blur(16px) saturate(1.2); backdrop-filter: blur(16px) saturate(1.2);
+  border: 1px solid var(--glass-line); border-radius: 18px;
+  box-shadow: 0 12px 36px rgba(20, 40, 50, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+.album-panel { background: var(--glass-bg); } /* no more paper lines inside */
+.map-panel::before, .map-panel::after { display: none; } /* no rolled paper ends */
+.map-panel { padding: var(--sp-4); }
+.map-panel .panel-head, .album-panel h2 { color: var(--glass-ink); }
+.help-panel h3 { color: #8a5a1a; }
+/* the map itself: a picture map with tape on two corners */
+.map-panel canvas { border-radius: 10px; box-shadow: 0 2px 8px rgba(20, 40, 50, 0.18); }
+.map-wrap { position: relative; width: 100%; }
+.map-wrap::before, .map-wrap::after {
+  content: ""; position: absolute; top: -8px; width: 64px; height: 20px; z-index: 1;
+  background: rgba(246, 214, 140, 0.75); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
+}
+.map-wrap::before { left: -14px; transform: rotate(-30deg); }
+.map-wrap::after { right: -14px; transform: rotate(30deg); }
+/* the same close button on every glass panel */
+.map-panel .panel-close, .album-panel .panel-close, .help-panel .panel-close, .join .panel-close, .help-panel button {
+  color: var(--glass-ink); background: rgba(255, 255, 255, 0.7); border-color: rgba(47, 42, 36, 0.2);
+}
+.join .link-row input, body.bright .join .link-row input { background: rgba(255, 255, 255, 0.85); color: var(--glass-ink); border-color: rgba(47, 42, 36, 0.2); }
+.join .invite-text p, .join .join-note { color: #5b5146; }
+.join .qr { box-shadow: 0 0 0 1px rgba(47, 42, 36, 0.2); }
+.album-card { background: #ffffff; }
+.help-panel kbd { background: #ffffff; }
+.album-empty { grid-column: 1 / -1; max-width: 46ch; color: #5b5146; } /* the "nothing here yet" line uses the full width */
