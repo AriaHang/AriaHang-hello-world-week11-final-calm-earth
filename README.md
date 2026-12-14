@@ -114,16 +114,16 @@ Classmates played the game and told me what went wrong. I fixed one point at a t
 | How do I fish? When do I press? | A clearer bite (the float bobs, bubbles come up, "A bite! Press F now!"), and fishing starts anywhere near the sea or a lake (Dec 13, after my own play test too) | `d13ac69` … `38c3f37` |
 | I want a real jump; make it more surprising, even ridiculous | Later, after the course | — |
 
-### More classmate feedback
+### More classmate feedback, Dec 7 (Bruno's class)
 
-Notes I took from classmates (short, in my words):
+Notes I took from classmates the same day (short, in my words; part of the class was not recorded):
 
 | Feedback | What I did | Commit |
 |---|---|---|
-| Too few interactions | Not yet. Next step after the course | — |
-| More interactive actions | Not yet. Today there are emotes and actions: wave, heart, follow, jump, spin, dance, high five | — |
+| Too few interactions ("可玩性比较低", low playability) | Following Bruno ("you have a lot of interactions… just polish"), I polished what is there instead of adding more: fishing is easy to start, the fish jumps out with a name card, emotes use drawn icons, the album keeps your pages | `d13ac69` … `fd48e2c` |
+| More interactive actions: a real jump ("Jump is only an animation") | Not yet. Jump is still an action in place | — |
 | Photo check-in | K or the Photo button saves what you see as a page in the album | `73591e2` |
-| Open world, exploring | Not yet. Next step after the course | — |
+| Open world, exploring | Not added as something new; Bruno: the game is already "about exploring with your friends" | — |
 
 ### Remote online test with a friend, Nov 29
 
