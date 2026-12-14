@@ -469,7 +469,13 @@ let sayTimes = []; // when the friend's last messages came (to ignore flooding)
       const cap = document.createElement("figcaption");
       const name = document.createElement("strong"); name.textContent = page.name;
       cap.appendChild(name); cap.append(page.taken ? `Your photo · ${page.date}` : `Met in ${page.place} · ${page.date}`);
-      fig.appendChild(cap); list.appendChild(fig);
+      fig.appendChild(cap);
+      // Dec 13: a small × in the corner removes this page (no word, just the ×)
+      const del = document.createElement("button"); del.type = "button"; del.className = "album-del";
+      del.setAttribute("aria-label", `Remove ${page.name} from the album`); del.title = "Remove this page";
+      del.innerHTML = '<svg viewBox="0 0 48 48" aria-hidden="true"><use href="#i-close"/></svg>';
+      del.addEventListener("click", () => { calm.removeAlbumPage(page.kind); fill(); });
+      fig.appendChild(del); list.appendChild(fig);
     });
   };
   const open = (show) => { setPanel("albumPanel", "albumBtn", show); if (show) fill(); };

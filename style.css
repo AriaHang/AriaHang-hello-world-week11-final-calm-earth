@@ -244,6 +244,15 @@ body.bright .join .qr { box-shadow: 0 0 0 1px rgba(47, 42, 36, 0.25); }
 .album-card img, .album-card .no-photo { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; display: block; background: #e8dcc2; }
 .album-card figcaption { margin-top: 6px; font-size: 13px; line-height: 1.35; }
 .album-card strong { display: block; font-size: 15px; }
+/* Dec 13: the × that removes a page */
+.album-card { position: relative; }
+.album-del {
+  position: absolute; top: -8px; right: -8px; width: 28px; height: 28px; padding: 0; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  background: #efe2c4; color: #3f3328; border: 1px solid #b8995f; box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+}
+.album-del:hover { background: #f7ecd2; }
+.album-del svg { width: 14px; height: 14px; }
 .album-empty { margin: 0; opacity: 0.8; }
 
 /* Wardrobe: hair, colors and hats */

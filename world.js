@@ -3020,6 +3020,13 @@ function saveAlbum() { // only in this browser; nothing goes online
     if (!albumWarned) { albumWarned = true; showPrompt("This browser cannot keep more album pages after a reload.", 4); }
   }
 }
+function removeAlbumPage(kind) { // Dec 13 (my request): the × on a page removes it
+  const k = album.findIndex((p) => p.kind === kind);
+  if (k < 0) return false;
+  album.splice(k, 1);
+  saveAlbum();
+  return true;
+}
 (function loadAlbum() {
   let pages = [];
   try { pages = JSON.parse(localStorage.getItem(ALBUM_KEY) || "[]"); } catch (e) { pages = []; }
@@ -4274,4 +4281,4 @@ document.getElementById("loading").classList.add("done"); // the earth is ready
 // For testing in the browser console.
 window.calm = { travelers, flowers, cam, sound, toggleView, net, addFlower, startOver, toast: null,
   wonder, triggerWonder, callOut, callKey, offer, doors, room, enterRoom, leaveRoom, restTogether,
-  timeState, setTime, sunDir, season, boats, docks, getOn, getOff, nearShore, petAnimal, animalCount: animals.list.length, emote, say, chat, CHAT_MAX, act, HATS, wardrobe, wear, LANDMARKS, toggleMap, visited, album, addToAlbum, HAIR_STYLES, HAIR_COLORS, SKINS, COATS, setLook, lookCode, startFishing, stopFishing, catchFish, fishSpot };
+  timeState, setTime, sunDir, season, boats, docks, getOn, getOff, nearShore, petAnimal, animalCount: animals.list.length, emote, say, chat, CHAT_MAX, act, HATS, wardrobe, wear, LANDMARKS, toggleMap, visited, album, addToAlbum, removeAlbumPage, HAIR_STYLES, HAIR_COLORS, SKINS, COATS, setLook, lookCode, startFishing, stopFishing, catchFish, fishSpot };
