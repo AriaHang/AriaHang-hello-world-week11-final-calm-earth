@@ -137,6 +137,8 @@ What I changed: the two glowing stones, calling and flying to your friend, slowe
 
 ## Process, a decision, a success and a limitation
 
+**Final presentation (Dec 14):** [docs/presentation.pdf](docs/presentation.pdf), 12 slides; the speaker notes are in the online deck.
+
 **Stopping date: December 13, 2026.** After that day only fixes, documentation and rehearsal, with small exceptions I chose on the morning of December 14 after a last play test: holding hands when you stand or walk side by side, a "No hat" choice, and calling when your friend can't see you. The same play test also took out the landing dust and every jump sound, and made the background sound softer (it sounded like a computer fan). See *Last play test* below. What people did at the Dec 7 dry run, the one change I chose and what I leave alone: [docs/dry-run.md](docs/dry-run.md).
 
 - **Nov 29:** changed from my first idea to "travel together"; chose walking together (calm, continuous) over pressing at the same time. 2D prototype → 3D small earth → online play, because my friend lives far away.
@@ -227,6 +229,7 @@ models/                 free CC0 shapes and animations as small JS data, and the
 v1-2d/                  the first 2D prototype, kept as a record
 fonts/                  the two fonts (Darumadrop One, Nunito; OFL licenses inside)
 docs/                   proposal, hand-drawn system diagram, process record, performance notes, dry-run plan and dry-run record (dry-run.md)
+docs/presentation.pdf   the slides I showed on December 14
 docs/images/            before-and-after pictures for this README
 .git/                   (hidden) Git's own history of the project; no keys or secrets are stored anywhere
 ```
