@@ -3777,41 +3777,59 @@ function makeSign() {
   return { sprite, canvas, tex, drawn: "" };
 }
 
-// Draw the badge only when it changes (drawing every frame is slow).
-// (text and count stay as the inputs, so the rules in updateSigns() did not change.)
-function drawSign(sign, key, text, count) {
-  const ready = count === 2, mark = ready ? (key ? key.split(" ")[0] : "\u2605") : "?";
-  const id = mark + ready;
+// Dec 13 (my idea): the co-op badge. Waiting: a circle in two halves with a small gap,
+// "1" on the left and "2" on the right; your half lights in your color when you are
+// there (the numbers mean it does not depend on color alone). Both there: the halves
+// close into one warm circle with a little bounce, then the glowing key (E, or a finger).
+// It is drawn only when it changes, and every frame only while the halves close.
+const SIGN_BLUE = "#3d6f8f", SIGN_PINK = "#b0556a";
+function drawSign(sign, key, who) {
+  const ready = who[0] && who[1];
+  if (ready && !sign.wasReady) sign.readyAt = clock;      // the moment the two halves meet
+  sign.wasReady = ready;
+  const join = ready ? Math.min(1, (clock - sign.readyAt) / 0.35) : 0; // 0 = apart, 1 = one circle
+  const mark = ready ? (key ? key.split(" ")[0] : "\u2605") : "";
+  const id = `${who[0]}${who[1]}${mark}${join.toFixed(2)}`;
   if (sign.drawn === id) return;
   sign.drawn = id;
   const g = sign.canvas.getContext("2d");
   g.clearRect(0, 0, 96, 96);
-  if (ready) { // a soft glow around it
+  if (join >= 1) { // one warm circle with a soft glow and the key
     const glow = g.createRadialGradient(48, 48, 20, 48, 48, 48);
     glow.addColorStop(0, "rgba(255, 214, 120, 0.9)"); glow.addColorStop(1, "rgba(255, 214, 120, 0)");
     g.fillStyle = glow; g.fillRect(0, 0, 96, 96);
+    g.fillStyle = "#f2b84b"; g.strokeStyle = "#fff3d6"; g.lineWidth = 4;
+    g.beginPath(); g.arc(48, 48, 30, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.fillStyle = "#3f2a10"; g.font = "bold 36px Georgia, serif"; g.textAlign = "center"; g.textBaseline = "middle";
+    g.fillText(mark, 48, 50);
+  } else { // two halves
+    const gap = 5 * (1 - join);
+    [[0, who[0], SIGN_BLUE, "1"], [1, who[1], SIGN_PINK, "2"]].forEach(([side, here, color, num]) => {
+      const cx = side === 0 ? 48 - gap : 48 + gap, a0 = side === 0 ? Math.PI / 2 : -Math.PI / 2;
+      g.beginPath(); g.moveTo(cx, 18); g.arc(cx, 48, 30, a0, a0 + Math.PI); g.closePath();
+      g.fillStyle = here ? color : "rgba(255, 250, 238, 0.95)"; g.fill();
+      g.strokeStyle = "#c99a4a"; g.lineWidth = 4; g.stroke();
+      g.fillStyle = here ? "#ffffff" : "#c99a4a"; g.font = "bold 22px Georgia, serif"; g.textAlign = "center"; g.textBaseline = "middle";
+      g.fillText(num, side === 0 ? cx - 13 : cx + 13, 50);
+    });
   }
-  g.fillStyle = ready ? "#f2b84b" : "rgba(255, 250, 238, 0.95)";
-  g.strokeStyle = ready ? "#fff3d6" : "#c99a4a"; g.lineWidth = 4;
-  g.beginPath(); g.arc(48, 48, 30, 0, Math.PI * 2); g.fill(); g.stroke();
-  g.fillStyle = ready ? "#3f2a10" : "#b5781e";
-  g.font = "bold 36px Georgia, serif"; g.textAlign = "center"; g.textBaseline = "middle";
-  g.fillText(mark, 48, 50);
   sign.tex.needsUpdate = true;
 }
 
-function showSign(thing, at, show, key, text, count) {
+function showSign(thing, at, show, key, text, who) {
   let sign = signs.get(thing);
   if (!sign) { if (!show) return; sign = makeSign(); signs.set(thing, sign); }
-  const mat = sign.sprite.material;
-  mat.opacity += ((show ? (count === 2 ? 1 : 0.85) : 0) - mat.opacity) * 0.2;
+  const ready = who[0] && who[1], mat = sign.sprite.material;
+  mat.opacity += ((show ? (ready ? 1 : 0.9) : 0) - mat.opacity) * 0.2;
   sign.sprite.visible = mat.opacity > 0.02;
-  if (!sign.sprite.visible) return;
+  if (!sign.sprite.visible) { sign.wasReady = false; return; }
   sign.text = text; // for the card you get when you click it
-  drawSign(sign, key, text, count);
+  drawSign(sign, key, who);
   sign.sprite.position.copy(at).addScaledVector(at.clone().normalize(), Math.sin(clock * 1.8) * 0.03); // floats gently
-  const pulse = count === 2 ? 1 + Math.sin(clock * 4) * 0.08 : 1; // the ready key breathes a little
-  sign.sprite.scale.set(0.045 * pulse, 0.045 * pulse, 1);
+  const since = ready ? clock - sign.readyAt : 99;
+  const bounce = since < 0.6 ? 1 + Math.sin(Math.min(1, since / 0.6) * Math.PI) * 0.3 : 1;   // the little bounce when the halves meet
+  const pulse = ready && since >= 0.6 ? 1 + Math.sin(clock * 4) * 0.08 : 1;                // then the key breathes a little
+  sign.sprite.scale.set(0.05 * bounce * pulse, 0.05 * bounce * pulse, 1);
 }
 
 function updateSigns() {
@@ -3819,27 +3837,27 @@ function updateSigns() {
   const sailing = travelers.some((t) => t.boat != null);
   const key = window.matchMedia("(pointer: coarse)").matches ? "\u261D" : "E"; // E (Enter works too on one screen); a finger on touch screens
   const nearest = (dir) => Math.min(...travelers.map((t) => distOnPlanet(t.dir, dir)));
-  const howMany = (dir, reach) => travelers.filter((t) => distOnPlanet(t.dir, dir) < reach).length;
+  const whoIs = (dir, reach) => travelers.map((t) => distOnPlanet(t.dir, dir) < reach); // [traveler 1 there, traveler 2 there]
 
   // Only the nearest door and the nearest boat get a sign, so there are never many at once.
   let nd = null;
   for (const d of doors) if (!nd || nearest(d.house.dir) < nearest(nd.house.dir)) nd = d;
   for (const d of doors) {
-    showSign(d, d.signAt, close && d === nd && nearest(d.house.dir) < SIGN_SHOW.door, key, "Go in together", howMany(d.dir, DOOR_REACH));
+    showSign(d, d.signAt, close && d === nd && nearest(d.house.dir) < SIGN_SHOW.door, key, "Go in together", whoIs(d.dir, DOOR_REACH));
   }
   let nb = null;
   for (const b of boats) if (!nb || nearest(b.dir) < nearest(nb.dir)) nb = b;
   for (const b of boats) {
     const at = b.dir.clone().multiplyScalar(R + 0.45);
-    showSign(b, at, close && !sailing && b === nb && nearest(b.dir) < SIGN_SHOW.boat, key, "Get on together", travelers.filter((t) => byBoat(t, boats.indexOf(b))).length);
+    showSign(b, at, close && !sailing && b === nb && nearest(b.dir) < SIGN_SHOW.boat, key, "Get on together", travelers.map((t) => byBoat(t, boats.indexOf(b))));
   }
   for (const [thing, sign] of signs) { // boats can be removed (start over): remove their signs too
     if (thing.mesh && !boats.includes(thing)) { scene.remove(sign.sprite); signs.delete(thing); }
   }
   const mid = STONES[0].clone().add(STONES[1]).normalize();
-  const onStones = [0, 1].filter((i) => travelers.some((t) => onStone(t, i))).length;
+  const onAStone = travelers.map((t) => onStone(t, 0) || onStone(t, 1)); // who stands on a stone
   showSign(wonder, mid.clone().multiplyScalar(surfaceRadius(mid) + 0.6), close && !wonder.done && nearest(mid) < SIGN_SHOW.stones + 0.5,
-    "", "Stand on both stones", onStones);
+    "", "Stand on both stones", onAStone);
 }
 
 // ---------------------------------------------------------------------
