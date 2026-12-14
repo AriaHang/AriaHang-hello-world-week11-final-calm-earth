@@ -3704,7 +3704,7 @@ const air = (() => {
 let toldLandmark = null;
 function updateContinent(dt) {
   const name = landAt(cam.focus).name, close = cam.blend > 0.6 && !room.active;
-  if (close && MOODS[name]) visited.add(name); // for the stamps on the map
+  if (close && MOODS[name]) visit(name); // for the stars on the map (kept, see VISITED_KEY)
   // 1. mood color (CSS fades it)
   const mood = close && MOODS[name] ? MOODS[name] : "transparent";
   if (moodEl && moodEl.dataset.mood !== mood) { moodEl.dataset.mood = mood; moodEl.style.backgroundColor = mood; }
@@ -3760,7 +3760,16 @@ function updateContinent(dt) {
 // continent you have been to.
 // ---------------------------------------------------------------------
 
+// Dec 14 (my note: things you find are kept, so the places you have been should be kept too):
+// the continents you have been to are saved on this device, like the album and the Bag.
+const VISITED_KEY = "calm-earth-visited-v1";
 const visited = new Set(); // continents you have been to (close view)
+try { const v = JSON.parse(localStorage.getItem(VISITED_KEY) || "[]"); if (Array.isArray(v)) v.forEach((n) => { if (typeof n === "string" && MOODS[n]) visited.add(n); }); } catch (e) { /* start with none */ }
+function visit(name) {
+  if (visited.has(name)) return;
+  visited.add(name);
+  try { localStorage.setItem(VISITED_KEY, JSON.stringify([...visited])); } catch (e) { /* the game goes on */ }
+}
 const latLonOf = (n) => [Math.asin(THREE.MathUtils.clamp(n.y, -1, 1)) * 180 / Math.PI, Math.atan2(-n.z, n.x) * 180 / Math.PI];
 const MAP_W = 960, MAP_H = 480;
 const CONTINENT_LABELS = [["Europe", 63, 18], ["Asia", 50, 90], ["Africa", 5, 20], ["North America", 45, -100], ["South America", -15, -60], ["Oceania", -25, 135]];

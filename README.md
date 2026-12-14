@@ -146,7 +146,7 @@ What I changed: the two glowing stones, calling and flying to your friend, slowe
 
 **One limitation:** only the album, the bag and the things you found are kept (in your own browser); flowers and visited houses reset on reload. And with the time I had, the visuals and some interactions are not as fine as I wanted. With more time I would make both more detailed.
 
-**Next (ideas I wrote down):** seeds from the chests that you plant together; a meal to share in some houses; small games along the way (classmates); a real map division of regions.
+**Next (ideas I wrote down):** when you have been everywhere, maybe a choice to start a fresh journey (not decided yet); seeds from the chests that you plant together; a meal to share in some houses; small games along the way (classmates); a real map division of regions.
 
 **Known issues:** animals and birds are not sent online, so two screens can show them in slightly different places; some school Wi-Fi blocks direct connections; smoothness still needs checking on an older laptop.
 
@@ -170,7 +170,7 @@ What I changed: the two glowing stones, calling and flying to your friend, slowe
 
 ## Privacy and accessibility
 
-- No accounts, no names. The only things saved are your album, your bag and the things you found (hats, things to wear), and only in your own browser (localStorage); they are never sent anywhere. Nothing goes online until someone presses **Play with a friend**. While connecting, the PeerJS and STUN servers see your IP address; after that, only game messages go between the two devices.
+- No accounts, no names. The only things saved are your album, your bag, the things you found (hats, things to wear) and which continents you have been to (the stars on the map), and only in your own browser (localStorage); they are never sent anywhere. Nothing goes online until someone presses **Play with a friend**. While connecting, the PeerJS and STUN servers see your IP address; after that, only game messages go between the two devices.
 - **Chat** goes straight from one device to the other and is not saved anywhere; it is plain text, at most 60 letters. Strange messages from the other device are ignored.
 - Fully playable with a keyboard; buttons have a visible focus ring and text labels. Travelers have numbers, not only colors. Hints are text, not only sound; sound can be turned off. "Reduce motion" turns off the fly-in and pulsing.
 - To do: test with color-blind players, screen readers and more phones.
