@@ -1573,6 +1573,7 @@ window.addEventListener("keydown", (e) => {
   if (e.code === "KeyF") fishKey(net.mode === "local" ? 0 : net.me);
   if (e.code === "Slash" && net.mode === "local") fishKey(1);
   if (e.code === "KeyB" && calm.openAlbum) calm.openAlbum();
+  if (e.code === "KeyK") snapPhoto();
   if (e.code === "Escape") toggleMap(false);
   const e1 = ["Digit1", "Digit2", "Digit3"].indexOf(e.code), e2 = ["Digit8", "Digit9", "Digit0"].indexOf(e.code);
   if (e1 >= 0) emote(net.mode === "local" ? 0 : net.me, e1);
@@ -3018,16 +3019,53 @@ function addToAlbum(kind, dir, name = ANIMAL_NAMES[kind] || kind, quiet = false)
   album.push({ kind, name, place, date, photo: null });
   pendingPhoto = { kind, dir: dir.clone() };
   if (!quiet) showPrompt(`A new page in your album: ${name}. (B to open)`, 4);
-  const btn = document.getElementById("albumBtn"); // Dec 13: the Album button glows too
-  if (btn) { btn.classList.remove("glow"); void btn.offsetWidth; btn.classList.add("glow"); setTimeout(() => btn.classList.remove("glow"), 3200); }
+  glowAlbum();
   return true;
+}
+document.getElementById("photoBtn")?.addEventListener("click", () => snapPhoto());
+function glowAlbum() { // Dec 13: the Album button glows when a page is added
+  const btn = document.getElementById("albumBtn");
+  if (btn) { btn.classList.remove("glow"); void btn.offsetWidth; btn.classList.add("glow"); setTimeout(() => btn.classList.remove("glow"), 3200); }
+}
+// Dec 13 (classmates: "photo check-in"): K or the Photo button saves what you
+// see now as an album page, named by the place and the local time.
+let photoNo = 0;
+const skyNow = ["#cfe3ea", "#a9c9d6"]; // the sky color now (set with the sun, below)
+function snapPhoto() {
+  if (pendingPhoto) return;
+  const me = travelers[net.mode === "local" ? 0 : net.me];
+  const place = room.active ? "Inside a house" : landAt(me.dir).name;
+  const d = new Date(gameNow()), { lon } = toLatLon(me.dir);
+  const localH = ((d.getUTCHours() + d.getUTCMinutes() / 60 + lon / 15) % 24 + 24) % 24;
+  const time = `${String(Math.floor(localH)).padStart(2, "0")}:${String(Math.floor((localH % 1) * 60)).padStart(2, "0")}`;
+  const kind = "photo-" + ++photoNo;
+  album.push({ kind, name: `${place}, ${time}`, place, date: d.toLocaleDateString("en-US", { month: "short", day: "numeric" }), photo: null, taken: true });
+  pendingPhoto = { kind, whole: true };
+  const flash = document.getElementById("photoFlash");
+  if (flash) { flash.classList.remove("go"); void flash.offsetWidth; flash.classList.add("go"); }
+  tone(1800, 0, 0.04, 0.05, "square"); tone(1200, 0.06, 0.05, 0.04, "square"); // a small shutter click
+  showPrompt("Photo saved to your album. (B to open)", 2.5);
+  glowAlbum();
 }
 function takePhoto() { // crop a small picture around the animal from what was just drawn
   const page = album.find((p) => p.kind === pendingPhoto.kind);
+  const src = renderer.domElement, w = src.width, h = src.height;
+  if (pendingPhoto.whole) { // a photo you took: the middle of the screen, 4:3
+    pendingPhoto = null;
+    if (!page) return;
+    const ch = Math.min(h, w * 0.75), cw = ch / 0.75;
+    const c = document.createElement("canvas"); c.width = 320; c.height = 240;
+    const g = c.getContext("2d");
+    const sky = g.createRadialGradient(160, 96, 0, 160, 96, 260); // the sky is the page behind the canvas, so paint it in first
+    sky.addColorStop(0, skyNow[0]); sky.addColorStop(0.7, skyNow[1]);
+    g.fillStyle = sky; g.fillRect(0, 0, 320, 240);
+    g.drawImage(src, (w - cw) / 2, (h - ch) / 2, cw, ch, 0, 0, 320, 240);
+    try { page.photo = c.toDataURL("image/jpeg", 0.8); } catch (e) { page.photo = null; }
+    return;
+  }
   const at = pendingPhoto.dir.clone().multiplyScalar(surfaceRadius(pendingPhoto.dir) + 0.08).project(camera);
   pendingPhoto = null;
   if (!page || room.active) return;
-  const src = renderer.domElement, w = src.width, h = src.height;
   const cw = Math.round(Math.min(w, h) * 0.45), ch = Math.round(cw * 0.75);
   const x = THREE.MathUtils.clamp((at.x + 1) / 2 * w - cw / 2, 0, w - cw), y = THREE.MathUtils.clamp((1 - at.y) / 2 * h - ch / 2, 0, h - ch);
   const c = document.createElement("canvas"); c.width = 240; c.height = 180;
@@ -3819,6 +3857,7 @@ function updateDaylight(s) {
   if (day > 0) { top = mixHex(top, SKY.day[0], day); low = mixHex(low, SKY.day[1], day); }
   if (dusk > 0) { top = mixHex(top, SKY.dusk[0], dusk * 0.7); low = mixHex(low, SKY.dusk[1], dusk * 0.8); }
   top = mixHex(SKY.space[0], top, s); low = mixHex(SKY.space[1], low, s);
+  skyNow[0] = top; skyNow[1] = low; // for photos (K)
   document.body.classList.toggle("bright", s > 0.5 && day > 0.5); // dark text on a light sky
   const sky = `radial-gradient(ellipse at 50% 40%, ${top}, ${low} 70%)`;
   if (sky !== lastSky) { document.body.style.background = sky; lastSky = sky; }

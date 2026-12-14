@@ -96,6 +96,15 @@
   </symbol>
 
   <!-- side button: album (a book with a small photo) -->
+  <!-- side button: photo (Dec 13, classmates asked for photo check-ins) -->
+  <symbol id="i-camera" viewBox="0 0 48 48">
+    <path class="ci-o" fill="#e8b07a" d="M17 14 l3 -5 h8 l3 5 z"/>
+    <rect class="ci-o" fill="#e8897f" x="6" y="14" width="36" height="25" rx="5"/>
+    <circle class="ci-o" fill="#f7f1e6" cx="24" cy="26.5" r="8"/>
+    <circle fill="#7aa3bd" cx="24" cy="26.5" r="4.5"/>
+    <circle class="ci-hl" cx="22" cy="24.5" r="1.6"/>
+    <rect fill="#f3c25c" x="34" y="17.5" width="4.5" height="3" rx="1"/>
+  </symbol>
   <symbol id="i-album" viewBox="0 0 48 48">
     <rect class="ci-o" fill="#9cc394" x="9" y="7" width="30" height="35" rx="4"/>
     <path class="ci-l" d="M14 7 V42"/>
@@ -177,6 +186,7 @@
   <div id="signCard" class="sign-card" role="status" aria-live="polite" hidden><h3></h3><p></p></div>
   <p id="enterHint" class="enter-hint" hidden>Press <kbd>Space</kbd> to enter the earth</p>
   <p id="prompt" class="hint prompt" role="status" aria-live="polite"></p>
+  <div id="photoFlash" class="photo-flash" aria-hidden="true"></div>
   <!-- Dec 13: the name card for a catch (world.js: showCatchCard) -->
   <div id="catchCard" class="catch-card" role="status" aria-live="polite" hidden>
     <div class="cc-top">
@@ -190,10 +200,11 @@
   </div>
   <button id="callBtn" class="call-btn" type="button" hidden>Call</button>
   <!-- Right: a column of buttons (Dec 12, class feedback: "everything in one bag does not make sense") -->
-  <nav class="dock" aria-label="Emotes, wardrobe, map, album">
+  <nav class="dock" aria-label="Emotes, wardrobe, map, photo, album">
     <button id="emoteBtn" type="button" aria-expanded="false" aria-controls="emotePanel"><svg class="ico" viewBox="0 0 48 48" aria-hidden="true"><g filter="url(#sticker)"><use href="#i-emotes"/></g></svg><span>Emotes</span><kbd>G</kbd></button>
     <button id="wardBtn" type="button" aria-expanded="false" aria-controls="wardPanel"><svg class="ico" viewBox="0 0 48 48" aria-hidden="true"><g filter="url(#sticker)"><use href="#i-wardrobe"/></g></svg><span>Wardrobe</span><kbd>H</kbd></button>
     <button id="mapBtn" type="button" aria-expanded="false" aria-controls="mapPanel"><svg class="ico" viewBox="0 0 48 48" aria-hidden="true"><g filter="url(#sticker)"><use href="#i-map"/></g></svg><span>Map</span><kbd>Q</kbd></button>
+    <button id="photoBtn" type="button" aria-label="Take a photo for your album"><svg class="ico" viewBox="0 0 48 48" aria-hidden="true"><g filter="url(#sticker)"><use href="#i-camera"/></g></svg><span>Photo</span><kbd>K</kbd></button>
     <button id="albumBtn" type="button" aria-expanded="false" aria-controls="albumPanel"><svg class="ico" viewBox="0 0 48 48" aria-hidden="true"><g filter="url(#sticker)"><use href="#i-album"/></g></svg><span>Album</span><kbd>B</kbd></button>
   </nav>
   <section id="emotePanel" class="side-panel emote-panel" hidden aria-label="Emotes">
@@ -244,6 +255,7 @@
       <li><b>Wardrobe</b> (<kbd>H</kbd>): hair, colors and the hats you found.</li>
       <li><b>Map</b> (<kbd>Q</kbd>): where you both are, the landmarks (red X), houses and piers.</li>
       <li><b>Album</b> (<kbd>B</kbd>): a photo page for each animal and fish you met.</li>
+      <li><b>Photo</b> (<kbd>K</kbd>): save what you see now as a page in your album.</li>
     </ul>
 
     <h3>Chat, time and more</h3>

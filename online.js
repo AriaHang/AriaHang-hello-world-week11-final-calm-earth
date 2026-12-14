@@ -459,16 +459,16 @@ let sayTimes = []; // when the friend's last messages came (to ignore flooding)
     list.textContent = "";
     if (!calm.album.length) {
       const p = document.createElement("p"); p.className = "album-empty";
-      p.textContent = "Say hello to animals together (click one near you) to fill this album.";
+      p.textContent = "Say hello to animals together (click one near you), catch fish, or take a photo (K) to fill this album.";
       list.appendChild(p); return;
     }
     calm.album.forEach((page) => {
       const fig = document.createElement("figure"); fig.className = "album-card";
-      if (page.photo) { const img = document.createElement("img"); img.src = page.photo; img.alt = `${page.name}, when you met`; fig.appendChild(img); }
+      if (page.photo) { const img = document.createElement("img"); img.src = page.photo; img.alt = page.taken ? `Your photo: ${page.name}` : `${page.name}, when you met`; fig.appendChild(img); }
       else { const d = document.createElement("div"); d.className = "no-photo"; fig.appendChild(d); }
       const cap = document.createElement("figcaption");
       const name = document.createElement("strong"); name.textContent = page.name;
-      cap.appendChild(name); cap.append(`Met in ${page.place} · ${page.date}`);
+      cap.appendChild(name); cap.append(page.taken ? `Your photo · ${page.date}` : `Met in ${page.place} · ${page.date}`);
       fig.appendChild(cap); list.appendChild(fig);
     });
   };
