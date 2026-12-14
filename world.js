@@ -823,14 +823,30 @@ function buildThings() {
       }
       if (!at) continue; // no free space left: this village stays smaller
       const yaw = worldRandom() * 6.28;
-      placeOnSurface(m, at, -0.02, sc, yaw);
-      addInstance(wall, m, T(0, 0.11, 0), wallCols[Math.floor(worldRandom() * wallCols.length)]);
-      addInstance(roof, m, T(0, 0.3, 0), roofCols[Math.floor(worldRandom() * roofCols.length)]);
-      addInstance(door, m, T(0, 0.065, 0.141), C("#7a6450")); // plain wooden door
-      addInstance(win, m, T(-0.095, 0.13, 0.141)); addInstance(win, m, T(0.095, 0.13, 0.141));
-      addInstance(chim, m, T(0.09, 0.38, -0.05));
-      houses.push({ dir: at, yaw, scale: sc, name: landAt(at).name, biome: landAt(at).biome });
+      const wallCol = wallCols[Math.floor(worldRandom() * wallCols.length)], roofCol = roofCols[Math.floor(worldRandom() * roofCols.length)];
+      houses.push({ dir: at, yaw, scale: sc, name: landAt(at).name, biome: landAt(at).biome, wallCol, roofCol });
     }
+  }
+  // Dec 13 (Bruno, Dec 7: the world is a bit crowded): keep every house you can visit,
+  // and only a few others (EXTRA_HOUSES per continent, the first ones placed, so the
+  // home village stays). Doors are chosen from the houses later with the same rule
+  // as here, so they do not change.
+  const EXTRA_HOUSES = 3, doorUsed = {}, doorList = [], extraUsed = {};
+  const keep = houses.filter((h) => {
+    const isDoor = (doorUsed[h.name] || 0) < (ENTER_COUNT[h.name] || 0) && !doorList.some((d) => d.name === h.name && distOnPlanet(d.dir, h.dir) < 2);
+    if (isDoor) { doorUsed[h.name] = (doorUsed[h.name] || 0) + 1; doorList.push(h); return true; }
+    if ((extraUsed[h.name] || 0) < EXTRA_HOUSES) { extraUsed[h.name] = (extraUsed[h.name] || 0) + 1; return true; }
+    return false;
+  });
+  houses.length = 0;
+  for (const h of keep) {
+    placeOnSurface(m, h.dir, -0.02, h.scale, h.yaw);
+    addInstance(wall, m, T(0, 0.11, 0), h.wallCol);
+    addInstance(roof, m, T(0, 0.3, 0), h.roofCol);
+    addInstance(door, m, T(0, 0.065, 0.141), C("#7a6450")); // plain wooden door
+    addInstance(win, m, T(-0.095, 0.13, 0.141)); addInstance(win, m, T(0.095, 0.13, 0.141));
+    addInstance(chim, m, T(0.09, 0.38, -0.05));
+    houses.push(h);
   }
 
   // Lighthouses on some coasts, with a light that slowly blinks.
@@ -871,6 +887,7 @@ function buildThings() {
   scene.add(clouds);
   return { treeSpots, clouds, cloudMat, lampMat, villages, houses, bush, deciduous, door };
 }
+const ENTER_COUNT = { "Europe": 3, "Asia": 3, "Africa": 3, "North America": 3, "South America": 2, "Oceania": 2 }; // houses you can visit
 const { treeSpots, clouds, cloudMat, lampMat, villages, houses, bush: bushMesh, deciduous, door: doorMesh } = buildThings();
 
 // Small animals that wander (sheep in meadows, deer in forests) and birds
@@ -2217,7 +2234,7 @@ function hidePrompt() { promptEl.classList.remove("show"); }
 // ---------------------------------------------------------------------
 
 const DOOR_REACH = 0.3;           // how close to the door counts as "at the door" (Dec 8: 0.25 -> 0.3; houses are solid now, so you stand in front)
-const ENTER_COUNT = { "Europe": 3, "Asia": 3, "Africa": 3, "North America": 3, "South America": 2, "Oceania": 2 };
+// (ENTER_COUNT, how many houses you can visit on each continent, is set above buildThings(), which needs it)
 
 const doors = (() => {
   const list = [], used = {};
