@@ -1188,17 +1188,17 @@ function makeHat(id, color) {
       const a = (k / 7) * Math.PI * 2; put(new THREE.IcosahedronGeometry(0.03, 0), c, Math.cos(a) * 0.15, 0.83, Math.sin(a) * 0.15);
     });
   } else if (id === "rain") {
-    dome(0.18, "#f2c94c", 0.72);
+    dome(0.197, "#f2c94c", 0.72); // Dec 13: a little bigger than the hair (0.182), so hair does not poke through
     put(new THREE.CylinderGeometry(0.27, 0.27, 0.015, 20), "#f2c94c", 0, 0.74, -0.03).rotation.x = -0.15;
   } else if (id === "sun") {
     put(new THREE.CylinderGeometry(0.32, 0.32, 0.015, 24), "#e8c98a", 0, 0.8, 0);
     put(new THREE.CylinderGeometry(0.13, 0.155, 0.11, 16), "#e8c98a", 0, 0.86, 0);
     put(new THREE.CylinderGeometry(0.157, 0.157, 0.03, 16), "#d9937a", 0, 0.83, 0);
   } else if (id === "knit") {
-    dome(0.175, "#d9534f", 0.74);
-    put(new THREE.CylinderGeometry(0.18, 0.18, 0.06, 18), "#f6efe2", 0, 0.77, -0.005);
-    put(new THREE.CylinderGeometry(0.168, 0.172, 0.03, 18), "#f6efe2", 0, 0.84, -0.005);
-    put(new THREE.SphereGeometry(0.07, 10, 8), "#f6efe2", 0, 0.94, -0.01);
+    dome(0.197, "#d9534f", 0.74); // Dec 13: bigger than the hair
+    put(new THREE.CylinderGeometry(0.2, 0.2, 0.06, 18), "#f6efe2", 0, 0.77, -0.005);
+    put(new THREE.CylinderGeometry(0.188, 0.192, 0.03, 18), "#f6efe2", 0, 0.85, -0.005);
+    put(new THREE.SphereGeometry(0.07, 10, 8), "#f6efe2", 0, 0.96, -0.01);
   } else if (id === "leaf") {
     put(new THREE.SphereGeometry(0.2, 14, 8), "#4f9a55", 0, 0.9, 0).scale.set(1.6, 0.22, 1.25);
     put(new THREE.CylinderGeometry(0.012, 0.016, 0.12, 6), "#6b8e3a", 0, 0.98, 0);
@@ -1206,13 +1206,14 @@ function makeHat(id, color) {
     put(new THREE.CylinderGeometry(0.15, 0.172, 0.12, 18), "#9cc9e0", 0, 0.85, 0);
     put(new THREE.CylinderGeometry(0.172, 0.25, 0.05, 20, 1, true), "#8bbbd4", 0, 0.78, 0).material.side = THREE.DoubleSide;
   } else { // "beanie": the hat you start with, in your color, with a pom-pom
-    dome(0.172, color, 0.72);
-    put(new THREE.SphereGeometry(0.05, 10, 8), "#f6efe2", 0, 0.9, -0.01);
+    dome(0.195, color, 0.72); // Dec 13: bigger than the hair, so hair does not poke through
+    put(new THREE.SphereGeometry(0.05, 10, 8), "#f6efe2", 0, 0.93, -0.01);
   }
   return g;
 }
 // How a traveler looks (Dec 7): hair style, hair color, skin and coat color.
-// No "boy / girl" choice: any mix is fine. Hair sits under the hat.
+// No "boy / girl" choice: any mix is fine. Hair sits under the hat (Dec 13: the hats
+// close to the head are now bigger than the hair, and the hair covers the top of the head).
 const HAIR_STYLES = ["Short", "Bob", "Long", "Ponytail", "Two buns", "Curly"];
 const HAIR_COLORS = ["#2b2426", "#5a3a28", "#8a5a36", "#e3c27a", "#c8643a", "#f2a7b8", "#7fa8d9"];
 const SKINS = ["#f6e2d0", "#f3dcc7", "#e0b48f", "#c68e62", "#9a6440", "#6b4430"];
@@ -1222,13 +1223,15 @@ function makeHair(style, color) {
   const put = (geo, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; g.add(m); return m; };
   // a shell around the back and sides of the head (the face, at +z, stays free)
   const shell = (r, t0, t1) => new THREE.SphereGeometry(r, 16, 10, Math.PI - 0.5, Math.PI + 1.0, Math.PI * t0, Math.PI * (t1 - t0));
-  if (style === 1) put(shell(0.182, 0.25, 0.72), 0, 0.7, -0.005);                                            // bob
-  else if (style === 2) { put(shell(0.182, 0.25, 0.78), 0, 0.7, -0.005); put(new THREE.BoxGeometry(0.3, 0.22, 0.06), 0, 0.55, -0.13); } // long
-  else if (style === 3) { put(shell(0.178, 0.25, 0.6), 0, 0.7, 0); put(new THREE.SphereGeometry(0.05, 10, 8), 0, 0.7, -0.2); put(new THREE.CylinderGeometry(0.035, 0.015, 0.2, 8), 0, 0.58, -0.21); } // ponytail
-  else if (style === 4) { put(shell(0.178, 0.25, 0.6), 0, 0.7, 0); put(new THREE.SphereGeometry(0.065, 10, 8), 0.15, 0.62, -0.06); put(new THREE.SphereGeometry(0.065, 10, 8), -0.15, 0.62, -0.06); } // two buns
+  if (style === 1) put(shell(0.182, 0, 0.72), 0, 0.7, -0.005);                                               // bob
+  else if (style === 2) { put(shell(0.182, 0, 0.78), 0, 0.7, -0.005); put(new THREE.BoxGeometry(0.3, 0.22, 0.06), 0, 0.55, -0.13); } // long
+  else if (style === 3) { put(shell(0.178, 0, 0.6), 0, 0.7, 0); put(new THREE.SphereGeometry(0.05, 10, 8), 0, 0.7, -0.2); put(new THREE.CylinderGeometry(0.035, 0.015, 0.2, 8), 0, 0.58, -0.21); } // ponytail
+  else if (style === 4) { put(shell(0.178, 0, 0.6), 0, 0.7, 0); put(new THREE.SphereGeometry(0.065, 10, 8), 0.15, 0.62, -0.06); put(new THREE.SphereGeometry(0.065, 10, 8), -0.15, 0.62, -0.06); } // two buns
   else if (style === 5) { // curly: many small balls around the back and sides
-    for (let k = 0; k < 14; k++) { const a = Math.PI * (0.15 + 0.7 * (k % 7) / 6) + Math.PI, y = k < 7 ? 0.74 : 0.62; put(new THREE.IcosahedronGeometry(0.06, 0), Math.cos(a) * 0.16, y, Math.sin(a) * 0.16 * 0.9); }
-  } else { put(new THREE.SphereGeometry(0.045, 8, 6), 0.15, 0.66, -0.03); put(new THREE.SphereGeometry(0.045, 8, 6), -0.15, 0.66, -0.03); put(shell(0.176, 0.3, 0.55), 0, 0.7, 0); } // short
+    // Dec 13: the top ring sat out too far and poked through every hat; now closer and lower, with a cap on top
+    for (let k = 0; k < 14; k++) { const a = Math.PI * (0.15 + 0.7 * (k % 7) / 6) + Math.PI, y = k < 7 ? 0.69 : 0.6, r = k < 7 ? 0.14 : 0.16; put(new THREE.IcosahedronGeometry(0.06, 0), Math.cos(a) * r, y, Math.sin(a) * r * 0.9); }
+    put(shell(0.176, 0, 0.5), 0, 0.7, 0);
+  } else { put(new THREE.SphereGeometry(0.045, 8, 6), 0.15, 0.66, -0.03); put(new THREE.SphereGeometry(0.045, 8, 6), -0.15, 0.66, -0.03); put(shell(0.176, 0, 0.55), 0, 0.7, 0); } // short
   return g;
 }
 function setLook(i, look) {
