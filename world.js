@@ -1388,16 +1388,16 @@ const travelers = [
 const SIGN_ICONS = {};
 function signIcon(name) {
   if (SIGN_ICONS[name]) return SIGN_ICONS[name];
-  const sym = document.getElementById("i-" + name), filter = document.getElementById("sticker");
-  const style = document.querySelector("svg defs style");
-  if (!sym || !filter) return null;
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 48 48"><defs>${filter.outerHTML}${style ? style.outerHTML : ""}</defs><g filter="url(#sticker)">${sym.innerHTML}</g></svg>`;
+  const sym = document.getElementById("i-" + name), style = document.querySelector("svg defs style");
+  if (!sym) return null;
+  // Dec 13 (my feedback: the cream outline looked ugly): no sticker outline here; the badge is the frame
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 48 48"><defs>${style ? style.outerHTML : ""}</defs>${sym.innerHTML}</svg>`;
   const img = new Image();
   img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
   SIGN_ICONS[name] = img;
   return img;
 }
-["wave", "heart", "five", "bang"].forEach(signIcon); // ready before the first emote
+["wave", "heart", "five"].forEach(signIcon); // ready before the first emote
 function say(t, text, seconds = 3) {
   if (text && text.icon) { sayIcon(t, text.icon, seconds); return; }
   if (!t.bubble) {
@@ -1434,15 +1434,18 @@ function say(t, text, seconds = 3) {
   sprite.material.opacity = 1; sprite.visible = true;
   t.bubble.until = clock + seconds;
 }
-function sayIcon(t, name, seconds) { // a drawn icon floating over the head, no frame
-  const img = signIcon(name);
-  if (!img || !img.complete || !img.naturalWidth) { img && img.addEventListener("load", () => sayIcon(t, name, seconds), { once: true }); return; }
-  say(t, " ", seconds); // makes the bubble sprite (an empty sign), then we draw the icon on it
+function sayIcon(t, name, seconds) { // Dec 13: the same round badge as the "?" signs, with the icon (or "!") inside
+  const img = name === "bang" ? null : signIcon(name);
+  if (img && (!img.complete || !img.naturalWidth)) { img.addEventListener("load", () => sayIcon(t, name, seconds), { once: true }); return; }
+  say(t, " ", seconds); // makes the bubble sprite, then we draw the badge on it
   const { canvas, sprite } = t.bubble, g = canvas.getContext("2d");
   canvas.width = 96; canvas.height = 96;
-  g.shadowColor = "rgba(0,0,0,0.25)"; g.shadowBlur = 6; g.drawImage(img, 8, 4, 80, 80);
+  g.fillStyle = "rgba(255, 250, 238, 0.95)"; g.strokeStyle = "#c99a4a"; g.lineWidth = 4; // like drawSign()
+  g.beginPath(); g.arc(48, 48, 30, 0, Math.PI * 2); g.fill(); g.stroke();
+  if (img) g.drawImage(img, 24, 24, 48, 48);
+  else { g.fillStyle = "#b5781e"; g.font = "bold 40px Georgia, serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("!", 48, 50); }
   sprite.material.map.dispose(); sprite.material.map = new THREE.CanvasTexture(canvas);
-  sprite.center.set(0.5, 0.2); sprite.scale.set(0.06, 0.06, 1); // right over the head
+  sprite.center.set(0.5, 0.2); sprite.scale.set(0.05, 0.05, 1); // right over the head, the size of a "?" sign
 }
 function updateBubbles() {
   for (const t of travelers) {
@@ -3737,7 +3740,7 @@ function updateFishing() {
     pts.setXYZ(0, tip.x, tip.y, tip.z); pts.setXYZ(1, f.float.position.x, f.float.position.y, f.float.position.z); pts.needsUpdate = true;
     if (isRemote(t)) return; // the friend's own computer decides bites
     if (f.phase === "wait" && clock > f.until) {
-      f.phase = "bite"; f.until = clock + FISH_BITE; say(t, { icon: "bang" }, FISH_BITE); // Dec 13: a drawn "!" right over the head tone(880, 0, 0.3, 0.05, "triangle"); tone(1175, 0.12, 0.25, 0.04, "triangle");
+      f.phase = "bite"; f.until = clock + FISH_BITE; say(t, { icon: "bang" }, FISH_BITE); tone(880, 0, 0.3, 0.05, "triangle"); tone(1175, 0.12, 0.25, 0.04, "triangle"); // Dec 13: a drawn "!" right over the head
       // Dec 13 (classmates: "when do I press?"): say it in words the first three times
       t.bites = (t.bites || 0) + 1;
       // and every time when the float is off the screen (fishing from far back)
