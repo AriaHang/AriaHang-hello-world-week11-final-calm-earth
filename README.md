@@ -17,7 +17,9 @@ A small earth with real coastlines, mountains, rivers and the animals of each co
 | Walk and explore every continent | ✓ | | W A S D / arrow keys, or the joystick on a phone |
 | Grow flowers | | ✓ | Walk side by side, both moving |
 | Grow the big tree | | ✓ | Stand on the two glowing stones, one each |
-| Visit a house, sit on the sofa, find a hat | | ✓ | Both at the yellow door, then E |
+| Visit a house, find a hat, rest on the sofa | | ✓ | Both at the yellow door, then E |
+| Open a chest in a house: a souvenir for the Bag, or something to wear | | ✓ | Both by the chest, then E |
+| Sit on a chair, lie on the bed | ✓ | | E by it, inside a house |
 | Sail to another continent | drifts slowly | ✓ to get on, 5× faster rowing together | Both at a dock, then E |
 | Call your friend and fly to them | | ✓ | E to call; your friend answers |
 | Sit by the water | | ✓ | Stand still together by the sea or a lake |
@@ -26,9 +28,9 @@ A small earth with real coastlines, mountains, rivers and the animals of each co
 | Say hello to animals (they go into your album) | ✓ | | Click or tap an animal near you |
 | Change your look, wear the hats you found | ✓ | | Wardrobe (H) |
 | Emotes, actions, chat | ✓ | | Emotes (G), chat (C) |
-| Treasure map, album, your own photos | ✓ | | Map (Q), Album (B), Photo (K) |
+| Treasure map, album, your own photos, the bag | ✓ | | Map (Q), Album (B), Photo (K), Bag (J) |
 
-A **"?"** floats over things you can try. When both of you are there, it turns into a glowing key.
+A round **co-op badge** floats over things you do together: a circle in two halves, "1" and "2". Your half lights up when you are there; when both of you are, it closes into a glowing key.
 
 ## Play with a friend
 
@@ -48,7 +50,7 @@ No friend online? Two people can also play on **one computer**: traveler 1 uses 
 | Call · go in a door · get on a boat (both stand there) | E | Enter |
 | Look closer / whole earth | V or double-click (Space from far away) | |
 | Jump (over steep bits and small trees) | Space (close up) | Right Shift |
-| Emotes (with actions) · Wardrobe · Map · Photo · Album | G · H · Q · K · B | G · H · Q · K · B |
+| Emotes (with actions) · Wardrobe · Map · Photo · Bag · Album | G · H · Q · K · J · B | G · H · Q · K · J · B |
 | Emotes · actions (jump, spin, dance, high five) | 1–3 · 4–7 | 8 9 0 · U I O P |
 | Chat · fish | C · F | C · / |
 | Time-lapse · next month · back to now | T · Shift+T · N | |
@@ -142,7 +144,9 @@ What I changed: the two glowing stones, calling and flying to your friend, slowe
 
 **One success:** I kept my idea from the proposal to the end: most interactions only happen when **both** players are there (flowers, the stones, doors, boats, the high five). Along the way I was tempted to make it a one-player game, but I kept it for two, because playing together is the point.
 
-**One limitation:** only the album is kept (in your own browser); flowers and visited houses reset on reload. And with the time I had, the visuals and some interactions are not as fine as I wanted. With more time I would make both more detailed.
+**One limitation:** only the album, the bag and the things you found are kept (in your own browser); flowers and visited houses reset on reload. And with the time I had, the visuals and some interactions are not as fine as I wanted. With more time I would make both more detailed.
+
+**Next (ideas I wrote down):** seeds from the chests that you plant together; a meal to share in some houses; small games along the way (classmates); a real map division of regions.
 
 **Known issues:** animals and birds are not sent online, so two screens can show them in slightly different places; some school Wi-Fi blocks direct connections; smoothness still needs checking on an older laptop.
 
@@ -165,7 +169,7 @@ What I changed: the two glowing stones, calling and flying to your friend, slowe
 
 ## Privacy and accessibility
 
-- No accounts, no names. The only thing saved is your album, and only in your own browser (localStorage); it is never sent anywhere. Nothing goes online until someone presses **Play with a friend**. While connecting, the PeerJS and STUN servers see your IP address; after that, only game messages go between the two devices.
+- No accounts, no names. The only things saved are your album, your bag and the things you found (hats, things to wear), and only in your own browser (localStorage); they are never sent anywhere. Nothing goes online until someone presses **Play with a friend**. While connecting, the PeerJS and STUN servers see your IP address; after that, only game messages go between the two devices.
 - **Chat** goes straight from one device to the other and is not saved anywhere; it is plain text, at most 60 letters. Strange messages from the other device are ignored.
 - Fully playable with a keyboard; buttons have a visible focus ring and text labels. Travelers have numbers, not only colors. Hints are text, not only sound; sound can be turned off. "Reduce motion" turns off the fly-in and pulsing.
 - To do: test with color-blind players, screen readers and more phones.
