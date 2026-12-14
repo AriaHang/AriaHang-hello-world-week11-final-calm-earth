@@ -46,7 +46,8 @@ No friend online? Two people can also play on **one computer**: traveler 1 uses 
 |---|---|---|
 | Walk (and row a boat) | W A S D | Arrow keys |
 | Call · go in a door · get on a boat (both stand there) | E | Enter |
-| Look closer / whole earth | Space or double-click | |
+| Look closer / whole earth | V or double-click (Space from far away) | |
+| Jump (over steep bits and small trees) | Space (close up) | Right Shift |
 | Emotes (with actions) · Wardrobe · Map · Photo · Album | G · H · Q · K · B | G · H · Q · K · B |
 | Emotes · actions (jump, spin, dance, high five) | 1–3 · 4–7 | 8 9 0 · U I O P |
 | Chat · fish | C · F | C · / |
@@ -116,12 +117,12 @@ Classmates played the game and told me what went wrong. I fixed one point at a t
 
 ### More classmate feedback, Dec 7 (Bruno's class)
 
-Notes I took from classmates the same day (short, in my words; part of the class was not recorded):
+What classmates asked for the same day (in my words; part of the class was not recorded):
 
 | Feedback | What I did | Commit |
 |---|---|---|
-| Too few interactions ("可玩性比较低", low playability) | Following Bruno ("you have a lot of interactions… just polish"), I polished what is there instead of adding more: fishing is easy to start, the fish jumps out with a name card, emotes use drawn icons, the album keeps your pages | `d13ac69` … `fd48e2c` |
-| More interactive actions: a real jump ("Jump is only an animation") | Not yet. Jump is still an action in place | — |
+| Add small games along the way, like *It Takes Two* | Not added this time. Following Bruno ("you have a lot of interactions… just polish"), I made the existing ones better first: fishing is easy to start, the fish jumps out with a name card, emotes use drawn icons, the album keeps your pages | `d13ac69` … `c28928e` |
+| A real jump, to get over rocks and hills ("Jump is only an animation") | Close up, Space jumps (right Shift for traveler 2, a Jump button on phones). In a jump you get over steep ground and small trees; houses, big trees and the sea still stop you. V now switches the view | `9dcaa3d` |
 | Photo check-in | K or the Photo button saves what you see as a page in the album | `73591e2` |
 | Open world, exploring | Not added as something new; Bruno: the game is already "about exploring with your friends" | — |
 
