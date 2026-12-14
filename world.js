@@ -2491,9 +2491,10 @@ function buildRoom(door) {
   lampLight.position.set(0.1, 0.62, 0.1); // the hanging lamp above the table (see addRoomDetails)
   g.add(lampLight);
   room.obstacles.push({ x: 0.1, z: 0.1, r: 0.33 });
-  g.add(box(0.7, 0.16, 1.0, "#f4efe6", W / 2 - 0.45, 0.08, -D / 2 + 0.6));      // bed
-  g.add(box(0.7, 0.06, 0.3, "#d9c7e0", W / 2 - 0.45, 0.19, -D / 2 + 0.25));     // pillow end
-  room.obstacles.push({ x: W / 2 - 0.45, z: -D / 2 + 0.6, r: 0.5 });
+  // bed (Dec 13: made smaller; it was about three travelers long. Now about 1.5 long and just wide enough for two)
+  g.add(box(0.62, 0.16, 0.58, "#f4efe6", W / 2 - 0.45, 0.08, -D / 2 + 0.39));
+  g.add(box(0.62, 0.05, 0.14, "#d9c7e0", W / 2 - 0.45, 0.185, -D / 2 + 0.18));    // pillow end
+  room.obstacles.push({ x: W / 2 - 0.45, z: -D / 2 + 0.39, r: 0.36 });
   // the sofa (sit here together)
   g.add(box(0.8, 0.14, 0.32, "#7fb3ad", room.sofa.x, 0.12, room.sofa.y - 0.18 - 0.2));
   g.add(box(0.8, 0.28, 0.08, "#6fa39d", room.sofa.x, 0.2, room.sofa.y - 0.18 - 0.36));
@@ -2582,7 +2583,7 @@ function addRoomDetails(g, st, biome) {
   room.seats = [
     { x: -0.32, z: 0.1, y: 0.17, rot: Math.PI / 2, word: "sit" }, { x: 0.52, z: 0.1, y: 0.17, rot: -Math.PI / 2, word: "sit" },   // the two chairs
     { x: room.sofa.x - 0.2, z: room.sofa.y - 0.36, y: 0.19, rot: 0, word: "sit" }, { x: room.sofa.x + 0.2, z: room.sofa.y - 0.36, y: 0.19, rot: 0, word: "sit" }, // the sofa
-    { x: W / 2 - 0.6, z: -D / 2 + 0.62, y: 0.2, rot: 0, lie: true, word: "lie down" }, { x: W / 2 - 0.3, z: -D / 2 + 0.62, y: 0.2, rot: 0, lie: true, word: "lie down" }, // the bed
+    { x: W / 2 - 0.6, z: -D / 2 + 0.5, y: 0.2, rot: 0, lie: true, word: "lie down" }, { x: W / 2 - 0.3, z: -D / 2 + 0.5, y: 0.2, rot: 0, lie: true, word: "lie down" }, // the bed
   ];
   room.seated = [-1, -1]; room.toldSeat = false;
   // Two chairs at the table.
@@ -2594,7 +2595,7 @@ function addRoomDetails(g, st, biome) {
   });
 
   // Bed: a blanket, and a little table with a lamp next to it.
-  g.add(box(0.72, 0.02, 0.6, st.rug, W / 2 - 0.45, 0.17, -D / 2 + 0.78));
+  g.add(box(0.64, 0.02, 0.32, st.rug, W / 2 - 0.45, 0.17, -D / 2 + 0.53));
   g.add(box(0.2, 0.2, 0.2, "#9a7a5a", W / 2 - 0.92, 0.1, -D / 2 + 0.2));
   cyl(0.012, 0.02, 0.1, "#5b4636", W / 2 - 0.92, 0.25, -D / 2 + 0.2);
   const bl = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.05, 10, 1, true), lam("#f4e3c0")); bl.material.side = THREE.DoubleSide;
