@@ -1806,14 +1806,30 @@ const PETALS = { // flower colors that fit each kind of land
   mediterranean: ["#c9b6e8", "#f2a7b8", "#ffffff"], wetland: ["#ffffff", "#f2a7b8", "#bfe0f2"],
 };
 
-const flowerGeo = new THREE.IcosahedronGeometry(0.082 * PEOPLE, 0); // small, so flowers stay smaller than trees
-flowerGeo.scale(1, 0.55, 1);
-const flowerMesh = new THREE.InstancedMesh(flowerGeo, paint({ flatShading: true }), MAX_FLOWERS);
+// Dec 13 (my feedback: the flowers looked like stones; they were one squashed
+// icosahedron): a small flower with five round petals (in the flower's own color),
+// a yellow middle, and a green stem with two leaves. Three instanced meshes that move
+// together, so hundreds of flowers still draw in three calls. Still smaller than trees.
+const FS = PEOPLE * 1.3; // flower size
+const petal = new THREE.IcosahedronGeometry(0.03 * FS, 0), leaf = new THREE.IcosahedronGeometry(0.02 * FS, 0);
+const flowerGeo = mergeShapes([0, 1, 2, 3, 4].map((k) => {
+  const a = (k / 5) * Math.PI * 2;
+  return [petal, new THREE.Matrix4().makeTranslation(Math.cos(a) * 0.032 * FS, 0.095 * FS, Math.sin(a) * 0.032 * FS)
+    .multiply(new THREE.Matrix4().makeRotationY(-a)).multiply(new THREE.Matrix4().makeScale(1.15, 0.45, 0.85))];
+}));
+const flowerCoreGeo = mergeShapes([[new THREE.IcosahedronGeometry(0.02 * FS, 0), M4(0, 0.103 * FS, 0, 1, 0.7, 1)]]);
+const flowerStemGeo = mergeShapes([
+  [new THREE.CylinderGeometry(0.005 * FS, 0.006 * FS, 0.095 * FS, 5), M4(0, 0.047 * FS, 0)],
+  [leaf, new THREE.Matrix4().makeTranslation(0.016 * FS, 0.035 * FS, 0).multiply(new THREE.Matrix4().makeRotationZ(-0.5)).multiply(new THREE.Matrix4().makeScale(1.4, 0.35, 0.7))],
+  [leaf, new THREE.Matrix4().makeTranslation(-0.014 * FS, 0.05 * FS, 0.004 * FS).multiply(new THREE.Matrix4().makeRotationZ(0.5)).multiply(new THREE.Matrix4().makeScale(1.3, 0.35, 0.7))],
+]);
+const flowerMesh = new THREE.InstancedMesh(flowerGeo, paint({ flatShading: true }), MAX_FLOWERS);   // petals
+const flowerCore = new THREE.InstancedMesh(flowerCoreGeo, paint({ color: "#f6cf5a", flatShading: true }), MAX_FLOWERS);
+const flowerStem = new THREE.InstancedMesh(flowerStemGeo, paint({ color: "#6f9a55", flatShading: true }), MAX_FLOWERS);
+const flowerParts = [flowerMesh, flowerCore, flowerStem];
 // (r128 needs the color buffer made while count is full size)
 for (let i = 0; i < MAX_FLOWERS; i++) flowerMesh.setColorAt(i, new THREE.Color("#ffffff"));
-flowerMesh.count = 0;
-flowerMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-scene.add(flowerMesh);
+flowerParts.forEach((m) => { m.count = 0; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(m); });
 
 const flowers = []; // { dir, born, size }
 let lastSpawn = null;
@@ -1852,7 +1868,7 @@ function addFlower(data, instant = false) {
   flowers[i] = { dir: new THREE.Vector3().fromArray(data.dir).normalize(), born: instant ? -99 : clock, size: data.size, color: data.color };
   flowerMesh.setColorAt(i, new THREE.Color(data.color));
   flowerMesh.instanceColor.needsUpdate = true;
-  flowerMesh.count = flowers.length;
+  flowerParts.forEach((m) => { m.count = flowers.length; });
   if (!instant) playNote(data.biome);
   everGrew = true;
 }
@@ -1865,11 +1881,11 @@ function updateFlowers() {
     if (f.done) return;
     const grow = 1 - Math.pow(1 - t, 3); // ease out: quick start, gentle end
     placeOnSurface(fm, f.dir, 0.015, Math.max(grow * f.size, 0.001), i);
-    flowerMesh.setMatrixAt(i, fm);
+    flowerParts.forEach((m) => m.setMatrixAt(i, fm));
     if (t >= 1) f.done = true;
     changed = true;
   });
-  if (changed) flowerMesh.instanceMatrix.needsUpdate = true;
+  if (changed) flowerParts.forEach((m) => { m.instanceMatrix.needsUpdate = true; });
 }
 
 // A soft dotted line between the two when they are close enough.
@@ -4216,7 +4232,7 @@ function startOver(fromNetwork = false) {
   resetBoats();
   doors.forEach((d) => { d.visited = false; d.rested = false; d.pot.visible = false; });
   flowers.length = 0;
-  flowerMesh.count = 0;
+  flowerParts.forEach((m) => { m.count = 0; });
   travelers.forEach((t) => { t.dir.copy(t.start); t.face.set(0, 0, 0); t.target = null; t.flight = null; t.lift = 0; t.lastFlight = -999; });
   wonder.done = false; wonder.hold = 0; wonder.grownAt = -1; wonder.toldAlone = false; wonder.aloneTime = 0; wonder.toldNear = false;
   wonder.tree.visible = false; wonder.tree.scale.setScalar(0.001);
