@@ -3566,7 +3566,7 @@ function bubble(spot) { // one bubble comes up on the water near the float, grow
   scene.add(s);
   bubbles.push({ s, base, up, born: clock, life: 0.7 + Math.random() * 0.5, size: 0.03 + Math.random() * 0.025 });
 }
-function updateBubbles() {
+function updateWaterBubbles() { // (Dec 13 fix: was also called updateBubbles, which replaced the speech-bubble one, so bubbles over heads never went away)
   for (let k = bubbles.length - 1; k >= 0; k--) {
     const b = bubbles[k], u = (clock - b.born) / b.life;
     if (u >= 1) { scene.remove(b.s); b.s.material.dispose(); bubbles.splice(k, 1); continue; }
@@ -3591,7 +3591,7 @@ function catchFish(i, kind, fromNetwork = false, size = 0) {
   if (!fromNetwork && calm.onFish) calm.onFish("got", fish.kind, size);
 }
 function updateFishJumps() {
-  updateBubbles();
+  updateWaterBubbles();
   for (let k = fishJumps.length - 1; k >= 0; k--) {
     const j = fishJumps[k], t = travelers[j.i], u = Math.min(1, (clock - j.born) / JUMP_TIME);
     const from = j.spot.clone().multiplyScalar(R + 0.01);
