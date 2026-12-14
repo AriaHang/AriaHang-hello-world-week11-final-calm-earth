@@ -28,7 +28,7 @@ A small earth with real coastlines, mountains, rivers and the animals of each co
 | Say hello to animals (they go into your album) | ✓ | | Click or tap an animal near you |
 | Change your look, wear the hats you found | ✓ | | Wardrobe (H) |
 | Emotes, actions, chat | ✓ | | Emotes (G), chat (C) |
-| Treasure map, album, your own photos, the bag | ✓ | | Map (Q), Album (B), Photo (K), Bag (J) |
+| Map (with a star on each continent you have been to), album, your own photos, the bag | ✓ | | Map (Q), Album (B), Photo (K), Bag (J) |
 
 A round **co-op badge** floats over things you do together: a circle in two halves, "1" and "2". Your half lights up when you are there; when both of you are, it closes into a glowing key.
 
@@ -67,7 +67,7 @@ No friend online? Two people can also play on **one computer**: traveler 1 uses 
 
 - **Input:** keyboard, mouse or touch, and the buttons on screen.
 - **Processing:** all rules run in each player's browser (`world.js`); `online.js` sends and checks messages.
-- **What changes:** positions, flowers, the tree, visited houses, looks and the album. They live in browser memory and reset on reload.
+- **What changes:** positions, flowers, the tree, visited houses and looks live in browser memory and reset on reload. The album, the Bag, the things you found and the continents you have been to are saved in your own browser (localStorage), so they are still there next time.
 - **Output:** a 3D picture (WebGL), sounds made in code, signs and bubbles.
 - **Where it runs:** GitHub Pages only sends the files. Online, the two browsers talk directly (WebRTC); the PeerJS server only helps them find each other. Both computers build the same earth from one random seed, so the earth is never sent.
 
@@ -139,18 +139,45 @@ What I changed: the two glowing stones, calling and flying to your friend, slowe
 - **Nov 29:** changed from my first idea to "travel together"; chose walking together (calm, continuous) over pressing at the same time. 2D prototype → 3D small earth → online play, because my friend lives far away.
 - **Dec 6 – 8:** my teacher's and classmates' feedback, one small change at a time, tested, then committed. Free CC0 models (KayKit trees, Kenney animations), always recolored to my palette.
 - **Dec 12 – 13:** polish only (Bruno: "you have a lot of interactions… just polish"): performance, panels, phone layout, icons drawn for the game. My own play test: fishing was hard to start (fixed), a fish jump and a name card for each catch, and a photo button from classmate feedback.
+- **Dec 13 – 14 (last night):** classmates said many things "could not be touched", so inside the houses you can now sit, lie down and open a chest together. Then one look for the whole game, from my own references (cute, round game type and picture maps): see *Final polish* below.
 
 **One decision:** nothing important works alone. Flowers, the stones, doors and boats need both players; fishing is only faster together. This keeps "together" at the center without tasks or scores.
 
 **One success:** I kept my idea from the proposal to the end: most interactions only happen when **both** players are there (flowers, the stones, doors, boats, the high five). Along the way I was tempted to make it a one-player game, but I kept it for two, because playing together is the point.
 
-**One limitation:** only the album, the bag and the things you found are kept (in your own browser); flowers and visited houses reset on reload. And with the time I had, the visuals and some interactions are not as fine as I wanted. With more time I would make both more detailed.
+**One limitation:** only the album, the Bag, the things you found and the continents you visited are kept (in your own browser); flowers and visited houses reset on reload. And with the time I had, the visuals and some interactions are not as fine as I wanted. With more time I would make both more detailed.
 
 **Next (ideas I wrote down):** when you have been everywhere, maybe a choice to start a fresh journey (not decided yet); seeds from the chests that you plant together; a meal to share in some houses; small games along the way (classmates); a real map division of regions.
 
-**Known issues:** animals and birds are not sent online, so two screens can show them in slightly different places; some school Wi-Fi blocks direct connections; smoothness still needs checking on an older laptop.
+**Known issues:** animals and birds are not sent online, so two screens can show them in slightly different places; some school Wi-Fi blocks direct connections; smoothness still needs checking on an older laptop. In the close view the shadow pass still draws every tree on the earth (about 1,900 trees, 600,000 triangles), because each kind of tree is one instanced mesh; splitting them by area would fix it, but it is too big a change for the last day.
 
 **A method others can reuse:** [docs/notes-performance.md](docs/notes-performance.md): warm up before the game starts, never make new geometry every frame, and keep shadows only where they matter.
+
+## Final polish (Dec 13 – 14), before and after
+
+My own play test and classmates' notes: the text looked like a browser default, the panels did not belong to the game, the map looked like a retro game, and on a phone or iPad some things sat on top of each other. Each change was tested and committed on its own.
+
+**Type and spacing.** Two free fonts that come with the game (Darumadrop One for titles and names, Nunito for reading), five sizes (12/14/16/20/28) and five spaces (4/8/12/16/24) for every panel. The place name (Europe…) is bigger, because classmates missed it. *Alternative I considered:* a serif, and two other rounded pairs (Fredoka + Nunito, Baloo 2 + Nunito); I compared all of them in real screenshots and kept the one with the most hand-made title and the clearest small text.
+
+![Before and after: type and spacing](docs/images/compare-type.jpg)
+
+**Map.** From brown "treasure" paper to a bright picture map: blue sea, sand, green land, pink name tags, pins for the two of you, a star where you have been (now remembered).
+
+![Before and after: the map](docs/images/compare-map.jpg)
+
+**Panels.** The big panels are frosted glass, like the buttons on the right, with one corner size (16px) for every box and button.
+
+![Before and after: the album panel](docs/images/compare-album.jpg)
+
+**Phones and tablets.** A test opens the hint, a prompt, two chat lines, Jump and Call at once and measures every pair of boxes on iPhone 13, iPhone SE and iPad, upright and sideways. Before: overlaps on every device. After: none.
+
+![Before and after: iPad](docs/images/compare-ipad.jpg)
+
+**Inside the houses.** You sit on the seat (not in it), the bed fits two travelers, and the walls no longer shimmer while you walk (the toon light changed in steps, and pixels at a step flipped as the camera moved; the room now uses smooth light).
+
+![Before and after: the bed](docs/images/compare-bed.jpg)
+
+**Performance check (Dec 14).** Measured in a test browser: no memory growth while walking together for 15 s (Bruno's line fix holds), nothing loaded that is not used. The biggest per-frame cost in code was the 360 animals, which made about 4,000 throwaway objects every frame; they now reuse a few, with exactly the same result (checked with the same random numbers) and about 14% less time. Still open: tree shadows (see *Known issues*).
 
 ## AI use and credits
 
@@ -186,5 +213,8 @@ earth-data.js           the land map (from Natural Earth)
 lib/                    libraries I did not write (+ licenses)
 models/                 free CC0 shapes and animations as small JS data, and the scripts that convert them
 v1-2d/                  the first 2D prototype, kept as a record
+fonts/                  the two fonts (Darumadrop One, Nunito; OFL licenses inside)
 docs/                   proposal, hand-drawn system diagram, process record, performance notes, dry-run plan
+docs/images/            before-and-after pictures for this README
+.git/                   (hidden) Git's own history of the project; no keys or secrets are stored anywhere
 ```
