@@ -4,7 +4,8 @@
 // to your friend, and flying to your friend when they call (limited).
 // A small earth. Two travelers walk on its surface.
 // When they walk close together, flowers grow between them, and stay.
-// Click or press Space to switch between the whole earth and a close view.
+// Double-click or press V to switch between the whole earth and a close view
+// (Space takes you in from far away; close up, Space jumps).
 //
 // Placeholder world: continent shapes, trees and colors are made in code
 // (with AI help). They will be replaced or improved later.
@@ -1552,7 +1553,11 @@ function updateActions(dt) {
     if (!A) continue;
     const time = clock - A.start, u = Math.min(time / A.dur, 1);
     if (u >= 1) { t.action = null; continue; }
-    if (A.kind === "jump") {
+    if (A.kind === "hop") { // a real jump (the height is t.lift): arms up, knees bent
+      const s = Math.sin(Math.PI * u);
+      L.armL.rotation.x = L.armR.rotation.x = -2.2 * s;
+      L.legL.rotation.x = -0.9 * s; L.legR.rotation.x = -0.5 * s;
+    } else if (A.kind === "jump") {
       inner.position.y = Math.sin(Math.PI * u) * 0.18;
       L.armL.rotation.x = L.armR.rotation.x = -2.6 * Math.sin(Math.PI * u);     // arms up in the air
       L.legL.rotation.x = L.legR.rotation.x = -0.5 * Math.sin(Math.PI * u);
@@ -1594,7 +1599,9 @@ window.addEventListener("keydown", (e) => {
   startSound();
   if (GAME_KEYS.includes(e.code)) { held.add(e.code); e.preventDefault(); }
   if (e.repeat) return;
-  if (e.code === "Space") toggleView();
+  if (e.code === "Space") { if (cam.near) jumpKey(net.mode === "local" ? 0 : net.me); else toggleView(); } // Dec 13: close up, Space jumps
+  if (e.code === "KeyV") toggleView();
+  if (e.code === "ShiftRight" && net.mode === "local") jumpKey(1);
   if (e.code === "KeyE") callKey(net.mode === "local" ? 0 : net.me);
   if (e.code === "Enter") callKey(net.mode === "local" ? 1 : net.me);
   if (e.code === "KeyR") startOver();
@@ -1668,27 +1675,56 @@ function walk(t, dt) {
   const step = (SPEED * Math.min(len, 1) * dt) / R;
   // Dec 7: mountains. Uphill is slower the steeper it is; where it is too steep
   // (about 55 degrees), try a little to the left or right, so you walk around it.
-  const here = surfaceRadius(n), landHere = landAt(n).value, inside = obstacleDepth(n);
+  const air = t.jump && t.lift > 0.03; // Dec 13: in a jump you get over steep bits and small trees
+  // in the air, measure from your feet: you can step up onto ground as high as you are
+  const here = surfaceRadius(n) + (air ? t.lift : 0), landHere = landAt(n).value, inside = obstacleDepth(n, air);
   const tryDir = (turn) => {
     const m = move.clone().applyAxisAngle(n, turn).normalize();
     const nx = n.clone().applyAxisAngle(new THREE.Vector3().crossVectors(n, m).normalize(), step).normalize();
     const land = landAt(nx).value;
     if (land < 0.06 && land <= landHere) return null; // the sea (and the beach edge) stops you; but you can always walk back inland (Dec 8: stuck at shores)
-    const d = obstacleDepth(nx);
+    const d = obstacleDepth(nx, air);
     if (d > 0 && d >= inside - 1e-6) return null;      // houses and trees are solid; if you are already inside one, you can walk out
     const slope = (surfaceRadius(nx) - here) / (step * R);
     return slope > TOO_STEEP ? null : { nx, m, slope };
   };
   let go = null;
   for (const turn of [0, 0.6, -0.6, 1.1, -1.1, 1.5, -1.5]) { go = tryDir(turn); if (go) break; } // slide along walls and coasts
-  if (!go) { if (!toldSteep && landAt(n).land) { toldSteep = true; showPrompt("Too steep here. Walk around the mountain.", 3); } return; }
-  const slow = go.slope > 0.4 ? Math.max(0.35, 1 - (go.slope - 0.4) * 0.6) : 1; // climbing is slow
+  if (!go) { if (!toldSteep && landAt(n).land) { toldSteep = true; showPrompt("Too steep here. Jump (Space) or walk around.", 3); } return; }
+  const slow = !air && go.slope > 0.4 ? Math.max(0.35, 1 - (go.slope - 0.4) * 0.6) : 1; // climbing is slow (not in a jump)
   t.dir.copy(n.clone().applyAxisAngle(new THREE.Vector3().crossVectors(n, go.m).normalize(), step * slow).normalize());
   t.face.copy(go.m);
   t.moving = true;
 }
 const TOO_STEEP = 1.4; // rise / run (about 55 degrees)
 let toldSteep = false;
+
+// Dec 13 (classmates, Dec 7: "can't I jump? … here there is a jump, but it is only an
+// animation"; they wanted to get over rocks and hills): Space (close up) or right
+// Shift for traveler 2 on one screen, or the Jump button on a phone. A short hop:
+// while you are up, you can step onto ground as high as your feet, and small trees do not stop you.
+// Houses, big trees and the sea still do. Online, the friend sees the hop.
+const HOP_TIME = 0.6, HOP_HIGH = 0.24, LOW_TREE = 0.06; // (JUMP_TIME is the fish's jump)
+function jumpKey(i) {
+  const t = travelers[i];
+  if (!t || isRemote(t) || t.jump || t.flight || t.boat != null || sit.on || room.active) return;
+  if (t.fishing) stopFishing(i);
+  t.jump = { start: clock };
+  t.action = { kind: "hop", start: clock, dur: HOP_TIME };
+  tone(520, 0, 0.12, 0.035, "sine"); tone(780, 0.05, 0.1, 0.03, "sine");
+}
+function updateJumps() {
+  for (const t of travelers) {
+    if (isRemote(t)) { // the friend's jump: the height comes with their position; here only the pose
+      if (t.remoteJump && !t.wasJumping) t.action = { kind: "hop", start: clock, dur: HOP_TIME };
+      t.wasJumping = t.remoteJump; continue;
+    }
+    if (!t.jump) continue;
+    const u = (clock - t.jump.start) / HOP_TIME;
+    if (u >= 1) { t.jump = null; t.lift = 0; landingPuff(t); continue; }
+    t.lift = Math.sin(Math.PI * u) * HOP_HIGH;
+  }
+}
 
 // The other computer tells us where its traveler is (about 15 times a
 // second). In between, we glide toward that spot so it looks smooth.
@@ -2055,7 +2091,7 @@ let lastTrail = 0;
 function flightLook() {
   for (const t of travelers) {
     const inner = t.inner, L = t.limbs, f = t.flight;
-    const inAir = f ? clock - f.start >= FLIGHT_CROUCH : (isRemote(t) && t.lift > 0.05); // the friend's flight: from the height they send
+    const inAir = f ? clock - f.start >= FLIGHT_CROUCH : (isRemote(t) && t.lift > 0.05 && !t.remoteJump); // the friend's flight: from the height they send (a jump is not a flight)
     if (f && !inAir) { // crouch: squash down
       const s = (clock - f.start) / FLIGHT_CROUCH;
       inner.scale.set(PEOPLE * (1 + 0.22 * s), PEOPLE * (1 - 0.32 * s), PEOPLE * (1 + 0.22 * s));
@@ -2695,14 +2731,14 @@ function addObstacle(o) {
 }
 // How far a traveler standing at n would be inside a house or tree (0 = free).
 const _v = new THREE.Vector3();
-function obstacleDepth(n) {
+function obstacleDepth(n, inAir = false) {
   const [x, y, z] = obCell(n);
   let depth = 0;
   for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (let dz = -1; dz <= 1; dz++) {
     const list = obstacleGrid.get((x + dx) + "," + (y + dy) + "," + (z + dz));
     if (!list) continue;
     for (const o of list) {
-      if (o.r) { depth = Math.max(depth, o.r + TRAVELER_R - distOnPlanet(n, o.n)); continue; }
+      if (o.r) { if (!(inAir && o.r < LOW_TREE)) depth = Math.max(depth, o.r + TRAVELER_R - distOnPlanet(n, o.n)); continue; }
       _v.copy(n).sub(o.n).multiplyScalar(R).applyQuaternion(o.qInv); // in the house's own frame (x across, z to the door)
       const px = o.hx + TRAVELER_R - Math.abs(_v.x), pz = o.hz + TRAVELER_R - Math.abs(_v.z);
       if (px > 0 && pz > 0) depth = Math.max(depth, Math.min(px, pz));
@@ -3083,7 +3119,7 @@ function addToAlbum(kind, dir, name = ANIMAL_NAMES[kind] || kind, quiet = false)
   saveAlbum();
   return true;
 }
-document.getElementById("photoBtn")?.addEventListener("click", () => snapPhoto());
+document.getElementById("photoBtn")?.addEventListener("click", (e) => { snapPhoto(); e.currentTarget.blur(); });
 function glowAlbum() { // Dec 13: the Album button glows when a page is added
   const btn = document.getElementById("albumBtn");
   if (btn) { btn.classList.remove("glow"); void btn.offsetWidth; btn.classList.add("glow"); setTimeout(() => btn.classList.remove("glow"), 3200); }
@@ -4273,6 +4309,7 @@ function loop(now) {
   updateMoon();
   updateTrees();
   updateClock();
+  updateJumps();
   travelers.forEach((t) => walk(t, dt));
   keepApart();
   updateBoats(dt);
@@ -4314,4 +4351,4 @@ document.getElementById("loading").classList.add("done"); // the earth is ready
 // For testing in the browser console.
 window.calm = { travelers, flowers, cam, sound, toggleView, net, addFlower, startOver, toast: null,
   wonder, triggerWonder, callOut, callKey, offer, doors, room, enterRoom, leaveRoom, restTogether,
-  timeState, setTime, sunDir, season, boats, docks, getOn, getOff, nearShore, petAnimal, animalCount: animals.list.length, emote, say, chat, CHAT_MAX, act, HATS, wardrobe, wear, LANDMARKS, toggleMap, visited, album, addToAlbum, removeAlbumPage, HAIR_STYLES, HAIR_COLORS, SKINS, COATS, setLook, lookCode, startFishing, stopFishing, catchFish, fishSpot };
+  timeState, setTime, sunDir, season, boats, docks, getOn, getOff, nearShore, petAnimal, animalCount: animals.list.length, emote, say, chat, CHAT_MAX, act, HATS, wardrobe, wear, LANDMARKS, toggleMap, visited, album, addToAlbum, removeAlbumPage, jumpKey, HAIR_STYLES, HAIR_COLORS, SKINS, COATS, setLook, lookCode, startFishing, stopFishing, catchFish, fishSpot };

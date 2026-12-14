@@ -59,7 +59,7 @@ button {
   padding: 7px 14px; border-radius: 999px; cursor: pointer;
   backdrop-filter: blur(6px);
 }
-button:hover { background: rgba(15, 36, 48, 0.8); }
+@media (hover: hover) { button:hover { background: rgba(15, 36, 48, 0.8); } } /* Dec 13: only with a mouse; on a phone the dark hover stuck after a tap */
 /* Dec 12 (Bruno: the QR code was "really cool" but hidden): the one warm, filled button at the top */
 #joinBtn { background: #f3c25c; color: #2b2016; border-color: #f3c25c; font-weight: 600; }
 #joinBtn:hover { background: #f7d27f; }
@@ -107,6 +107,14 @@ button:focus-visible { outline: 2px solid #f3d36b; outline-offset: 2px; }
   width: 84px; height: 84px; border-radius: 50%; font-size: 16px;
 }
 .call-btn[hidden] { display: none; }
+/* Dec 13: the Jump button on phones, next to the joystick */
+.jump-btn {
+  position: fixed; z-index: 3; left: 180px; bottom: calc(150px + env(safe-area-inset-bottom, 0px));
+  width: 72px; height: 72px; border-radius: 50%; padding: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 12px; gap: 0;
+}
+.jump-btn .ico { width: 30px; height: 30px; overflow: visible; }
+.jump-btn[hidden] { display: none; }
 /* Emote (and later chat) buttons, bottom right */
 .actions {
   position: fixed; z-index: 3; right: 24px; bottom: calc(150px + env(safe-area-inset-bottom, 0px));
@@ -400,6 +408,9 @@ body.bright .side-panel { background: rgba(255, 250, 240, 0.6); color: #2f2a24; 
 }
 @media (pointer: coarse) and (max-width: 700px) { /* upright */
   .stick { bottom: calc(150px + env(safe-area-inset-bottom, 0px)); }
+  .jump-btn { left: 176px; bottom: calc(190px + env(safe-area-inset-bottom, 0px)); }
+  /* Dec 13: Call was hidden behind the right column of buttons; now it sits above Jump */
+  .call-btn { right: auto; left: 176px; bottom: calc(278px + env(safe-area-inset-bottom, 0px)); width: 72px; height: 72px; }
   .hint { bottom: calc(330px + env(safe-area-inset-bottom, 0px)); max-width: calc(100% - 140px); }
   .prompt { bottom: calc(400px + env(safe-area-inset-bottom, 0px)); max-width: calc(100% - 140px); }
   .chat-log { bottom: calc(300px + env(safe-area-inset-bottom, 0px)); }
@@ -410,6 +421,8 @@ body.bright .side-panel { background: rgba(255, 250, 240, 0.6); color: #2f2a24; 
   .bottom-left { top: calc(108px + env(safe-area-inset-top, 0px)); }
   .stick { bottom: calc(16px + env(safe-area-inset-bottom, 0px)); width: 120px; height: 120px; }
   .stick #knob { left: 30px; top: 30px; width: 60px; height: 60px; }
+  .jump-btn { left: 48px; bottom: calc(150px + env(safe-area-inset-bottom, 0px)); width: 64px; height: 64px; }
+  .call-btn { right: auto; left: 124px; bottom: calc(150px + env(safe-area-inset-bottom, 0px)); width: 64px; height: 64px; } /* was behind the right column */
   .hint { bottom: auto; top: calc(64px + env(safe-area-inset-top, 0px)); }
   .prompt { bottom: auto; top: calc(108px + env(safe-area-inset-top, 0px)); }
   .chat-log { bottom: calc(150px + env(safe-area-inset-bottom, 0px)); left: 180px; }
