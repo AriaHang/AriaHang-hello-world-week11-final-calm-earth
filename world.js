@@ -75,6 +75,7 @@ const BRUSH_GLSL = `
     float s = bNoise(p * vec3(9.0, 3.0, 9.0)) * 0.6 + bNoise(p * vec3(3.0, 12.0, 3.0)) * 0.4;
     return s * 0.75 + bNoise(p * 70.0) * 0.25; }`;
 function addBrush(mat, strength = 0.16) {
+  if (!strength) return mat; // brush: 0 = plain paint (used inside houses, see lam())
   mat.onBeforeCompile = (sh) => {
     sh.vertexShader = "varying vec3 vWP;\n" + sh.vertexShader.replace("#include <begin_vertex>",
       "#include <begin_vertex>\n  vec4 wp4 = vec4(transformed, 1.0);\n  #ifdef USE_INSTANCING\n  wp4 = instanceMatrix * wp4;\n  #endif\n  vWP = (modelMatrix * wp4).xyz;");
@@ -2370,7 +2371,11 @@ const STYLES = {
   wetland: { wall: "#eaf0e4", floor: "#a98a68", rug: "#9cb6c8", extra: "plants" },
 };
 
-function lam(color) { return paint({ color }); }
+// Dec 13 (my play test): inside a house the side walls and the ceiling beam flickered while
+// walking and for about two seconds after. They are seen at a slant, and the brush pattern
+// turned into pixel noise there that jumped as the camera slid. The room is plain paint
+// (still toon shading); outside is unchanged.
+function lam(color) { return paint({ color, brush: 0 }); }
 function box(w, h, d, color, x, y, z) { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), lam(color)); b.position.set(x, y, z); return b; }
 
 function buildRoom(door) {
