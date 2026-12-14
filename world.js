@@ -871,14 +871,28 @@ function buildThings() {
 
   // Soft clouds drifting around the planet.
   const clouds = new THREE.Group();
-  const cloudMat = paint({ color: "#ffffff", flatShading: true, transparent: true });
+  // Dec 13 (my feedback: the clouds looked like hexagon blocks): soft, round puffs, a big one in
+  // the middle and smaller ones at the sides, with a flat bottom, like a cotton cloud. (The world's
+  // random numbers are used exactly as before, so everything placed after the clouds stays put;
+  // the extra puffs take their sizes from a random list of their own.)
+  const cloudMat = paint({ color: "#ffffff", transparent: true, brush: 0.06 });
+  const puffGeo = new THREE.SphereGeometry(1, 14, 10), cloudRnd = seededRandom(77);
+  const PUFFS = [[0, 0, 0.1, 0.46], [-0.42, 0.06, 0.02, 0.33], [0.44, -0.05, 0.03, 0.35], [-0.76, 0, -0.06, 0.21], [0.8, 0.04, -0.05, 0.23], [0.08, -0.16, 0.28, 0.3], [-0.2, 0.18, 0.2, 0.26]];
   for (let i = 0; i < 18; i++) {
     const c = new THREE.Group();
-    for (let j = 0; j < 3; j++) {
-      const puff = new THREE.Mesh(new THREE.IcosahedronGeometry(0.35 + worldRandom() * 0.25, 0), cloudMat);
-      puff.position.set(j * 0.45 - 0.45, worldRandom() * 0.15, worldRandom() * 0.2);
-      c.add(puff);
+    const size = (0.35 + worldRandom() * 0.25) / 0.47; worldRandom(); worldRandom(); // (the same three numbers as before, for each of the 3 old puffs)
+    worldRandom(); worldRandom(); worldRandom(); worldRandom(); worldRandom(); worldRandom();
+    const count = 5 + Math.floor(cloudRnd() * 3), pos = [], nor = [];
+    for (let j = 0; j < count; j++) {
+      const [x, y, up, r] = PUFFS[j], k = r * size * (0.9 + cloudRnd() * 0.2);
+      const m4 = new THREE.Matrix4().compose(new THREE.Vector3(x * size, y * size, -(up * size) + k * 0.35), // local -z is up (the cloud looks at the earth's center)
+        new THREE.Quaternion(), new THREE.Vector3(k * 1.1, k * 1.0, k * 0.85));                                // a little flatter
+      const g2 = puffGeo.clone().applyMatrix4(m4).toNonIndexed();          // (keeps the smooth normals)
+      pos.push(...g2.attributes.position.array); nor.push(...g2.attributes.normal.array);
     }
+    const cg = new THREE.BufferGeometry(); // all puffs of one cloud in one mesh: one draw call per cloud
+    cg.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); cg.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
+    c.add(new THREE.Mesh(cg, cloudMat));
     const n = randomDir(worldRandom);
     c.position.copy(n.multiplyScalar(R + 3.2 + worldRandom()));
     c.lookAt(0, 0, 0);
