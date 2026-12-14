@@ -1150,10 +1150,18 @@ function updateGroundBirds(dt, facing, minDot) {
 }
 
 const am = new THREE.Matrix4();
+// Dec 14 (performance check): this runs for 360 animals every frame. It used to make about
+// a dozen new vectors and matrices per animal per frame (about 4,000 a frame), and the
+// browser has to clean those up now and then, which shows as a small hitch. Now it reuses
+// the same few scratch objects; what you see is exactly the same.
+const _aFacing = new THREE.Vector3(), _aEast = new THREE.Vector3(), _aNorth = new THREE.Vector3(), _aFwd = new THREE.Vector3();
+const _aAxis = new THREE.Vector3(), _aNext = new THREE.Vector3(), _aSide = new THREE.Vector3(), _aPos = new THREE.Vector3();
+const _aScale = new THREE.Vector3(), _aMtx = new THREE.Matrix4(), _aTmp = new THREE.Matrix4(), _aX = new THREE.Vector3(1, 0, 0);
+const _bDir = new THREE.Vector3(), _bSide = new THREE.Vector3(), _bFwd = new THREE.Vector3(), _bX = new THREE.Vector3(), _bMtx = new THREE.Matrix4();
 function updateAnimals(dt) {
   // Performance: animals nobody can see wait still. Whole earth: the far side is hidden.
   // Close view: only about 7 units around the camera are on screen (0.75 = cos of 0.72 rad).
-  const facing = camera.position.clone().normalize();
+  const facing = _aFacing.copy(camera.position).normalize();
   const minDot = cam.blend > 0.5 ? 0.75 : -0.1;
   for (const a of animals.list) {
     if (a.dir.dot(facing) < minDot) continue;
@@ -1161,28 +1169,28 @@ function updateAnimals(dt) {
     else {
       a.head += (Math.random() - 0.5) * dt * (a.kind === "fish" ? 3 : 2.2);
       const n = a.dir;
-      const east = new THREE.Vector3().crossVectors(Y_AXIS, n).normalize();
+      const east = _aEast.crossVectors(Y_AXIS, n).normalize();
       if (east.lengthSq() < 0.1) east.set(1, 0, 0);
-      const north = new THREE.Vector3().crossVectors(n, east);
-      const fwd = east.clone().multiplyScalar(Math.cos(a.head)).addScaledVector(north, Math.sin(a.head));
-      const axis = new THREE.Vector3().crossVectors(n, fwd).normalize();
-      const next = n.clone().applyAxisAngle(axis, a.speed * dt / R).normalize();
+      const north = _aNorth.crossVectors(n, east);
+      const fwd = _aFwd.copy(east).multiplyScalar(Math.cos(a.head)).addScaledVector(north, Math.sin(a.head));
+      const axis = _aAxis.crossVectors(n, fwd).normalize();
+      const next = _aNext.copy(n).applyAxisAngle(axis, a.speed * dt / R).normalize();
       // stay in the right kind of place, and not too far from home
       if (a.test(landAt(next)) && distOnPlanet(next, a.home) < 1.5) a.dir.copy(next);
       else a.head += Math.PI * (0.5 + Math.random() * 0.5);
       if (a.kind !== "fish" && Math.random() < dt * 0.15) a.pause = 1 + Math.random() * 3; // stop to eat or rest
-      a.fwd = fwd;
+      (a.fwd || (a.fwd = new THREE.Vector3())).copy(fwd); // each animal keeps its own
     }
-    const n = a.dir, fwd = (a.fwd || new THREE.Vector3(1, 0, 0)).clone().addScaledVector(n, -(a.fwd ? a.fwd.dot(n) : 0)).normalize();
-    const side = new THREE.Vector3().crossVectors(n, fwd).normalize();
+    const n = a.dir, fwd = _aFwd.copy(a.fwd || _aX).addScaledVector(n, -(a.fwd ? a.fwd.dot(n) : 0)).normalize();
+    const side = _aSide.crossVectors(n, fwd).normalize();
     const onWater = a.kind === "duck" || a.kind === "fish";
-    const p = n.clone().multiplyScalar(onWater ? R + a.lift : surfaceRadius(n));
-    const basis = new THREE.Matrix4().makeBasis(side, n, fwd).setPosition(p);
+    const p = _aPos.copy(n).multiplyScalar(onWater ? R + a.lift : surfaceRadius(n));
     const bob = a.kind === "duck" ? Math.sin(clock * 2 + a.i) * 0.006
       : a.kind === "kangaroo" && a.pause <= 0 ? Math.abs(Math.sin(clock * 6 + a.i)) * 0.06   // kangaroos hop
       : (a.pause > 0 || onWater ? 0 : Math.abs(Math.sin(clock * 10 + a.i)) * 0.01);
-    const swim = a.kind === "fish" ? new THREE.Matrix4().makeRotationY(Math.sin(clock * 8 + a.i) * 0.25) : new THREE.Matrix4();
-    const mtx = basis.multiply(T(0, bob, 0)).multiply(swim).multiply(new THREE.Matrix4().makeScale(a.size, a.size, a.size));
+    const mtx = _aMtx.makeBasis(side, n, fwd).setPosition(p).multiply(_aTmp.makeTranslation(0, bob, 0));
+    if (a.kind === "fish") mtx.multiply(_aTmp.makeRotationY(Math.sin(clock * 8 + a.i) * 0.25)); // fish swish
+    mtx.scale(_aScale.set(a.size, a.size, a.size));
     a.parts.forEach((mesh) => mesh.setMatrixAt(a.i, mtx));
   }
   animals.meshes.forEach((mesh) => { mesh.instanceMatrix.needsUpdate = true; });
@@ -1192,13 +1200,13 @@ function updateAnimals(dt) {
     f.phase += dt * f.speed;
     f.birds.forEach((bird, k) => {
       const ang = f.phase - k * 0.012;
-      const dir = f.center.clone().applyAxisAngle(f.axis, ang * 3).normalize();
+      const dir = _bDir.copy(f.center).applyAxisAngle(f.axis, ang * 3).normalize();
       const off = (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.008;
-      const side = new THREE.Vector3().crossVectors(dir, f.axis).normalize();
+      const side = _bSide.crossVectors(dir, f.axis).normalize();
       dir.addScaledVector(f.axis, off).normalize();
       bird.position.copy(dir).multiplyScalar(R + 2.1 + Math.sin(clock + k) * 0.05);
-      const fwd = side.clone().negate();
-      bird.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(dir, fwd), dir, fwd));
+      const fwd = _bFwd.copy(side).negate();
+      bird.quaternion.setFromRotationMatrix(_bMtx.makeBasis(_bX.crossVectors(dir, fwd), dir, fwd));
       bird.scale.set(1, 1 + Math.sin(clock * 12 + k) * 0.8, 1);
     });
   }
