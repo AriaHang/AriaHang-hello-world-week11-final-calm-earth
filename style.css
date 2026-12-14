@@ -486,3 +486,13 @@ body.bright .side-panel { background: rgba(255, 250, 240, 0.6); color: #2f2a24; 
 .photo-flash.go { animation: photoFlash 0.45s ease-out; }
 @keyframes photoFlash { 0% { opacity: 0.75; } 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .photo-flash.go { animation-duration: 0.2s; } }
+
+/* Dec 13: a small window that is both narrow and short: the right column met the top buttons.
+   Here the buttons are icons only (the name stays for screen readers), and sit a little lower. */
+@media (max-width: 700px) and (max-height: 600px) {
+  .dock { gap: 5px; bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
+  .dock button { width: 52px; height: 44px; padding: 0; }
+  .dock button span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .dock .ico { width: 24px; height: 24px; }
+  .dock kbd { display: none; }
+}
