@@ -136,6 +136,8 @@ What I changed: the two glowing stones, calling and flying to your friend, slowe
 
 ## Process, a decision, a success and a limitation
 
+**Stopping date: December 13, 2026.** No new features after that day; December 14 is only fixes, documentation and rehearsal. What people did at the Dec 7 dry run, the one change I chose and what I leave alone: [docs/dry-run.md](docs/dry-run.md).
+
 - **Nov 29:** changed from my first idea to "travel together"; chose walking together (calm, continuous) over pressing at the same time. 2D prototype → 3D small earth → online play, because my friend lives far away.
 - **Dec 6 – 8:** my teacher's and classmates' feedback, one small change at a time, tested, then committed. Free CC0 models (KayKit trees, Kenney animations), always recolored to my palette.
 - **Dec 12 – 13:** polish only (Bruno: "you have a lot of interactions… just polish"): performance, panels, phone layout, icons drawn for the game. My own play test: fishing was hard to start (fixed), a fish jump and a name card for each catch, and a photo button from classmate feedback.
@@ -214,7 +216,7 @@ lib/                    libraries I did not write (+ licenses)
 models/                 free CC0 shapes and animations as small JS data, and the scripts that convert them
 v1-2d/                  the first 2D prototype, kept as a record
 fonts/                  the two fonts (Darumadrop One, Nunito; OFL licenses inside)
-docs/                   proposal, hand-drawn system diagram, process record, performance notes, dry-run plan
+docs/                   proposal, hand-drawn system diagram, process record, performance notes, dry-run plan and dry-run record (dry-run.md)
 docs/images/            before-and-after pictures for this README
 .git/                   (hidden) Git's own history of the project; no keys or secrets are stored anywhere
 ```
