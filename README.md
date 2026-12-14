@@ -137,7 +137,7 @@ What I changed: the two glowing stones, calling and flying to your friend, slowe
 
 ## Process, a decision, a success and a limitation
 
-**Stopping date: December 13, 2026.** After that day only fixes, documentation and rehearsal, with small exceptions I chose on the morning of December 14 after a last play test: holding hands when you stand or walk side by side, a "No hat" choice, and calling when your friend can't see you. The same play test also took out the landing dust and every jump sound, and replaced the background noise (it sounded like a computer fan) with a few soft notes now and then. See *Last play test* below. What people did at the Dec 7 dry run, the one change I chose and what I leave alone: [docs/dry-run.md](docs/dry-run.md).
+**Stopping date: December 13, 2026.** After that day only fixes, documentation and rehearsal, with small exceptions I chose on the morning of December 14 after a last play test: holding hands when you stand or walk side by side, a "No hat" choice, and calling when your friend can't see you. The same play test also took out the landing dust and every jump sound, and made the background sound softer (it sounded like a computer fan). See *Last play test* below. What people did at the Dec 7 dry run, the one change I chose and what I leave alone: [docs/dry-run.md](docs/dry-run.md).
 
 - **Nov 29:** changed from my first idea to "travel together"; chose walking together (calm, continuous) over pressing at the same time. 2D prototype → 3D small earth → online play, because my friend lives far away.
 - **Dec 6 – 8:** my teacher's and classmates' feedback, one small change at a time, tested, then committed. Free CC0 models (KayKit trees, Kenney animations), always recolored to my palette.
@@ -183,8 +183,8 @@ My own play test and classmates' notes: the text looked like a browser default, 
 **Last play test (Dec 14, morning).** I played it once more, with a friend, and fixed what bothered us:
 
 - Jumping no longer leaves a ring of yellow-looking dust, and makes no sound when you jump or land (also inside the houses). The star trail behind a long flight is gone too.
-- The background sound was a looping noise that sounded like a computer fan. Now there is mostly quiet, with one or two soft low notes every 4 to 8 seconds.
-- Walking together made a note very often. Now it is at most about one note a second, lower and quieter.
+- The background sound was a looping noise that sounded like a computer fan. First I took it out for a few soft low notes, but that was too sleepy and empty. The middle way: a very soft wind (about a third as loud, slowly rising and falling) and one or two brighter notes every 3 to 6 seconds.
+- Walking together made a note very often. Now it is at most about one note a second, and quieter.
 - You can call your friend to fly to you whenever they cannot see you on their screen, not only when you are very far apart (my friend's idea).
 - "No hat" in the wardrobe: the travelers always wore a hat; now you can take it off.
 - Hold hands (the one new feature after the stopping date): standing or walking right next to each other, each traveler reaches out to the other.

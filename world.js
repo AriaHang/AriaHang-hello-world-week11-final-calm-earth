@@ -4742,17 +4742,33 @@ const SCALE_OF = { meadow: "green", forest: "green", jungle: "green", savanna: "
 // Dec 14 (my note: the background sounded like a computer fan, always on and too thick):
 // no more noise. Instead, every few seconds one or two soft, low notes from a calm scale,
 // with long quiet gaps between them.
-const CALM_NOTES = [196.0, 220.0, 261.63, 293.66, 329.63, 392.0]; // G A C D E G
+// Same day, after listening: those notes were too low and sleepy, and the game felt empty
+// with no air at all. The middle way: notes one step brighter (around middle C to the C above),
+// a little more often, and a very soft, slowly breathing wind under them (much quieter than the old noise).
+const CALM_NOTES = [261.63, 293.66, 329.63, 392.0, 440.0, 523.25]; // C D E G A C
+const WIND_LEVEL = 0.009; // the old noise was 0.025
 function startSound() {
   if (sound.ctx) return;
   sound.ctx = new (window.AudioContext || window.webkitAudioContext)();
+  // the soft wind: filtered noise whose volume rises and falls about every 14 seconds
+  const len = sound.ctx.sampleRate * 2, buf = sound.ctx.createBuffer(1, len, sound.ctx.sampleRate), data = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+  const src = sound.ctx.createBufferSource(); src.buffer = buf; src.loop = true;
+  const filter = sound.ctx.createBiquadFilter(); filter.type = "lowpass"; filter.frequency.value = 420;
+  const vol = sound.ctx.createGain(); vol.gain.value = sound.on ? WIND_LEVEL : 0;
+  const breath = sound.ctx.createOscillator(), depth = sound.ctx.createGain();
+  breath.frequency.value = 0.07; depth.gain.value = WIND_LEVEL * 0.5; // +/- half: never silent, never loud
+  breath.connect(depth).connect(vol.gain);
+  src.connect(filter).connect(vol).connect(sound.ctx.destination);
+  src.start(); breath.start();
+  sound.wind = vol; sound.windDepth = depth;
   const next = () => {
     if (sound.on && sound.ctx && sound.ctx.state === "running") {
       const f = CALM_NOTES[Math.floor(Math.random() * CALM_NOTES.length)];
-      tone(f, 0, 3.5, 0.018, "sine");
-      if (Math.random() < 0.5) tone(f * 1.5, 0.6, 3, 0.012, "sine"); // sometimes a second note, a fifth above
+      tone(f, 0, 3, 0.02, "sine");
+      if (Math.random() < 0.5) tone(f * 1.25, 0.5, 2.6, 0.013, "sine"); // sometimes a second note, a third above
     }
-    setTimeout(next, 4000 + Math.random() * 4000); // a quiet gap of 4 to 8 seconds
+    setTimeout(next, 3000 + Math.random() * 3000); // a gap of 3 to 6 seconds
   };
   setTimeout(next, 1500);
 }
@@ -4765,7 +4781,7 @@ function playNote(biome) {
   const notes = SCALES[SCALE_OF[biome]] || SCALES.green;
   const osc = sound.ctx.createOscillator(), vol = sound.ctx.createGain();
   osc.type = "sine";
-  osc.frequency.value = notes[Math.floor(Math.random() * notes.length)] / 2; // an octave lower: rounder, less sharp
+  osc.frequency.value = notes[Math.floor(Math.random() * notes.length)]; // (back at the first pitch: an octave lower was too sleepy)
   vol.gain.setValueAtTime(0.0001, now);
   vol.gain.exponentialRampToValueAtTime(0.035, now + 0.08); // quieter, and a soft start
   vol.gain.exponentialRampToValueAtTime(0.0001, now + 1.2);
@@ -4803,6 +4819,7 @@ function toggleSound() {
   sound.on = !sound.on;
   soundBtn.textContent = sound.on ? "Sound on" : "Sound off";
   soundBtn.setAttribute("aria-pressed", String(sound.on));
+  if (sound.wind) { sound.wind.gain.value = sound.on ? WIND_LEVEL : 0; sound.windDepth.gain.value = sound.on ? WIND_LEVEL * 0.5 : 0; }
 }
 soundBtn.addEventListener("click", () => { startSound(); toggleSound(); if (!sound.on) return; });
 
