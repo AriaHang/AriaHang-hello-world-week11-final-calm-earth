@@ -26,7 +26,7 @@ A small earth with real coastlines, mountains, rivers and the animals of each co
 | Say hello to animals (they go into your album) | ✓ | | Click or tap an animal near you |
 | Change your look, wear the hats you found | ✓ | | Wardrobe (H) |
 | Emotes, actions, chat | ✓ | | Emotes (G), chat (C) |
-| Treasure map, album | ✓ | | Map (Q), Album (B) |
+| Treasure map, album, your own photos | ✓ | | Map (Q), Album (B), Photo (K) |
 
 A **"?"** floats over things you can try. When both of you are there, it turns into a glowing key.
 
@@ -47,7 +47,7 @@ No friend online? Two people can also play on **one computer**: traveler 1 uses 
 | Walk (and row a boat) | W A S D | Arrow keys |
 | Call · go in a door · get on a boat (both stand there) | E | Enter |
 | Look closer / whole earth | Space or double-click | |
-| Emotes (with actions) · Wardrobe · Map · Album | G · H · Q · B | G · H · Q · B |
+| Emotes (with actions) · Wardrobe · Map · Photo · Album | G · H · Q · K · B | G · H · Q · K · B |
 | Emotes · actions (jump, spin, dance, high five) | 1–3 · 4–7 | 8 9 0 · U I O P |
 | Chat · fish | C · F | C · / |
 | Switch day and night · next month · back to now | T · Shift+T · N | |
@@ -111,8 +111,19 @@ Classmates played the game and told me what went wrong. I fixed one point at a t
 | "Everything in one bag" does not make sense | Four buttons on the right: Emotes, Wardrobe, Map, Album | `633a250` |
 | "I can't close this, there's no close button" | Every panel has the same ✕ Close at the top right | `633a250` |
 | Why is it so dark? (it was night) | Waiting: I will test night with more people first | — |
-| How do I fish? When do I press? | Planned: a clearer bite | — |
+| How do I fish? When do I press? | A clearer bite (the float bobs, bubbles come up, "A bite! Press F now!"), and fishing starts anywhere near the sea or a lake (Dec 13, after my own play test too) | `d13ac69` … `38c3f37` |
 | I want a real jump; make it more surprising, even ridiculous | Later, after the course | — |
+
+### More classmate feedback
+
+Notes I took from classmates (short, in my words):
+
+| Feedback | What I did | Commit |
+|---|---|---|
+| Too few interactions | Not yet. Next step after the course | — |
+| More interactive actions | Not yet. Today there are emotes and actions: wave, heart, follow, jump, spin, dance, high five | — |
+| Photo check-in | K or the Photo button saves what you see as a page in the album | `73591e2` |
+| Open world, exploring | Not yet. Next step after the course | — |
 
 ### Remote online test with a friend, Nov 29
 
@@ -124,7 +135,7 @@ What I changed: the two glowing stones, calling and flying to your friend, slowe
 
 - **Nov 29:** changed from my first idea to "travel together"; chose walking together (calm, continuous) over pressing at the same time. 2D prototype → 3D small earth → online play, because my friend lives far away.
 - **Dec 6 – 8:** my teacher's and classmates' feedback, one small change at a time, tested, then committed. Free CC0 models (KayKit trees, Kenney animations), always recolored to my palette.
-- **Dec 12 – 13:** polish only (Bruno: "you have a lot of interactions… just polish"): performance, panels, phone layout, icons drawn for the game.
+- **Dec 12 – 13:** polish only (Bruno: "you have a lot of interactions… just polish"): performance, panels, phone layout, icons drawn for the game. My own play test: fishing was hard to start (fixed), a fish jump and a name card for each catch, T now switches day and night, and a photo button from classmate feedback.
 
 **One decision:** nothing important works alone. Flowers, the stones, doors and boats need both players; fishing is only faster together. This keeps "together" at the center without tasks or scores.
 
