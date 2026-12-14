@@ -4176,6 +4176,10 @@ window.addEventListener("keydown", endIntro);
 window.addEventListener("pointerdown", endIntro);
 if (introEl) { introEl.hidden = false; requestAnimationFrame(() => introEl.classList.add("show")); }
 
+// Dec 13 (classmates, Dec 7: "How to see it closely?"): while the wardrobe is open,
+// the camera comes close to the one you are dressing, who turns to face you. The
+// panel is on the right, so the traveler sits a little left of the middle.
+const dress = { on: false, who: 0, k: 0 };
 function updateCamera(dt) {
   const [a, b] = travelers;
   let target = a.dir.clone().add(b.dir);
@@ -4188,7 +4192,7 @@ function updateCamera(dt) {
   // Keep "north" on the ground under the focus (so the view never flips).
   cam.north.addScaledVector(cam.focus, -cam.north.dot(cam.focus)).normalize();
 
-  const goal = cam.near ? 1 : 0;
+  const goal = cam.near || (dress.on && innerWidth >= 700) ? 1 : 0; // the wardrobe brings you close even from far away
   cam.blend += (goal - cam.blend) * (reduceMotion ? 1 : 1 - Math.exp(-dt * 2.5));
   const s = cam.blend * cam.blend * (3 - 2 * cam.blend); // smooth step
 
@@ -4213,6 +4217,16 @@ function updateCamera(dt) {
   if (sit.k > 0.001) {
     nearPos.lerp(ground.clone().addScaledVector(cam.focus, d * 0.66).addScaledVector(sit.seaDir, -d * 0.62), sit.k);
     nearLook.lerp(ground.clone().addScaledVector(sit.seaDir, 1.2), sit.k);
+  }
+  const dressing = dress.on && innerWidth >= 700; // on a narrow phone the panel covers most of the screen: no close-up
+  dress.k += ((dressing ? 1 : 0) - dress.k) * (reduceMotion ? 1 : 1 - Math.exp(-dt * 3));
+  if (dress.k > 0.001) {
+    const t = travelers[dress.who] || travelers[0], at = t.body.getWorldPosition(new THREE.Vector3()), up = at.clone().normalize();
+    const side = new THREE.Vector3().crossVectors(cam.north, up).normalize();
+    if (dressing && !isRemote(t) && !t.moving) t.face.copy(cam.north).negate(); // turn to face the camera
+    // from above and in front, so trees around do not hide the traveler
+    nearPos.lerp(at.clone().addScaledVector(up, 0.62).addScaledVector(cam.north, -0.62), dress.k);
+    nearLook.lerp(at.clone().addScaledVector(up, 0.02).addScaledVector(side, 0.26), dress.k); // look a little right of the traveler, so they sit left of the panel
   }
 
   camera.position.lerpVectors(farPos, nearPos, s);
@@ -4444,4 +4458,4 @@ document.getElementById("loading").classList.add("done"); // the earth is ready
 // For testing in the browser console.
 window.calm = { travelers, flowers, cam, sound, toggleView, net, addFlower, startOver, toast: null,
   wonder, triggerWonder, callOut, callKey, offer, doors, room, enterRoom, leaveRoom, restTogether,
-  timeState, setTime, sunDir, season, boats, docks, getOn, getOff, nearShore, petAnimal, animalCount: animals.list.length, emote, say, chat, CHAT_MAX, act, HATS, wardrobe, wear, LANDMARKS, toggleMap, visited, album, addToAlbum, removeAlbumPage, jumpKey, HAIR_STYLES, HAIR_COLORS, SKINS, COATS, setLook, lookCode, startFishing, stopFishing, catchFish, fishSpot };
+  timeState, setTime, sunDir, season, boats, docks, getOn, getOff, nearShore, petAnimal, animalCount: animals.list.length, emote, say, chat, CHAT_MAX, act, HATS, wardrobe, wear, LANDMARKS, toggleMap, visited, album, addToAlbum, removeAlbumPage, jumpKey, dress, HAIR_STYLES, HAIR_COLORS, SKINS, COATS, setLook, lookCode, startFishing, stopFishing, catchFish, fishSpot };

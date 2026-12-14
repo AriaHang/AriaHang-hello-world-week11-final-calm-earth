@@ -443,6 +443,7 @@ let sayTimes = []; // when the friend's last messages came (to ignore flooding)
   };
   const open = (show) => {
     setPanel("wardPanel", "wardBtn", show);
+    calm.dress.on = show; calm.dress.who = calm.net.mode === "local" ? wearer : calm.net.me; // Dec 13: the camera comes close
     who.hidden = calm.net.mode !== "local";
     if (show) fill();
   };
@@ -451,6 +452,7 @@ let sayTimes = []; // when the friend's last messages came (to ignore flooding)
   $("wardBtn").addEventListener("click", () => open(panel.hidden));
   who.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => {
     wearer = Number(b.dataset.who);
+    calm.dress.who = wearer; // the camera moves to the one you dress
     who.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
     fill();
   }));
